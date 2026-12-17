@@ -1,0 +1,42 @@
+# Sensitive Home Assistant files
+secrets.yaml
+*.secret*
+known_devices.yaml
+ip_bans.yaml
+.uuid
+.HA_VERSION
+
+# Databases and logs (contain history, locations, and tokens)
+*.db
+*.db-shm
+*.db-wal
+*.log
+*.log.*
+
+# Hidden storage folders (contain auth tokens and integrations)
+.env
+*.key
+*.pem
+.ssh/
+.storage/
+.cloud/
+deps/
+tts/
+
+# Backups and snapshots
+*.tar
+*.zip
+backups/
+
+# OS and Editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Large media
+*.mp4
+*.mov
+*.mp3
+
+# Note: dist/fonts/ is NOT ignored on purpose. The card loads its fonts
+# (Reenie Beanie, Geist; SIL Open Font License) from there.
