@@ -1,0 +1,95 @@
+# Cassette 3D Card
+
+A clear 3D cassette tape for your Home Assistant dashboard that plays along with **any media player**. The reels turn with the song, the tape winds from one side to the other as it plays, and the handwritten label shows the artist and title. Drag the cassette to turn it around.
+
+Around it sit Spotify-style controls: a progress bar, shuffle and repeat, volume, synced lyrics, an up-next queue, a Connect panel to switch speakers, and full screen.
+
+![The cassette on a desktop dashboard](docs/images/hero.jpg)
+
+| Lyrics | Connect | Phone | Queue on a phone |
+| --- | --- | --- | --- |
+| ![Lyrics view](docs/images/lyrics.jpg) | ![Connect panel](docs/images/connect.jpg) | ![Phone layout](docs/images/phone.jpg) | ![Queue sheet on a phone](docs/images/phone-queue.jpg) |
+
+## Features
+
+- **Works with any `media_player`**: Google Cast, Sonos, Music Assistant, Spotify, DLNA, Squeezebox and more. Every button only shows where your player supports it.
+- **The tape follows the song**: the tape position matches the track position, and a seek or a new song winds it there.
+- **Label from the song**: artist on a small line, title below, in handwriting.
+- **Background from the cover art**: the glow behind the cassette takes the album cover's colour.
+- **Synced lyrics** from [LRCLIB](https://lrclib.net): one line under the cassette, or the full lyrics with the current line highlighted. Tap a line to jump there.
+- **Queue**: Now playing and, for Music Assistant players, the songs coming up next. A *Recently played* tab remembers songs played in this browser.
+- **Connect**: pick which player the card shows. While Music Assistant plays, picking a speaker moves the music there.
+- **Full screen**: the browser's own full screen, or on iPhone, hides Home Assistant's header.
+- **Phone layout**: the queue becomes a sheet that slides up, and lyrics replace the cassette.
+- **Visual editor** with a media player picker. No YAML needed.
+
+## Install
+
+### HACS (Home Assistant Community Store)
+
+1. In HACS, open the menu and choose **Custom repositories**.
+2. Add `https://github.com/tran-vincent/cassette-3d-card` with type **Dashboard**.
+3. Find **Cassette 3D Card**, download it, and reload your browser.
+
+### Manual
+
+1. Download the latest release and copy everything in `dist/` (with the `fonts` folder) to `/config/www/cassette-3d-card/`.
+2. In **Settings → Dashboards → ⋮ → Resources**, add `/local/cassette-3d-card/cassette-3d-card.js?v=1` as a **JavaScript module**.
+3. Reload your browser. After an update, raise the `?v=` number so browsers pick up the new file.
+
+## Use
+
+Add the card from the card picker (search for *Cassette*), or in YAML:
+
+```yaml
+type: custom:cassette-3d-card
+entity: media_player.living_room
+```
+
+Leave out `entity` and the card follows whichever player is playing. It sticks with that player while it plays, and falls back to the first player that is on.
+
+The card looks best in a **panel view** (one card filling the page), where it also offers full screen.
+
+### Options
+
+All options are optional and can be set in the visual editor.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `entity` | the player that is playing | The media player to show and control |
+| `controls` | `auto` | `auto` fades the controls while music plays, `tap` shows them on a tap, `always` or `off` |
+| `extra_buttons` | `true` | Lyrics, queue, Connect, volume and full screen buttons |
+| `lyrics` | `true` | Look up lyrics on lrclib.net (`false` turns lyrics off and makes no requests) |
+| `color_from_art` | `true` | Background colour from the cover art |
+| `label_from_track` | `true` | Label shows the song; `false` keeps `label_a` / `label_b` |
+| `label_a`, `label_b` | `Your mixtape (Side A/B)` | Label text when nothing plays |
+| `page_fullscreen` | `true` | On iPhone, full screen hides Home Assistant's header |
+| `source` | `auto` | `auto`, `entity`, or `always` (the tape always spins, no player) |
+| `height` | `460px` | Card height outside panel views |
+| `connect_include` | none | Players to always list in Connect |
+| `connect_exclude` | none | Players to never list in Connect |
+
+### Connect and Music Assistant
+
+Connect lists your media players. New ones appear by themselves. It skips players that are unavailable, hidden, duplicates ending in `_2`, or TV and browser remotes that can't play music.
+
+- **Music Assistant playing**: pick a speaker and the music moves there and keeps playing. This uses Home Assistant's `music_assistant.transfer_queue` action. A Cast or DLNA speaker works too, as long as Music Assistant has its own player for it.
+- **Anything else**: picking a player switches which one the card shows and controls. Your choice is remembered in that browser.
+
+The queue shows what Music Assistant plays next, using `music_assistant.get_queue`. Other players don't share their queue, so you see the current song only. Home Assistant can't jump to a song in a queue, so queue rows can't be tapped.
+
+## Privacy
+
+The card talks to your Home Assistant and, for lyrics, to [lrclib.net](https://lrclib.net). It sends the song title, artist, album and length, nothing else. Set `lyrics: false` to turn that off.
+
+## Credits
+
+- The 3D cassette is a port of the pen **"Clear cassette tape in 3D"** by [Lucy Bichakhchyan](https://bichakhchyan.com/), used with credit. The scene code is hers, adapted to run inside a Home Assistant card.
+- [three.js](https://threejs.org) r149, MIT licence: `dist/LICENSE-three.txt`.
+- [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie) and [Geist](https://vercel.com/font), SIL Open Font License: `dist/fonts/`.
+- Lyrics from [LRCLIB](https://lrclib.net).
+- Controls and layout inspired by Spotify. No Spotify assets or fonts are used.
+
+## Licence
+
+The card's code is MIT licensed. See [LICENSE](LICENSE). Bundled third-party files keep their own licences, listed above.

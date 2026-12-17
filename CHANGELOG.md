@@ -1,0 +1,12 @@
+# Changelog
+
+## 1.0.0
+
+First public release.
+
+- Follows any Home Assistant media player (`entity`, or whichever player is playing).
+- Controls that match each player's features: play / pause, next, previous, seek, volume, mute, shuffle, repeat.
+- Built-in synced lyrics (LRCLIB) and cover-art background colours.
+- Music Assistant: up-next queue (`get_queue`) and moving the music between speakers (`transfer_queue`).
+- Connect panel, Recently played, full screen, phone layout.
+- Visual editor with a media player picker.
