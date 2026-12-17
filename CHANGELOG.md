@@ -11,3 +11,4 @@ First public release.
 - Connect panel, Recently played, full screen, phone layout.
 - Visual editor with a media player picker.
 - Long song titles and artist names scroll, Spotify style, instead of running under the buttons.
+- Hover captions on the buttons (desktop), Spotify style.

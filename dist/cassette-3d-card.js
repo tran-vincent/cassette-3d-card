@@ -209,7 +209,16 @@
  *   (v10) The row never grows past its column; a title or artist too long for
  *   it scrolls like Spotify (_setMq / _fitMq: 2.5 s wait, slide left at about
  *   55 px/s to show the end, wait, slide back; refitted on resize; none with
- *   reduced motion, which keeps the … ending). In a card
+ *   reduced motion, which keeps the … ending).
+ *   (v10) Hover captions (desktop only: hover + fine pointer): resting the
+ *   mouse on a button for 0.5 s shows a small dark box above it with its job,
+ *   in Spotify's words (data-tip, else aria-label: "Enable shuffle", "Enable
+ *   repeat" / "Enable repeat one" / "Disable repeat", "Lyrics", "Queue",
+ *   "Connect to a device", "Mute", "Full screen", ...). Moving on to the next
+ *   button within 0.4 s shows its caption at once; a click hides it and it
+ *   comes back with the new wording (MutationObserver on data-tip /
+ *   aria-label); hidden when the pointer leaves or the controls fade.
+ *   _bindTips(), _tipShow(), _tipHide(); element .tip. In a card
  *   narrower than 520 px the row sits above the buttons instead.
  *   (show_controls: false, from the first v8 release, still turns them off.)
  *
@@ -372,7 +381,7 @@
  *   (v10, card) .............. set hass, _call(), _followable(), _entityId(), _connectSource()
  *   (scene additions) ........ trackP(), paintGlow(), setGlow(), setTrack(), setLabels(), setPlaying(), state()
  *   (card additions) ......... _trackInfo(), _syncPlayer(), _labels(), _cover(), _artFor(), _syncArt()
- *   (controls, v8) ........... mp3Kbps(), _setMq(), _fitMq() (v10), _ctlMode(), _bindControls(), _showControls(), _hideControls(),
+ *   (controls, v8) ........... mp3Kbps(), _setMq(), _fitMq(), _bindTips(), _tipShow(), _tipHide() (v10), _ctlMode(), _bindControls(), _showControls(), _hideControls(),
  *                              _toggleControls(), _armHide(), _control(), _paintControls()
  *   (lyrics, v8) ............. _syncLyrics(), _lyricTick(), _setLyric(), _placeLyrics()
  *   (v9, module) ............. IS_IOS, fmtTime(), ICONS + svgIcon(), recent (Recently played store), fsSheet()
@@ -1771,7 +1780,7 @@
         qp: $('.qp.qu'), qhead: $('.qu .qh'), qx: $('.qu .qx'), qlist: $('.qu .ql'), qdim: $('.qdim'), tabs: [...this.shadowRoot.querySelectorAll('.qu .tab')],
         lyv: $('.lyv'), lyvScroll: $('.lyv .sc'), lyvLines: $('.lyv .lines'),
         // v9 Connect: the button, its panel, and the "Playing on …" line in the now-playing row
-        cbtn: $('.ext .cb'), cp: $('.cp'), chead: $('.cp .qh'), cx: $('.cp .qx'), clist: $('.cp .ql'), npDev: $('.np .dev') };
+        cbtn: $('.ext .cb'), tip: $('.tip'), cp: $('.cp'), chead: $('.cp .qh'), cx: $('.cp .qx'), clist: $('.cp .ql'), npDev: $('.np .dev') };
       this._view = 'cassette'; // the view attribute is set on first connect (a constructor may not add attributes)
       this._qtab = 'queue'; this._fs = null; this._pos = null; this._progTimer = null;
       this._lyr = null; this._lyrKey = null; this._lyrPos = null; this._lyrTimer = null;
@@ -1780,6 +1789,7 @@
       this._bindButton();
       this._bindControls();
       this._bindExtras();
+      this._bindTips();
     }
 
     // Builds the scene the first time, then keeps it running only while visible.
@@ -2194,6 +2204,7 @@
       this._els.ctl.classList.remove('show');
       this.removeAttribute('ctl');
       this._progOn(false);
+      this._tipHide();
     }
 
     // A tap: shows the controls, or hides them if they are already up.
@@ -2778,8 +2789,71 @@
       E.shuf.setAttribute('aria-label', M.shuffle ? 'Shuffle: on' : 'Shuffle: off');
       E.rep.classList.toggle('on', M.repeat !== 'off'); E.rep.setAttribute('aria-pressed', M.repeat !== 'off' ? 'true' : 'false');
       E.rep.setAttribute('aria-label', M.repeat === 'one' ? 'Repeat: this song' : M.repeat === 'all' ? 'Repeat: all' : 'Repeat: off');
+      E.shuf.dataset.tip = M.shuffle ? 'Disable shuffle' : 'Enable shuffle';
+      E.rep.dataset.tip = M.repeat === 'off' ? 'Enable repeat' : M.repeat === 'all' && M.one ? 'Enable repeat one' : 'Disable repeat';
       const icon = M.repeat === 'one' ? 'repeatOne' : 'repeat';
       if (E.rep.dataset.ic !== icon) { E.rep.dataset.ic = icon; E.rep.innerHTML = svgIcon(icon); }
+    }
+
+    // ---------- v10: hover captions (desktop) ----------
+
+    // Hover captions for the buttons, like Spotify's: with a mouse, resting on a button for half a second shows its
+    // job in a small dark box above it (data-tip, else aria-label). Moving to the next button shows its caption at
+    // once. Hidden on click, when the pointer leaves, and when the controls fade. Touch screens never see them.
+    _bindTips() {
+      const E = this._els, root = E.card;
+      if (!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches)) return;
+      // The button under the pointer that should get a caption, or null.
+      const btnOf = (t) => { const b = t && t.closest ? t.closest('.ctl button, .qp .qx') : null; return b && root.contains(b) ? b : null; };
+      root.addEventListener('pointerover', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        const b = btnOf(e.target);
+        if (!b || b === this._tipFor) return;
+        clearTimeout(this._tipTimer);
+        const quick = E.tip.classList.contains('on') || Date.now() - (this._tipOffAt || 0) < 400;
+        this._tipFor = b;
+        this._tipTimer = setTimeout(() => this._tipShow(b), quick ? 0 : 500);
+      });
+      root.addEventListener('pointerout', (e) => {
+        const b = btnOf(e.target);
+        if (b && b === this._tipFor && !b.contains(e.relatedTarget)) this._tipHide();
+      });
+      // a click hides the caption; it comes back with the new wording if the pointer stays (as on Spotify)
+      root.addEventListener('pointerdown', () => {
+        this._tipHide(true);
+        const b = this._tipFor;
+        if (b) this._tipTimer = setTimeout(() => { if (this._tipFor === b && b.matches(':hover')) this._tipShow(b); }, 700);
+      }, true);
+      // a caption that is showing follows its button's new label (e.g. "Enable repeat" → "Enable repeat one")
+      this._tipMo = new MutationObserver((list) => {
+        if (this._tipFor && E.tip.classList.contains('on') && list.some((m) => m.target === this._tipFor)) this._tipShow(this._tipFor);
+      });
+      this._tipMo.observe(root, { subtree: true, attributes: true, attributeFilter: ['data-tip', 'aria-label'] });
+    }
+
+    // Shows the caption for button `b` centred above it (below it if there is no room), kept inside the card.
+    _tipShow(b) {
+      const E = this._els, tip = E.tip;
+      if (!b.isConnected || b.disabled || b.offsetParent === null) return;
+      const text = b.dataset.tip || b.getAttribute('aria-label') || '';
+      if (!text) return;
+      tip.textContent = text;
+      const C = E.card.getBoundingClientRect(), R = b.getBoundingClientRect();
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      let x = R.left - C.left + R.width / 2 - w / 2, y = R.top - C.top - h - 8;
+      x = Math.max(8, Math.min(C.width - w - 8, x));
+      if (y < 4) y = R.bottom - C.top + 8;
+      tip.style.left = Math.round(x) + 'px'; tip.style.top = Math.round(y) + 'px';
+      tip.classList.add('on');
+    }
+
+    // Hides the caption; `clicked` keeps it away until the pointer moves to another button.
+    _tipHide(clicked) {
+      clearTimeout(this._tipTimer);
+      const tip = this._els && this._els.tip;
+      if (tip && tip.classList.contains('on') && !clicked) this._tipOffAt = Date.now(); // the next button within 0.4 s shows its caption at once
+      if (tip) tip.classList.remove('on');
+      if (!clicked) this._tipFor = null;
     }
 
     // ---------- v9: Connect (play on a speaker) ----------
@@ -3268,6 +3342,11 @@ ha-card {
   transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .45s ease;
 }
 .lyr .ln.in { transform: translateY(40%); opacity: 0; transition: none; }
+/* v10: hover captions for the buttons (desktop, Spotify style); placed by _tipShow */
+.tip { position: absolute; left: 0; top: 0; z-index: 30; pointer-events: none; padding: 8px 10px; border-radius: 4px; background: #282828; color: #fff;
+  font: 600 14px/1 var(--t); white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); opacity: 0; transform: translateY(3px); transition: opacity .12s ease, transform .12s ease; }
+.tip.on { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .tip { transition: none; transform: none; } }
 .lyr .ln.out { transform: translateY(-140%); opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .lyr .ln, .lyr .ln.out { transition: opacity .2s ease; transform: translateY(-50%); } }
 `;
@@ -3329,6 +3408,7 @@ ha-card {
       <footer class="foot">
         <a class="credit" href="https://bichakhchyan.com/" target="_blank" rel="noopener">Built by Lucy Bichakhchyan<svg class="bling" viewBox="0 0 8 8" aria-hidden="true"><path d="M4 0c.3 2.4 1.6 3.7 4 4-2.4.3-3.7 1.6-4 4-.3-2.4-1.6-3.7-4-4 2.4-.3 3.7-1.6 4-4z"/></svg></a>
       </footer>
+      <div class="tip" aria-hidden="true"></div>
     </ha-card>`;
 
 
