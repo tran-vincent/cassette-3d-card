@@ -10,3 +10,4 @@ First public release.
 - Music Assistant: up-next queue (`get_queue`) and moving the music between speakers (`transfer_queue`).
 - Connect panel, Recently played, full screen, phone layout.
 - Visual editor with a media player picker.
+- Long song titles and artist names scroll, Spotify style, instead of running under the buttons.

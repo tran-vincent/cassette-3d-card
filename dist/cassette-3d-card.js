@@ -205,7 +205,11 @@
  *   bitrate file). The bitrate is read from the file itself (mp3Kbps): one
  *   request for its first 64 KB (more only when a big ID3 tag with cover art
  *   comes first), once per song, kept in memory for the page. Other formats,
- *   or the iPod playing on a speaker (no file to read), show no quality line. In a card
+ *   or the iPod playing on a speaker (no file to read), show no quality line.
+ *   (v10) The row never grows past its column; a title or artist too long for
+ *   it scrolls like Spotify (_setMq / _fitMq: 2.5 s wait, slide left at about
+ *   55 px/s to show the end, wait, slide back; refitted on resize; none with
+ *   reduced motion, which keeps the … ending). In a card
  *   narrower than 520 px the row sits above the buttons instead.
  *   (show_controls: false, from the first v8 release, still turns them off.)
  *
@@ -368,7 +372,7 @@
  *   (v10, card) .............. set hass, _call(), _followable(), _entityId(), _connectSource()
  *   (scene additions) ........ trackP(), paintGlow(), setGlow(), setTrack(), setLabels(), setPlaying(), state()
  *   (card additions) ......... _trackInfo(), _syncPlayer(), _labels(), _cover(), _artFor(), _syncArt()
- *   (controls, v8) ........... mp3Kbps(), _ctlMode(), _bindControls(), _showControls(), _hideControls(),
+ *   (controls, v8) ........... mp3Kbps(), _setMq(), _fitMq() (v10), _ctlMode(), _bindControls(), _showControls(), _hideControls(),
  *                              _toggleControls(), _armHide(), _control(), _paintControls()
  *   (lyrics, v8) ............. _syncLyrics(), _lyricTick(), _setLyric(), _placeLyrics()
  *   (v9, module) ............. IS_IOS, fmtTime(), ICONS + svgIcon(), recent (Recently played store), fsSheet()
@@ -1781,7 +1785,7 @@
     // Builds the scene the first time, then keeps it running only while visible.
     connectedCallback() {
       document.addEventListener('visibilitychange', this._onVis);
-      this._ro = new ResizeObserver(() => { if (this._tape) this._tape.fit(); this._placeLyrics(); this._arrange(); });
+      this._ro = new ResizeObserver(() => { if (this._tape) this._tape.fit(); this._placeLyrics(); this._arrange(); this._fitMq(); });
       this._ro.observe(this._els.card);
       this._ro.observe(this._els.ctl);
       this._io = new IntersectionObserver((e) => { this._visible = e[0].isIntersecting; this._run(); });
@@ -2237,8 +2241,8 @@
       if (E.npArt.dataset.src !== art) { E.npArt.dataset.src = art; if (art) E.npArt.src = art; else E.npArt.removeAttribute('src'); }
       E.npArt.hidden = !art;
       const title = has ? src.title : 'Not playing', artist = has ? src.artist : '';
-      if (E.npTitle.textContent !== title) E.npTitle.textContent = title;
-      if (E.npArtist.textContent !== artist) E.npArtist.textContent = artist;
+      this._setMq(E.npTitle, title);
+      this._setMq(E.npArtist, artist);
       // quality: Lossless (FLAC, green) or the MP3 bitrate (grey), read once per song
       const file = has ? fileOf(src) : '', url = has ? urlOf(src) : '';
       const flac = /\.flac(\?|$)/i.test(file) || /\.flac(\?|$)/i.test(url);
@@ -2259,6 +2263,37 @@
       this._paintModes(src);
       this._paintProgress();
       this._paintVolume(src);
+    }
+
+    // Puts text in a now-playing line (title or artist) and makes it scroll if it is too long (_fitMq).
+    _setMq(el, text) {
+      if (el.dataset.t === text) return;
+      el.dataset.t = text;
+      el.textContent = '';
+      if (text) { const sp = document.createElement('span'); sp.textContent = text; el.appendChild(sp); }
+      this._fitMq(el);
+    }
+
+    // Long lines scroll like Spotify: wait 2.5 s, slide left (about 55 px a second) to show the end, wait, slide
+    // back, repeat. Runs as a Web Animation on the line's text; none when the system asks for reduced motion
+    // (the line then ends with …).
+    _fitMq(el) {
+      const els = el ? [el] : [this._els.npTitle, this._els.npArtist];
+      const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      els.forEach((x) => {
+        if (x._mq) { x._mq.cancel(); x._mq = null; }
+        x.classList.remove('mq');
+        const over = x.scrollWidth - x.clientWidth;
+        if (still || !x.firstChild || !x.clientWidth || over <= 2) return;
+        x.classList.add('mq');
+        const d = over + 14, hold = 2.5, move = Math.max(1.5, d / 55), T = 2 * (hold + move);
+        const at = (v) => ({ transform: `translateX(${v}px)` });
+        x._mq = x.firstChild.animate([
+          { ...at(0), offset: 0 }, { ...at(0), offset: hold / T, easing: 'ease-in-out' },
+          { ...at(-d), offset: (hold + move) / T }, { ...at(-d), offset: (2 * hold + move) / T, easing: 'ease-in-out' },
+          { ...at(0), offset: 1 },
+        ], { duration: T * 1000, iterations: Infinity });
+      });
     }
 
     // ---------- v9: right-hand buttons, progress bar, volume, full screen, queue panel, lyrics view ----------
@@ -3037,7 +3072,7 @@ ha-card {
 .ctl .sh.on::after, .ctl .rp.on::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #1ed760; }
 @container (max-width: 420px) { .ctl .btns { gap: 18px; } }
 /* now-playing row (Spotify style): cover, white title, grey artist, green Lossless */
-.np { display: flex; align-items: center; gap: 14px; min-width: 0; justify-self: start; }
+.np { display: flex; align-items: center; gap: 14px; min-width: 0; max-width: 100%; justify-self: start; }
 .np .art { flex: none; width: 56px; height: 56px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .12) center / 24px no-repeat;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23bbb' d='M12 3v10.55A4 4 0 1 0 14 17V7h4V3z'/%3E%3C/svg%3E");
   box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
@@ -3046,6 +3081,11 @@ ha-card {
 .np .ti { color: #fff; font: 600 17px/1.25 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np .ar { color: #b3b3b3; font: 500 14px/1.3 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np .ar:empty { display: none; }
+/* v10: long title / artist lines scroll (Spotify style) instead of running under the buttons; _fitMq sets
+   a Web Animation on the inner span (none with reduced motion, then the line ends with …). */
+.np .mq { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 14px), transparent); }
+.np .mq > span { display: inline-block; will-change: transform; }
 .np .q { color: #b3b3b3; font: 500 14px/1.3 var(--t); }
 .np .q.ll { color: #1ed760; }
 @container (max-width: 520px) {
