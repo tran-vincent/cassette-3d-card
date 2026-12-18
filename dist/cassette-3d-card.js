@@ -47,10 +47,13 @@
  *     and the tape runs on the pen's loop.
  *   - Which player (_entityId): the one picked in Connect (localStorage
  *     c3d-follow), else config entity, else the playing one that started most
- *     recently (kept while it plays), else the first one that is on. Candidates
+ *     recently (kept while it plays), else the one paused most recently with
+ *     a song on it (v10.1), else the first one that is on. Candidates
  *     for that automatic pick: _followable() (Connect's rules minus the _2 rule).
  *   - Connect for media players: while a Music Assistant queue plays (the
- *     followed player, or its Music Assistant twin of the same name: maTwin),
+ *     followed player, or its Music Assistant twin of the same name: maTwin;
+ *     maQueuePlayer also needs active_queue not null, so Spotify Connect /
+ *     AirPlay sources on a Music Assistant player count as plain players),
  *     picking a speaker moves the queue there with music_assistant.
  *     transfer_queue (source_player = the old one, auto_play if it was playing)
  *     and the card follows that speaker's Music Assistant player. Otherwise
@@ -375,7 +378,7 @@
  *   2b. Sources (v10) ........ plainArtist(), F, SOURCES (registry), safe(), readEntity(), entAttrs(),
  *                              entitySource, srcOf(), chooseSource(), isPlaying(), trackWords(), fileOf(),
  *                              urlOf(); rgbToHsl(), hslToRgb()
- *   (Music Assistant, v10) ... isMA(), maTwin(), callWithResponse(), maQueue(); card: _maQueueFor()
+ *   (Music Assistant, v10) ... isMA(), maTwin(), maQueuePlayer(), callWithResponse(), maQueue(); card: _maQueueFor()
  *   2c. Lyrics + colours (v10) cleanTitle(), parseLrc(), songGuesses(), fetchLyrics(), lyricIndex(), artUrl(),
  *                              mixRgb(), lumRgb(), paletteFrom(), BUILT_IN, engine()
  *   (v10, card) .............. set hass, _call(), _followable(), _entityId(), _connectSource()
@@ -673,14 +676,26 @@
   function isMA(hass, id) { const r = hass && hass.entities && hass.entities[id]; return !!(r && r.platform === 'music_assistant'); }
 
   // The Music Assistant player for a device: the player itself, or the available Music Assistant player with the same
-  // name (Music Assistant adds its own copy of each Cast / DLNA speaker, often ending in _2). null if there is none.
+  // name (Music Assistant adds its own copy of each Cast / DLNA speaker, often ending in _2; some have two). When there
+  // are several, the one playing the same song wins, then one playing or paused, then the first. null if there is none.
   function maTwin(hass, id) {
     const S = hass && hass.states;
     if (!S || !S[id]) return null;
     if (isMA(hass, id)) return id;
-    const name = String((S[id].attributes || {}).friendly_name || '').toLowerCase();
-    return Object.keys(S).find((x) => x.startsWith('media_player.') && isMA(hass, x) && S[x].state !== 'unavailable' &&
-      String((S[x].attributes || {}).friendly_name || '').toLowerCase() === name) || null;
+    const me = S[id].attributes || {}, name = String(me.friendly_name || '').toLowerCase();
+    const twins = Object.keys(S).filter((x) => x.startsWith('media_player.') && isMA(hass, x) && S[x].state !== 'unavailable' &&
+      String((S[x].attributes || {}).friendly_name || '').toLowerCase() === name);
+    const busy = (x) => S[x].state === 'playing' || S[x].state === 'paused';
+    return twins.find((x) => busy(x) && me.media_title && S[x].attributes.media_title === me.media_title) || twins.find(busy) || twins[0] || null;
+  }
+
+  // The Music Assistant player that plays a Music Assistant queue for this device, or null. A Music Assistant player
+  // playing an outside source (Spotify Connect, AirPlay) reports active_queue: null: it has no queue to read or move,
+  // so the card treats it like any other player. (No active_queue attribute at all, as in older versions: assume a queue.)
+  function maQueuePlayer(hass, id) {
+    const ma = maTwin(hass, id), st = ma && hass.states[ma];
+    if (!st || (st.state !== 'playing' && st.state !== 'paused')) return null; // an idle twin has nothing to read or move
+    return (st.attributes || {}).active_queue !== null ? ma : null;
   }
 
   // Calls a Home Assistant action that sends data back (Music Assistant's get_queue): the response for that player.
@@ -776,9 +791,15 @@
     // Home Assistant has no action to jump to a song in the queue.
     queue(card, src) {
       if (!src.hasTrack) return null;
+      // Spotify (cast from the app, or Spotify Connect through Music Assistant) keeps what plays next in the Spotify app
+      const H = card._hass, tw = maTwin(H, src.entity);
+      const spotify = [src.entity, tw].filter(Boolean).some((id) => {
+        const a = (H.states[id] && H.states[id].attributes) || {};
+        return /spotify/i.test(`${a.source || ''} ${a.app_name || ''} ${a.media_content_id || ''}`);
+      });
       const base = { sig: `ent|${src.entity}|${src.title}|${src.artist}`, context: niceName(src.name), current: { title: src.title, artist: src.artist, art: '' },
-        next: [], none: 'This player doesn’t share what plays next.' };
-      const ma = maTwin(card._hass, src.entity);
+        next: [], none: spotify ? 'What plays next is in the Spotify app.' : 'This player doesn’t share what plays next.' };
+      const ma = maQueuePlayer(H, src.entity);
       if (!ma) return base;
       const Q = card._maQueueFor(ma, src);
       if (!Q || Q.status === 'loading') return { ...base, sig: base.sig + '|loading', none: 'Loading the queue…' };
@@ -799,7 +820,7 @@
     devices(card, cur) {
       const name = cur ? cur.name.toLowerCase() : null;
       const list = card._speakers().filter((x) => !cur || (x.id !== cur.id && x.name.toLowerCase() !== name));
-      const src = card._src(), moving = !!(src && src.key === 'entity' && src.hasTrack && maTwin(card._hass, src.entity));
+      const src = card._src(), moving = !!(src && src.key === 'entity' && src.hasTrack && maQueuePlayer(card._hass, src.entity));
       return { list, title: moving ? 'Select a device' : 'Select a player',
         tip: moving ? 'Music Assistant speakers: the music moves there and carries on. Other players: the card shows and controls that player instead.' : '' };
     },
@@ -807,7 +828,7 @@
     // otherwise just follows the chosen player. The choice is kept in this browser.
     connectTo(card, id) {
       const H = card._hass, src = card._src();
-      const from = src && src.key === 'entity' && src.hasTrack ? maTwin(H, src.entity) : null;
+      const from = src && src.key === 'entity' && src.hasTrack ? maQueuePlayer(H, src.entity) : null;
       const to = from ? maTwin(H, id) : null;
       const move = !!(from && to && to !== from), follow = move ? to : id;
       try { localStorage.setItem(FOLLOW_KEY, follow); } catch (e) { /* storage blocked: this page only */ }
@@ -1894,7 +1915,8 @@
     }
 
     // The media player the card follows: the one picked in Connect, else config entity, else (no entity set) the
-    // one playing most recently started, kept while it plays, else the first that is on. Sets _entExplicit when it
+    // one playing most recently started, kept while it plays, else the one paused most recently with a song on it,
+    // else the first that is on. Sets _entExplicit when it
     // was chosen (Connect or config), so it is shown even with nothing on it.
     _entityId() {
       const S = this._hass && this._hass.states;
@@ -1910,6 +1932,13 @@
       if (playing.length) {
         playing.sort((x, y) => Date.parse(S[y].last_changed || 0) - Date.parse(S[x].last_changed || 0));
         return (this._auto = playing[0]);
+      }
+      // nothing plays: the player paused most recently with a song on it (e.g. Spotify you just paused), kept once chosen
+      const paused = ids.filter((id) => S[id].state === 'paused' && S[id].attributes.media_title);
+      if (this._auto && paused.indexOf(this._auto) >= 0) return this._auto;
+      if (paused.length) {
+        paused.sort((x, y) => Date.parse(S[y].last_changed || 0) - Date.parse(S[x].last_changed || 0));
+        return (this._auto = paused[0]);
       }
       if (live(this._auto) && S[this._auto].state !== 'off' && S[this._auto].state !== 'standby') return this._auto;
       const on = ids.filter((id) => S[id].state !== 'off' && S[id].state !== 'standby');
@@ -2671,9 +2700,8 @@
         if (!data || !data.current) { msg(src ? 'Nothing is queued in this player.' : 'Play something to see its queue.'); return; }
         head('Now playing');
         this._row(E.qlist, { ...data.current, art: this._artUrl || data.current.art }, 'cur');
-        head('Next from: ' + data.context);
-        if (data.next.length) data.next.forEach((it) => this._row(E.qlist, it));
-        else msg(data.none || 'Nothing after this song.');
+        if (data.next.length) { head('Next from: ' + data.context); data.next.forEach((it) => this._row(E.qlist, it)); }
+        else msg(data.none || 'Nothing after this song.'); // v10.1: no "Next from" heading over an empty list
       } else {
         if (!R.length) { msg('Songs you play here will show up in this list.'); return; }
         R.forEach((r) => {

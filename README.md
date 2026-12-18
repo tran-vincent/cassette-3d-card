@@ -76,6 +76,8 @@ Connect lists your media players. New ones appear by themselves. It skips player
 - **Music Assistant playing**: pick a speaker and the music moves there and keeps playing. This uses Home Assistant's `music_assistant.transfer_queue` action. A Cast or DLNA speaker works too, as long as Music Assistant has its own player for it.
 - **Anything else**: picking a player switches which one the card shows and controls. Your choice is remembered in that browser.
 
+**Spotify**: play from the Spotify app to a speaker (with Music Assistant's Spotify Connect plugin, your Music Assistant speakers show up in Spotify's device list). The card follows it like any player; to move the music, use Spotify's device list, and what plays next stays in the Spotify app.
+
 The queue shows what Music Assistant plays next, using `music_assistant.get_queue`. Other players don't share their queue, so you see the current song only. Home Assistant can't jump to a song in a queue, so queue rows can't be tapped.
 
 ## Privacy

@@ -12,3 +12,4 @@ First public release.
 - Visual editor with a media player picker.
 - Long song titles and artist names scroll, Spotify style, instead of running under the buttons.
 - Hover captions on the buttons (desktop), Spotify style.
+- Spotify Connect through Music Assistant: shown like any player (no queue lookup or queue move), and a paused song stays on screen.
