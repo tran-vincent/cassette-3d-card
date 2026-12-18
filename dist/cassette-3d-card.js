@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.12, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.14, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -170,6 +170,32 @@
  *   home screen at any time (_homeManual). With a song on, a mini player sticks
  *   to its bottom (_paintHomeMini: cover, title, play / pause); a tap on it goes
  *   back (_homeLeave). Starting a tile also goes back once it plays.
+ *
+ * JUMP BACK IN (v11.14)
+ *   The card saves the last song played on a media player in this browser
+ *   (localStorage c3d-last via _remember: title, artist, cover, the player (its
+ *   Music Assistant queue player when there is one), Music Assistant's uri
+ *   (get_queue, shared with the like button: _songInfo), the content id, where it
+ *   got to; every 5 s, on pause and on a new song). With nothing on, the home
+ *   screen opens with a "Jump back in" card (cover, title, artist · speaker,
+ *   how far it got, a play button), and an empty player shows that song dimmed
+ *   with "Jump back in · <speaker>" and an active play button (_control('play')
+ *   → _resumeLast). Resuming: on its own player if it is still there (else the
+ *   home screen's speaker); a player still holding the song just plays on;
+ *   else Music Assistant plays it again (uri, else name + artist) or a media
+ *   player gets its content id back; then _resumeTick jumps to where it was
+ *   once it plays, and the card follows that player. Offered for LAST_DAYS.
+ *
+ * THIS BROWSER (v11.13)
+ *   With Browser Mod, Connect lists "This Browser" first: the Browser Mod media
+ *   player whose browserID attribute matches window.browser_mod.browserID
+ *   (thisBrowser()). Music Assistant plays to it through its own copy of that
+ *   player (maTwin; the queue moves there like to any speaker). It is the
+ *   default for starting music (home screen tiles) and the device the card
+ *   shows when nothing plays anywhere and nothing is picked (_entityId,
+ *   _thisBrowserTarget). A browser Browser Mod has not registered shows greyed
+ *   "Register this browser in Browser Mod". Other browsers' players stay out of
+ *   the list (CONNECT_SKIP browser_mod, and Music Assistant's _2 copies).
  *
  * LIKE (v11.12)
  *   A heart next to the song (.np .lk) when a Music Assistant queue plays it
@@ -478,6 +504,7 @@
  *             panel views (full-page height).
  *
  * SAVED SETTINGS
+ *   localStorage "c3d-last" (v11.14): the last song played here (Jump back in).
  *   localStorage "c3d-home-player" (v11.9): the Music Assistant player the home
  *   screen last played on.
  *   localStorage "c3d-theme" (v11.5): default | tape_recorder, picked in the
@@ -567,6 +594,8 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.14, Jump back in) ... _songInfo(), _remember(), _lastSong(), _resumeLast(), _resumeTick(); LAST_KEY, LAST_DAYS
+ *   (v11.13, This Browser) ... thisBrowser(), _thisBrowserTarget(); device() / devices() / connectTo() entries
  *   (v11.12, like) ........... _likeTarget(), _paintLike(), _like(), _toast(); ICONS heart / heartOn
  *   (v11.11, Home button) .... _homeAvail(), _paintHomeMini(), _homeLeave()
  *   (v11.9, home) ............ _homeWanted(), _bindHome(), _paintHome(), _setHome(), _homeTarget(), _homeLoad(),
@@ -636,6 +665,11 @@
  *     player; LRCLIB timings can differ a little between releases of a song.
  *   - (v9) Views: el._view is cassette | lyrics | queue; el._setView('queue') opens
  *     the queue. el.hasAttribute('narrow') = phone layout (card under 600 px).
+ *   - (v11.14) Jump back in: JSON.parse(localStorage.getItem('c3d-last')) is what it offers;
+ *     el._lastCache = undefined re-reads it; el._resumeAt is a jump still waiting for the song.
+ *   - (v11.13) This Browser missing in Connect: window.browser_mod.browserID must match a
+ *     media_player's browserID attribute (register the browser in Browser Mod). Greyed: its
+ *     Music Assistant copy is unavailable (open Home Assistant in that browser).
  *   - (v11.9) Home screen: el.hasAttribute('home'); el._home (the lists and when they came);
  *     el._home = null reloads them. No home? Check hass.config.components has music_assistant
  *     and that the followed player has no song (el._src()).
@@ -703,6 +737,8 @@
   const NARROW_PX = 600;      // narrower cards use the phone layout: queue sheet, lyrics instead of the cassette (v9)
   const RECENT_KEY = 'c3d-recent'; // localStorage: Recently played (v9)
   const RECENT_MAX = 50;
+  const LAST_KEY = 'c3d-last';          // localStorage (v11.14): the last song played here, to jump back in
+  const LAST_DAYS = 14;                  // v11.14: how long Jump back in offers it
   const HOME_KEY = 'c3d-home-player'; // localStorage (v11.9): the Music Assistant player the home screen last played on
   const HOME_TTL = 10 * 60 * 1000;      // v11.9: how long the home screen keeps the library lists before asking again
   const THEME_KEY = 'c3d-theme'; // localStorage (v11.5): the theme picked in the ⋯ menu on this browser
@@ -1067,6 +1103,8 @@
     device(card, src) {
       const id = (src && src.entity) || card._entityId();
       if (!id) return null;
+      const tb = thisBrowser(card._hass); // v11.13
+      if (tb && tb.id && (id === tb.id || id === tb.ma)) return { id, name: 'This Browser', kind: 'browser', via: tb.ma ? 'Music Assistant' : 'Browser Mod' };
       const sp = card._speakers().find((x) => x.id === id);
       const a = (card._hass && card._hass.states[id] && card._hass.states[id].attributes) || {};
       const plat = ((card._hass && card._hass.entities && card._hass.entities[id]) || {}).platform || '';
@@ -1077,6 +1115,11 @@
     devices(card, cur) {
       const name = cur ? cur.name.toLowerCase() : null;
       const list = card._speakers().filter((x) => !cur || (x.id !== cur.id && x.name.toLowerCase() !== name));
+      // v11.13: This Browser first (unless it is the device now)
+      const tb = thisBrowser(card._hass);
+      if (tb && !(cur && cur.kind === 'browser' && cur.name === 'This Browser')) {
+        list.unshift({ id: tb.id, name: 'This Browser', kind: 'browser', via: tb.ma ? 'Music Assistant' : tb.id ? 'Browser Mod' : '', off: !tb.ok, note: tb.note });
+      }
       const src = card._src(), moving = !!(src && src.key === 'entity' && src.hasTrack && maQueuePlayer(card._hass, src.entity));
       return { list, title: moving ? 'Select a device' : 'Select a player',
         tip: moving ? 'Music Assistant speakers: the music moves there and carries on. Other players: the card shows and controls that player instead.' : '' };
@@ -1086,7 +1129,8 @@
     connectTo(card, id) {
       const H = card._hass, src = card._src();
       const from = src && src.key === 'entity' && src.hasTrack ? maQueuePlayer(H, src.entity) : null;
-      const to = from ? maTwin(H, id) : null;
+      let to = from ? maTwin(H, id) : null;
+      if (to && H.states[to] && H.states[to].state === 'unavailable') to = null; // v11.13: e.g. This Browser not reachable yet
       const move = !!(from && to && to !== from), follow = move ? to : id;
       try { localStorage.setItem(FOLLOW_KEY, follow); } catch (e) { /* storage blocked: this page only */ }
       card._picked = follow; card._auto = null; card._maq = null;
@@ -1098,6 +1142,21 @@
     },
     tip: 'The card shows and controls the player you pick. Players come from your media integrations in Home Assistant; new ones show up here on their own.',
   };
+
+  // v11.13: "This Browser": the Browser Mod media player of the browser showing the card (its browserID attribute
+  // matches window.browser_mod.browserID). { id, ma (its Music Assistant player, if Music Assistant has it and can
+  // reach it), ok (it can play now), note (why not) }, or null without Browser Mod. A browser Browser Mod has not
+  // registered has no player: { id: '', ok: false, note }.
+  function thisBrowser(h) {
+    const bm = window.browser_mod, bid = bm && bm.browserID;
+    if (!h || !h.states || !bid) return null;
+    const S = h.states, R = h.entities || {};
+    const id = Object.keys(S).find((x) => x.startsWith('media_player.') && (R[x] || {}).platform === 'browser_mod' && (S[x].attributes || {}).browserID === bid);
+    if (!id) return { id: '', ma: null, ok: false, note: 'Register this browser in Browser Mod to play here' };
+    const up = (x) => !!(x && S[x] && S[x].state !== 'unavailable' && S[x].state !== 'unknown');
+    const tw = maTwin(h, id), ma = tw && tw !== id && up(tw) ? tw : null;
+    return { id, ma, ok: !!ma || up(id), note: ma || up(id) ? '' : 'Open Home Assistant here to play' };
+  }
 
   // The source object for a key ('entity' or a registered one), or null.
   function srcOf(key) { return key === 'entity' ? entitySource : SOURCES.list.get(key) || null; }
@@ -2242,9 +2301,18 @@
         paused.sort((x, y) => Date.parse(S[y].last_changed || 0) - Date.parse(S[x].last_changed || 0));
         return (this._auto = paused[0]);
       }
+      // v11.13: nothing plays or is paused anywhere and nothing is picked: This Browser is the default device
+      const tbd = this._thisBrowserTarget();
+      if (tbd) return (this._auto = tbd);
       if (live(this._auto) && S[this._auto].state !== 'off' && S[this._auto].state !== 'standby') return this._auto;
       const on = ids.filter((id) => S[id].state !== 'off' && S[id].state !== 'standby');
       return (this._auto = on.find((id) => S[id].attributes.media_title) || on[0] || null);
+    }
+
+    // v11.13: the player for This Browser when it can play (its Music Assistant player, else its Browser Mod one), or null.
+    _thisBrowserTarget() {
+      const tb = thisBrowser(this._hass);
+      return tb && tb.ok ? (tb.ma || tb.id) : null;
     }
 
     // The two label texts: the current track on both sides, or the configured labels when there is none.
@@ -2304,6 +2372,8 @@
       if (this._pgOn()) { this._renderPgLyr(); this._paintPg(src); } // v11.7: the cards under the player
       this._paintHome(src); // v11.9: the home screen when nothing plays (phone, Music Assistant)
       this._paintLike(src); // v11.12: the heart next to the song
+      this._remember(src); // v11.14: the last song, for Jump back in
+      this._resumeTick(src);
       const labels = this._labels(src);
       const key = labels.join('\n');
       if (key !== this._labelKey) {
@@ -2595,6 +2665,7 @@
     // Runs play/pause, next or previous on the player the cassette follows.
     _control(what) {
       const src = this._src();
+      if (what === 'play' && !(src && src.hasTrack) && this._lastSong()) { this._resumeLast(); return; } // v11.14: Jump back in
       if (!src) return;
       const S = srcOf(src.key);
       try {
@@ -2611,13 +2682,15 @@
       this._els.play.classList.toggle('on', playing);
       this._els.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
       const caps = (src && src.caps) || {};
-      [[this._els.play, 'play'], [this._els.prev, 'prev'], [this._els.next, 'next']].forEach(([b, k]) => { b.disabled = none || caps[k] === false; });
+      const L0 = !(src && src.hasTrack) ? this._lastSong() : null; // v11.14: nothing on: the last song, ready to resume
+      [[this._els.play, 'play'], [this._els.prev, 'prev'], [this._els.next, 'next']].forEach(([b, k]) => { b.disabled = (k === 'play' && L0) ? false : none || caps[k] === false; });
       // now-playing row: cover, title, artist, Lossless for FLAC
       const E = this._els, has = !!(src && src.hasTrack);
-      const art = has ? this._artFor(src) : '';
+      const art = has ? this._artFor(src) : L0 ? L0.art || '' : '';
+      E.np.classList.toggle('ghost', !!L0); // v11.14
       if (E.npArt.dataset.src !== art) { E.npArt.dataset.src = art; if (art) E.npArt.src = art; else E.npArt.removeAttribute('src'); }
       E.npArt.hidden = !art;
-      const title = has ? src.title : 'Not playing', artist = has ? src.artist : '';
+      const title = has ? src.title : L0 ? L0.t : 'Not playing', artist = has ? src.artist : L0 ? L0.a || '' : '';
       this._setMq(E.npTitle, title);
       this._setMq(E.npArtist, artist);
       this._paintPhone(src, art, title, artist, playing);
@@ -2744,6 +2817,7 @@
     // The song position now (moved on since the last player read) and its length, or null.
     _posNow() {
       const P = this._pos;
+      if ((!P || P.pos == null) && !(this._src() || {}).hasTrack) { const L = this._lastSong(); if (L && L.dur > 0) return { pos: L.pos || 0, dur: L.dur, ghost: true }; } // v11.14
       if (!P || P.pos == null) return null;
       const pos = P.pos + (P.playing ? (performance.now() - P.at) / 1000 : 0);
       return { pos: P.dur > 0 ? Math.min(pos, P.dur) : pos, dur: P.dur };
@@ -3513,7 +3587,7 @@
       if (cur) {
         head('Currently playing on');
         const r = this._deviceRow(cur, 'cur');
-        sub(r, cur.kind === 'browser' ? 'Internal speaker' : via(cur) + 'Connected');
+        sub(r, cur.kind === 'browser' ? (cur.name === 'This Browser' ? via(cur) + 'Internal speaker' : 'Internal speaker') : via(cur) + 'Connected');
         const end = document.createElement('div'); end.className = 'end';
         end.innerHTML = `<span class="eq${playing ? ' on' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${svgIcon('check')}`;
         r.appendChild(end); L.appendChild(r);
@@ -3523,14 +3597,14 @@
       else {
         head(got.title === 'Select a player' ? 'Select a player' : 'Select a device');
         others.forEach((x) => {
-          const r = this._deviceRow(x, locked ? 'gone' : '');
-          sub(r, x.kind === 'browser' ? 'Internal speaker' : via(x) + 'Available');
+          const r = this._deviceRow(x, locked || x.off ? 'gone' : '');
+          sub(r, x.off && x.note ? x.note : x.kind === 'browser' ? (x.name === 'This Browser' ? via(x) + 'Internal speaker' : 'Internal speaker') : via(x) + 'Available');
           if (x.kind !== 'browser') {
             const end = document.createElement('div'); end.className = 'end';
             end.innerHTML = svgIcon(/airplay|apple/i.test(x.via || '') ? 'airplay' : 'wifi');
             r.appendChild(end);
           }
-          if (!locked) {
+          if (!locked && !x.off) {
             r.dataset.target = x.id; r.setAttribute('role', 'button'); r.tabIndex = 0;
             r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._connectTo(x.id); } });
           }
@@ -3685,7 +3759,12 @@
       if (!others.length) msg('No speakers found.');
       else {
         const h = document.createElement('h3'); h.textContent = got.title || 'Select a device'; L.appendChild(h);
-        others.forEach((x) => { const r = this._deviceRow(x, locked ? 'gone' : ''); if (!locked) { r.dataset.target = x.id; r.setAttribute('role', 'button'); r.tabIndex = 0; } L.appendChild(r); });
+        others.forEach((x) => {
+          const r = this._deviceRow(x, locked || x.off ? 'gone' : '');
+          if (x.off && x.note) r.querySelector('.ar').textContent = x.note; // v11.13: why This Browser can't play yet
+          if (!locked && !x.off) { r.dataset.target = x.id; r.setAttribute('role', 'button'); r.tabIndex = 0; }
+          L.appendChild(r);
+        });
       }
       msg(got.tip || S.tip || 'Speakers come from your media integrations in Home Assistant. New ones show up here on their own.', 'tip');
       L.querySelectorAll('.row[data-target]').forEach((r) => r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._connectTo(r.dataset.target); } }));
@@ -3719,8 +3798,9 @@
       const S = this._connectSource(src), cur = safe(() => S.device(this, src));
       const away = !!(cur && cur.kind !== 'browser');
       this._els.cbtn.classList.toggle('away', away);
-      const t = away && src && src.hasTrack ? 'Playing on ' + cur.name : '';
-      const pill = cur ? (cur.kind === 'browser' ? 'This device' : cur.name) : 'Devices';
+      const L0 = !(src && src.hasTrack) ? this._lastSong() : null; // v11.14
+      const t = away && src && src.hasTrack ? 'Playing on ' + cur.name : L0 ? 'Jump back in' + (L0.dev ? ' · ' + L0.dev : '') : '';
+      const pill = cur ? (cur.kind === 'browser' ? (cur.name === 'This Browser' ? 'This Browser' : 'This device') : cur.name) : 'Devices';
       if (this._els.cbTxt.textContent !== pill) this._els.cbTxt.textContent = pill;
       if (this._els.npDev.textContent !== t) this._els.npDev.textContent = t;
       this._els.npDev.hidden = !t;
@@ -3899,6 +3979,98 @@
       E.lfbar.setAttribute('aria-valuetext', has ? `${cur} of ${fmtTime(P.dur)}` : '');
     }
 
+    // ---------- v11.14: Jump back in (the last song played here) ----------
+
+    // What Music Assistant knows about the song on `ma` (asked once per song, shared): { uri, fav, ctx }.
+    _songInfo(ma, src) {
+      const key = `${ma}|${src.title}|${src.artist}`;
+      if (this._sInfo && this._sInfo.key === key) return this._sInfo.p;
+      let p;
+      try {
+        p = Promise.resolve(callWithResponse(this._hass, 'music_assistant', 'get_queue', {}, ma)).then((d) => {
+          const mi = d && d.current_item && d.current_item.media_item;
+          return { uri: (mi && mi.uri) || '', fav: !!(mi && mi.favorite === true), ctx: (d && d.name) || '' };
+        }, () => null);
+      } catch (e) { p = Promise.resolve(null); } // never let a failed read stop the update
+      this._sInfo = { key, p };
+      return p;
+    }
+
+    // Saves the song playing on a media player (title, artist, cover, the player, Music Assistant's uri, where it
+    // got to) in this browser, at most every 5 s and on pause / new song (localStorage c3d-last).
+    _remember(src) {
+      if (!src || !src.hasTrack || src.key !== 'entity') return;
+      const h = this._hass, P = this._posNow() || {}, now = Date.now();
+      const ma = maQueuePlayer(h, src.entity);
+      const key = `${src.entity}|${src.title}|${src.artist}`, playing = !!src.playing;
+      const R = this._lastSaved;
+      if (R && R.key === key && R.playing === playing && Math.abs((P.pos || 0) - R.pos) < 5 && now - R.at < 30000) return;
+      const a = (h.states[src.entity] && h.states[src.entity].attributes) || {};
+      let dev = '';
+      try { const d = entitySource.device(this, src); dev = d ? d.name : ''; } catch (e) { /* none */ }
+      const L = { t: src.title, a: src.artist || '', art: this._artFor(src) || '', ent: ma || src.entity, dev, pos: P.pos || 0, dur: P.dur || 0,
+        cid: a.media_content_id ? String(a.media_content_id) : '', ctype: a.media_content_type || 'music', uri: '', at: now };
+      const old = this._lastSong(true);
+      if (old && old.t === L.t && old.a === L.a && old.ent === L.ent) L.uri = old.uri || '';
+      this._lastSaved = { key, playing, pos: L.pos, at: now };
+      try { localStorage.setItem(LAST_KEY, JSON.stringify(L)); } catch (e) { /* storage blocked */ }
+      this._lastCache = L;
+      if (ma && !L.uri) this._songInfo(ma, src).then((i) => {
+        if (!i || !i.uri) return;
+        const cur = this._lastSong(true);
+        if (cur && cur.t === L.t && cur.ent === L.ent) { cur.uri = i.uri; try { localStorage.setItem(LAST_KEY, JSON.stringify(cur)); } catch (e) { /* blocked */ } this._lastCache = cur; }
+      });
+    }
+
+    // The last song played here ({ t, a, art, ent, dev, pos, dur, cid, ctype, uri, at }), or null when there is none,
+    // it is older than LAST_DAYS, or (unless `any`) it is the song on now.
+    _lastSong(any) {
+      let L = this._lastCache;
+      if (L === undefined) { try { L = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); } catch (e) { L = null; } this._lastCache = L; }
+      if (!L || !L.t || Date.now() - (L.at || 0) > LAST_DAYS * 864e5) return null;
+      if (!any) { const src = this._src(); if (src && src.hasTrack && src.title === L.t) return null; }
+      return L;
+    }
+
+    // Plays the last song again from where it stopped: on its own player if it is still there (else the home
+    // screen's speaker). A Music Assistant player still holding the song just resumes; otherwise Music Assistant
+    // plays it again (by uri, else by name and artist), or a media player gets its content id back; then the card
+    // jumps to where it was once the song is on (_resumeTick) and follows that player.
+    _resumeLast() {
+      const L = this._lastSong(), h = this._hass;
+      if (!L || !h) return;
+      const S = h.states, up = (x) => !!(x && S[x] && S[x].state !== 'unavailable');
+      const tg = up(L.ent) ? L.ent : this._homeTarget();
+      if (!tg) { this._setView('connect'); return; }
+      const st = S[tg], a = (st && st.attributes) || {};
+      const same = a.media_title === L.t && (st.state === 'paused' || st.state === 'idle' || st.state === 'on');
+      let job;
+      if (same) job = this._hass.callService('media_player', 'media_play', { entity_id: tg });
+      else if (isMA(h, tg)) {
+        const d = L.uri ? { media_id: L.uri, media_type: 'track', enqueue: 'play' } : { media_id: L.t, media_type: 'track', enqueue: 'play', ...(L.a ? { artist: L.a } : {}) };
+        job = this._hass.callService('music_assistant', 'play_media', { ...d, entity_id: tg });
+      } else if (L.cid) job = this._hass.callService('media_player', 'play_media', { entity_id: tg, media_content_id: L.cid, media_content_type: L.ctype || 'music' });
+      else { this._toast("Can't play that song again here"); return; }
+      this._resumeAt = L.pos > 5 && (!L.dur || L.pos < L.dur - 8) ? { t: L.t, pos: L.pos, until: Date.now() + 30000 } : null;
+      this._homeManual = false;
+      const mine = [this._picked, this._config.entity].some((c) => c && S[c] && (c === tg || maTwin(h, c) === tg));
+      if (!mine) { this._picked = tg; this._auto = null; try { localStorage.setItem(FOLLOW_KEY, tg); } catch (e) { /* blocked */ } }
+      Promise.resolve(job).then(() => setTimeout(() => this._syncPlayer(), 600), (e) => {
+        this._resumeAt = null; this._toast("Couldn't play it again"); console.warn('[cassette-3d-card] resume failed', e);
+      });
+    }
+
+    // Once the resumed song plays, jumps to where it was (once; gives up after 30 s).
+    _resumeTick(src) {
+      const R = this._resumeAt;
+      if (!R) return;
+      if (Date.now() > R.until) { this._resumeAt = null; return; }
+      if (!(src && src.hasTrack && src.playing && src.title === R.t)) return;
+      this._resumeAt = null;
+      const P = this._posNow();
+      if (this._canSeek && (!P || Math.abs((P.pos || 0) - R.pos) > 4)) this._seekSeconds(R.pos);
+    }
+
     // ---------- v11.12: like (Music Assistant favourites) ----------
 
     // The like button for the followed song: [Music Assistant player, its "Favorite current song" button] when a
@@ -3925,10 +4097,9 @@
       if (key !== this._likeKey) {
         this._likeKey = key;
         if (!this._liked.has(key)) {
-          callWithResponse(this._hass, 'music_assistant', 'get_queue', {}, T[0]).then((d) => {
-            const mi = d && d.current_item && d.current_item.media_item;
-            if (mi && mi.favorite === true && !this._liked.has(key)) { this._liked.set(key, true); this._paintLike(this._src()); }
-          }, () => {});
+          this._songInfo(T[0], src).then((i) => {
+            if (i && i.fav && !this._liked.has(key)) { this._liked.set(key, true); this._paintLike(this._src()); }
+          });
         }
       }
       const on = this._liked.get(key) === true;
@@ -4021,7 +4192,8 @@
       const g = hr >= 5 && hr < 12 ? 'Good morning' : hr >= 12 && hr < 18 ? 'Good afternoon' : 'Good evening';
       if (E.hmG.textContent !== g) E.hmG.textContent = g;
       const tg = this._homeTarget(), S = this._hass.states;
-      const n = tg ? niceName((S[tg].attributes || {}).friendly_name || tg) : 'Choose a speaker';
+      const tbh = thisBrowser(this._hass);
+      const n = tg ? (tbh && tg === tbh.ma ? 'This Browser' : niceName((S[tg].attributes || {}).friendly_name || tg)) : 'Choose a speaker';
       if (E.hmPT.textContent !== n) E.hmPT.textContent = n;
       if (!this._home || now - this._home.at > HOME_TTL) this._homeLoad();
       else this._homeDraw();
@@ -4066,10 +4238,14 @@
       const ok = (id) => !!(id && S[id] && S[id].state !== 'unavailable' && S[id].state !== 'unknown');
       let last = null;
       try { last = localStorage.getItem(HOME_KEY); } catch (e) { /* blocked */ }
-      for (const c of [this._picked, this._config.entity, last]) {
+      for (const c of [this._picked, this._config.entity]) {
         const t = ok(c) && maTwin(h, c);
         if (t && ok(t)) return t;
       }
+      const tb = thisBrowser(h); // v11.13: This Browser is the default for starting music
+      if (tb && tb.ma) return tb.ma;
+      const t = ok(last) && maTwin(h, last);
+      if (t && ok(t)) return t;
       const all = Object.keys(S).filter((id) => id.startsWith('media_player.') && isMA(h, id) && ok(id) && !(R[id] || {}).hidden);
       all.sort((a, b) => (S[a].state === 'off') - (S[b].state === 'off') || Date.parse(S[b].last_changed || 0) - Date.parse(S[a].last_changed || 0));
       return all[0] || null;
@@ -4110,8 +4286,9 @@
     _homeDraw() {
       const H = this._home, E = this._els;
       const many = this.hasAttribute('phone') ? 6 : 8; // v11.10: 8 on wide screens
+      const JB = this._lastSong(); // v11.14
       const R = recent.all().filter((r) => r.title).slice(0, many);
-      const sig = H ? `${H.at}|${R.map((r) => r.title + r.art).join('|')}` : 'loading';
+      const sig = (H ? `${H.at}|${R.map((r) => r.title + r.art).join('|')}` : 'loading') + (JB ? `|jb:${JB.t}|${JB.dev}|${Math.round((JB.pos || 0) / 10)}` : '');
       if (sig === this._homeSig) return;
       this._homeSig = sig;
       const B = E.hmB, items = [];
@@ -4135,6 +4312,23 @@
         t.append(a, tx);
         return t;
       };
+      // v11.14: Jump back in: the last song, its speaker and where it got to; tap to carry on
+      if (JB) {
+        const j = document.createElement('div'); j.className = 'hmjb'; j.tabIndex = 0; j.setAttribute('role', 'button');
+        j.dataset.i = items.push({ kind: 'resume', name: JB.t }) - 1;
+        j.setAttribute('aria-label', `Jump back in: ${JB.t}${JB.a ? ', ' + JB.a : ''}`);
+        const a = document.createElement('div'); a.className = 'hma'; img(a, JB.art);
+        const tx = document.createElement('div'); tx.className = 'hmt';
+        const k = document.createElement('small'); k.textContent = 'Jump back in';
+        const b = document.createElement('b'); b.textContent = JB.t;
+        const sp = document.createElement('span'); sp.textContent = [JB.a, JB.dev].filter(Boolean).join(' · ');
+        tx.append(k, b, sp);
+        if (JB.dur > 0) { const pr = document.createElement('i'); pr.className = 'hmjp'; pr.style.setProperty('--f', Math.min(1, (JB.pos || 0) / JB.dur).toFixed(3)); tx.appendChild(pr); }
+        const go = document.createElement('span'); go.className = 'hmjg'; go.setAttribute('aria-hidden', 'true');
+        go.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg>';
+        j.append(a, tx, go);
+        B.appendChild(j);
+      }
       // recent songs played in this browser (as Spotify's top grid); the playlists fill it when there are few
       const grid = R.map((r) => ({ kind: 'track', name: r.title, sub: r.artist, artist: r.artist, image: r.art }));
       if (grid.length < many - 2 && H) (H.playlists || []).slice(0, many - grid.length).forEach((x) => grid.push({ kind: 'playlist', name: x.name, uri: x.uri, image: x.image }));
@@ -4165,6 +4359,7 @@
     _homePlay(el) {
       const it = (this._homeItems || [])[+el.dataset.i], tg = this._homeTarget();
       if (!it) return;
+      if (it.kind === 'resume') { el.classList.add('busy'); setTimeout(() => el.classList.remove('busy'), 4000); this._resumeLast(); return; } // v11.14
       if (!tg) { this._setView('connect'); return; }
       const data = it.uri ? { media_id: it.uri, media_type: it.kind, enqueue: 'replace' } : { media_id: it.name, media_type: 'track', enqueue: 'play' };
       if (!it.uri && it.artist) data.artist = it.artist;
@@ -5584,6 +5779,22 @@ ha-card {
 .hmq.busy .hma::after, .hmc.busy .hma::after { content: ""; position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; border: 3px solid rgba(255, 255, 255, .3); border-top-color: #1ed760; border-radius: 50%; animation: c3dspin .8s linear infinite; }
 @keyframes c3dspin { to { transform: rotate(360deg); } }
 .hmpl { display: none; }
+/* v11.14: Jump back in (home screen) and the last song in an empty player */
+.hmjb { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr) 48px; align-items: center; gap: 14px; margin: 0 16px 16px; padding: 10px; border-radius: 10px;
+  background: #3a2f45; background: linear-gradient(110deg, color-mix(in srgb, var(--c3d-lyf-bg, #6a3fc0) 55%, #121212), rgba(255, 255, 255, .06)); cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.hmjb .hma { width: 72px; height: 72px; border-radius: 6px; }
+.hmjb .hmt small { display: block; color: rgba(255, 255, 255, .7); font: 700 11px/1.3 var(--t); letter-spacing: .08em; text-transform: uppercase; }
+.hmjb .hmt b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 2px; font: 700 17px/1.3 var(--t); }
+.hmjb .hmt span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: rgba(255, 255, 255, .7); font: 500 13px/1.3 var(--t); }
+.hmjp { display: block; height: 3px; margin-top: 8px; border-radius: 2px; background: linear-gradient(90deg, #fff calc(var(--f) * 100%), rgba(255, 255, 255, .25) 0); }
+.hmjg { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #1ed760; color: #000; }
+.hmjg svg { width: 24px; height: 24px; fill: currentColor; }
+.hmjb:active { opacity: .8; }
+.hmjb:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.hmjb.busy { opacity: .6; }
+:host([home]:not([phone])) .hmjb { margin: 0 0 18px; max-width: 640px; }
+:host([home]:not([phone])) .hmjb:hover { filter: brightness(1.12); }
+.np.ghost .art, .np.ghost .ti, .np.ghost .ar { opacity: .6; }
 /* v11.12: the like button next to the song (Music Assistant favourites) and the toast */
 .np .lk { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: none; color: rgba(255, 255, 255, .8); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s ease, color .15s ease; }
 .np .lk[hidden] { display: none; }
