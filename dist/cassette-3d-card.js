@@ -120,6 +120,10 @@
  *   device name (_paintDevice fills .cbt). Queue, Connect (with the volume
  *   footer) and lyrics open on the right half. The controls never fade there.
  *   phone_layout: false turns this off too.
+ *   (v11.3) The card stretches over the strips Home Assistant leaves for the
+ *   notch on both sides (_landSides: negative margins, --c3d-padl /
+ *   --c3d-padr keep the content clear), and a short card (M3's menu bar and
+ *   Control Strip, @container max-height 420px) uses smaller sizes.
  *
  * VISUAL EDITOR AND CARD PICKER (v10, phase 4)
  *   getConfigElement() returns <cassette-3d-card-editor>, which shows Home
@@ -435,7 +439,7 @@
  *                              _toggleControls(), _armHide(), _control(), _paintControls()
  *   (lyrics, v8) ............. _syncLyrics(), _lyricTick(), _setLyric(), _placeLyrics()
  *   (v9, module) ............. IS_IOS, fmtTime(), ICONS + svgIcon(), recent (Recently played store), fsSheet()
- *   (v9, scene) .............. placeCamera(), setFrame(), setTapeVisible() (glow plane now 120 x 120)
+ *   (v9, scene) .............. placeCamera(), setFrame(), setTapeVisible() (glow plane now 240 x 240, v11.3)
  *   (v9, shuffle/repeat) ..... _modes(), _toggleShuffle(), _cycleRepeat(), _paintModes()
  *   (v9, Connect) ............ CONNECT_SKIP, CONNECT_VIA, CONNECT_RANK, niceName(); _speakers(),
  *                              _renderConnect(), _deviceRow(), _connectTo(), _paintDevice()
@@ -449,7 +453,7 @@
  *   4. The card .............. class Cassette3dCard (DOM, config, life cycle, player sync, panel fill, desktop cover, button glow)
  *   5. Styles + markup ....... CARD_CSS, CARD_HTML
  *   (v11.1) .................. _pageTop(), _themeColor()
- *   (v11.2, sideways) ........ COARSE(), _setLand(), _landFrame(), _share(); ICONS share
+ *   (v11.2, sideways) ........ COARSE(), _setLand(), _landFrame(), _landSides() (v11.3), _share(); ICONS share
  *   (v11, phone) ............. _phoneFixed(), _setPhone(), _phoneBottom(), _phoneFrame(), _paintTop(), _paintPhone(), _bindPhone(),
  *                              _openMenu(), _closeMenu(), _clearQueue(), _paintQueueHead(), _phoneQueue(),
  *                              _phoneConnect(); ICONS chevDown, more, wifi, airplay, check
@@ -1400,15 +1404,16 @@
     function paintGlow(g, w, ground, glowC) {
       var c = glowC.join(',');
       g.fillStyle = 'rgb(' + ground.join(',') + ')'; g.fillRect(0, 0, w, w);
-      // card (v9): the plane is 120 wide (the pen's is 60), so the glow keeps its size with a radius of w / 4
-      var gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 4);
+      // card (v9): the plane is wider than the pen's 60 (v11.3: 240), so the glow keeps its size with a radius of w / 8
+      var gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 8);
       gr.addColorStop(0, 'rgba(' + c + ',.3)'); gr.addColorStop(0.45, 'rgba(' + c + ',.1)'); gr.addColorStop(1, 'rgba(' + c + ',0)');
       g.fillStyle = gr; g.fillRect(0, 0, w, w);
     }
-    var glowTex = draw(512, 512, function (g, w) { paintGlow(g, w, glowNow.ground, glowNow.glow); });
+    var glowTex = draw(1024, 1024, function (g, w) { paintGlow(g, w, glowNow.ground, glowNow.glow); });
     glowTex.encoding = THREE.sRGBEncoding;
-    // card (v9): 120 x 120 instead of 60 x 60, so no edge shows when the cassette is framed to one side (setFrame)
-    var glow = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshBasicMaterial({ map: glowTex }));
+    // card (v9): bigger than the pen's 60 x 60, so no edge shows when the cassette is framed to one side (setFrame);
+    // v11.3: 240 x 240, as a short sideways phone card still showed the top edge at 120
+    var glow = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshBasicMaterial({ map: glowTex }));
     glow.position.set(0, 0, -8); scene.add(glow);
 
     var tape = new THREE.Group(); scene.add(tape);
@@ -1766,7 +1771,7 @@
         var e = glowT * glowT * (3 - 2 * glowT);
         var lerp = function (a, b) { return a.map(function (v, i) { return Math.round(v + (b[i] - v) * e); }); };
         glowNow.ground = lerp(glowFrom.ground, glowTo.ground); glowNow.glow = lerp(glowFrom.glow, glowTo.glow);
-        paintGlow(glowTex.image.getContext('2d'), 512, glowNow.ground, glowNow.glow); glowTex.needsUpdate = true;
+        paintGlow(glowTex.image.getContext('2d'), 1024, glowNow.ground, glowNow.glow); glowTex.needsUpdate = true;
         if (opts.onColor) opts.onColor(glowNow.ground);
       }
       if (!dragging) {
@@ -2056,7 +2061,7 @@
 
     // Matches the tape and labels to the player (checked every second and on iPod changes).
     _syncPlayer() {
-      if (this.hasAttribute('phone') && this._phoneBottom()) requestAnimationFrame(() => this._arrange()); // v11: M3 Control Strip came or went
+      if ((this.hasAttribute('phone') || this.hasAttribute('land')) && this._phoneBottom()) requestAnimationFrame(() => this._arrange()); // v11: M3 Control Strip came or went
       const src = this._src();
       // v9: song position for the progress bar, Recently played, and the queue panel when it is open
       this._pos = src && src.hasTrack ? { pos: src.pos, dur: src.dur, at: performance.now(), playing: src.playing } : null;
@@ -2996,6 +3001,7 @@
     _setLand(on) {
       const E = this._els;
       this.toggleAttribute('land', on);
+      if (!on) this._landSides(false);
       if (on) E.cvs.appendChild(E.vol); else if (!this.hasAttribute('phone')) E.ext.insertBefore(E.vol, E.fs);
       this._qsig = null; this._csig = null; this._lyvKey = null;
       this._closeMenu();
@@ -3007,12 +3013,38 @@
     // v11.2: sideways phone: the cassette fills the left half under the top bar; sets --c3d-top-h (top bar) and
     // --c3d-nav-h (bottom row) for the panels and lyrics on the right.
     _landFrame(w, h) {
+      this._landSides(true);
+      this._phoneBottom();
       const E = this._els, C = E.card.getBoundingClientRect();
       const tb = E.top.getBoundingClientRect(), nav = E.ext.getBoundingClientRect();
       const top = tb.height ? Math.round(tb.bottom - C.top) : 0;
       this.style.setProperty('--c3d-top-h', top + 'px');
       this.style.setProperty('--c3d-nav-h', (nav.height ? Math.max(0, Math.round(C.bottom - nav.top)) : 0) + 'px');
-      return { x: 0.01, y: top / h, w: 0.5, h: Math.max(0.3, (h - top - 6) / h), m: 0.42 };
+      const pl = (this._gl || 0) / w;
+      // the whole height (the backdrop then runs behind the top bar too); the cassette sits in the middle of it
+      return { x: 0.01 + pl, y: 0, w: 0.49 - pl, h: 1, m: Math.max(0.42, (top * 2 + 12) / h) };
+    }
+
+    // v11.3: sideways, Home Assistant keeps the page clear of the notch and rounded corners on both sides, so a
+    // strip of the page shows left and right of the card. The card stretches over them (negative margins, measured
+    // from where it would sit without them; only strips up to 80 px) and keeps its own content clear of them
+    // (--c3d-padl / --c3d-padr). Off again when not sideways.
+    _landSides(on) {
+      const r = this.getBoundingClientRect();
+      let l = 0, rr = 0;
+      if (on) {
+        l = Math.round(r.left + (this._gl || 0));
+        rr = Math.round(window.innerWidth - r.right + (this._gr || 0));
+        if (!(l > 0 && l <= 80)) l = 0;
+        if (!(rr > 0 && rr <= 80)) rr = 0;
+      }
+      if (l === (this._gl || 0) && rr === (this._gr || 0)) return;
+      this._gl = l; this._gr = rr;
+      this.style.marginLeft = l ? -l + 'px' : '';
+      this.style.marginRight = rr ? -rr + 'px' : '';
+      this.style.setProperty('--c3d-padl', l + 'px');
+      this.style.setProperty('--c3d-padr', rr + 'px');
+      requestAnimationFrame(() => { if (this._tape) this._tape.fit(); this._arrange(); });
     }
 
     // v11.2: shares the song (the phone's share sheet): "Title – Artist".
@@ -3980,7 +4012,7 @@ ha-card {
 .ext .pl, .np .shr { display: none; }
 :host([land]) .top {
   display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; position: absolute; z-index: 3; left: 0; right: 0; top: 0;
-  padding: calc(4px + var(--c3d-safe-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)); color: #fff; pointer-events: none;
+  padding: calc(4px + var(--c3d-safe-top, 0px)) calc(14px + var(--c3d-padr, 0px)) 0 calc(14px + var(--c3d-padl, 0px)); color: #fff; pointer-events: none;
 }
 :host([land]) .top .t2 { display: flex; align-items: center; justify-content: center; gap: 8px; }
 :host([land]) .top .t2::before { content: ""; flex: none; width: 13px; height: 16px; background: #1ed760;
@@ -3991,7 +4023,7 @@ ha-card {
 :host([land]) .lyr { display: none; }
 :host([land]) .ctl {
   display: flex; flex-direction: column; justify-content: center; gap: 0; background: none; transform: none;
-  left: 52%; right: max(22px, env(safe-area-inset-right, 0px)); top: var(--c3d-top-h, 56px); bottom: 0;
+  left: 51%; right: calc(22px + var(--c3d-padr, 0px)); top: var(--c3d-top-h, 56px); bottom: 0; justify-content: safe center;
   padding: 0 0 calc(10px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px));
 }
 :host([land]) .np { order: 1; width: 100%; gap: 18px; margin-bottom: 16px; justify-self: auto; }
@@ -4034,7 +4066,8 @@ ha-card {
   width: auto; height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 14px; background: rgba(255, 255, 255, .08); filter: none;
 }
 :host([land]) .ctl .ext .mic { flex: 1 1 auto; min-width: 0; justify-content: flex-start; }
-:host([land]) .ctl .ext .cb { flex: 0 0 auto; min-width: 0; max-width: 38%; }
+:host([land]) .ctl .ext .cb { flex: 0 0 auto; min-width: 0; max-width: 40%; }
+:host([land]) .ctl .ext .mic { flex: 1 1 0; min-width: 96px; }
 :host([land]) .ctl .ext .mic svg, :host([land]) .ctl .ext .cb svg { flex: none; width: 26px; height: 26px; }
 :host([land]) .ext .pl { display: block; flex: 1; min-width: 0; text-align: left; font: 500 13px/1.25 var(--t); color: rgba(255, 255, 255, .7);
   overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -4047,16 +4080,41 @@ ha-card {
 /* panels and lyrics on the right half, between the top bar and the bottom row */
 :host([land][view="queue"]) .np, :host([land][view="queue"]) .mid, :host([land][view="connect"]) .np, :host([land][view="connect"]) .mid,
 :host([land][view="lyrics"]) .np, :host([land][view="lyrics"]) .mid { visibility: hidden; }
-:host([land]) .qp { top: var(--c3d-top-h, 56px); bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px)); left: 52%; right: max(22px, env(safe-area-inset-right, 0px)); width: auto; }
+:host([land]) .qp { top: var(--c3d-top-h, 56px); bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px)); left: 51%; right: calc(22px + var(--c3d-padr, 0px)); width: auto; }
 /* Queue and Connect use the whole right side (their own ✕ closes them) */
 :host([land][view="queue"]) .ctl, :host([land][view="connect"]) .ctl { visibility: hidden; }
 :host([land]) .cp .now { margin: 4px 4px 2px; }
 :host([land]) .cp .row.dev { padding: 8px 12px; }
 :host([land]) .cfoot { display: flex; align-items: center; gap: 12px; flex: none; padding: 10px 16px 12px; border-top: 1px solid rgba(255, 255, 255, .1); }
-:host([land]) .lyv { left: 52%; right: max(22px, env(safe-area-inset-right, 0px)); top: var(--c3d-top-h, 56px); bottom: var(--c3d-nav-h, 80px); }
+:host([land]) .lyv { left: 51%; right: calc(22px + var(--c3d-padr, 0px)); top: var(--c3d-top-h, 56px); bottom: var(--c3d-nav-h, 80px); }
 :host([land]) .lyv .sc { padding: 10px 4px 40px; --fade: linear-gradient(transparent, #000 10%, #000 85%, transparent); }
 :host([land]) .lyv .ln { font-size: 24px; }
 :host([land]) .lyv .ln.past { color: rgba(255, 255, 255, .55); }
+/* v11.3: short sideways cards (M3's menu bar and Control Strip take height): everything a size smaller */
+@container (max-height: 420px) {
+  :host([land]) .np { margin-bottom: 8px; gap: 14px; }
+  :host([land]) .np .art { width: 58px; height: 58px; }
+  :host([land]) .np .ti { font-size: 20px; }
+  :host([land]) .np .ar { font-size: 16px; }
+  :host([land]) .np .dev { font-size: 14px; margin-top: 1px; }
+  :host([land]) .np .shr { width: 40px; height: 40px; }
+  :host([land]) .mid { gap: 4px; }
+  :host([land]) .prog .bar { height: 18px; }
+  :host([land]) .prog .tc { font-size: 13px; }
+  :host([land]) .ctl .pp { width: 56px; height: 56px; }
+  :host([land]) .ctl .pp svg { width: 26px; height: 26px; }
+  :host([land]) .ctl .pv, :host([land]) .ctl .nx { width: 44px; height: 44px; }
+  :host([land]) .ctl .pv svg, :host([land]) .ctl .nx svg { width: 28px; height: 28px; }
+  :host([land]) .ctl .sh svg, :host([land]) .ctl .rp svg { width: 24px; height: 24px; }
+  :host([land]) .ext { margin-top: 8px; }
+  :host([land]) .ctl .ext button { height: 42px; }
+  :host([land]) .ctl .ext .mic, :host([land]) .ctl .ext .cb { height: 44px; padding: 0 10px; border-radius: 12px; }
+  :host([land]) .ctl .ext .mic svg, :host([land]) .ctl .ext .cb svg { width: 22px; height: 22px; }
+  :host([land]) .ext .cb .pl { font-size: 14px; }
+  :host([land]) .ext .pl { font-size: 12px; }
+  :host([land]) .top .t1 { font-size: 11px; } :host([land]) .top .t2 { font-size: 12px; }
+  :host([land]) .top button { width: 40px; height: 40px; }
+}
 `;
 
   const CARD_HTML = `
