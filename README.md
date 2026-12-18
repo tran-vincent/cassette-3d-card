@@ -14,6 +14,10 @@ Around it sit Spotify-style controls: a progress bar, shuffle and repeat, volume
 | --- | --- |
 | ![Tape Recorder theme on a phone](docs/images/tape-recorder.jpg) | ![Full-screen lyrics on a phone](docs/images/phone-lyrics.jpg) |
 
+| Turntable theme (black) | Turntable theme (silver) on a phone held sideways |
+| --- | --- |
+| ![Turntable theme on a desktop dashboard](docs/images/turntable.jpg) | ![Silver turntable on a phone held sideways](docs/images/turntable-phone.jpg) |
+
 ## Features
 
 - **Works with any `media_player`**: Google Cast, Sonos, Music Assistant, Spotify, DLNA, Squeezebox and more. Every button only shows where your player supports it.
@@ -80,6 +84,39 @@ All options are optional and can be set in the visual editor.
 | `height` | `460px` | Card height outside panel views |
 | `connect_include` | none | Players to always list in Connect |
 | `connect_exclude` | none | Players to never list in Connect |
+
+### Themes
+
+Pick a theme in the ⋯ menu (on a computer, the ⋯ button shows top right with the controls), or set `theme` in the card. A theme picked in the menu is remembered in that browser and wins over the card's option.
+
+| Theme | Where | What you get |
+| --- | --- | --- |
+| Cassette (`default`) | Everywhere | The clear 3D cassette |
+| Tape Recorder (`tape_recorder`) | Phones | A cassette deck with VU meters, a tape counter and piano keys |
+| Turntable (`turntable`) | Everywhere | A record player in place of the cassette |
+
+#### Turntable
+
+The record player sits where the cassette would: on top on a phone held upright, on the left when held sideways, and above the controls on a computer, slightly tilted.
+
+- **The record** spins up to speed when music plays and slows to a stop when you pause. The song and artist are handwritten on its paper label.
+- **The tonearm** follows the song from the outer groove to the inner one. It lifts when you pause and goes back to its rest when nothing is playing. Drag its head to move through the song; a bubble shows the time you'll land on.
+- **A new song** lights the strobe dots on the platter: the arm lifts, the record slides out and comes back with the new label, and the needle drops again.
+- **START · STOP** plays and pauses. With nothing playing, it picks up your last song where it stopped.
+- **SPEAKER** opens Connect to choose where the music plays. Its light is on while a song is loaded.
+- **VOL** sets the volume (dimmed on players that can't change it, and on iPhone and iPad).
+- **33 / 45** only change how fast the record looks; the music is unchanged.
+- On a computer, a click on the record also plays and pauses.
+- **Finish**: black or silver. Choose *Silver finish* in the ⋯ menu, or set `turntable_finish: silver`.
+
+All the usual parts keep working with it: lyrics, queue, Connect, the heart, the home screen and Jump back in. With *Reduce motion* turned on in your device settings, the record stays still and the arm moves without animation.
+
+```yaml
+type: custom:cassette-3d-card
+entity: media_player.living_room
+theme: turntable
+turntable_finish: silver
+```
 
 ### Connect and Music Assistant
 
