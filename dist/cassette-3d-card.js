@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.10, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.11, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -164,6 +164,12 @@
  *   or a player's entity registry entry). A tile plays with
  *   music_assistant.play_media (_homePlay: uri + type, replace; a recent song by
  *   name + artist) and the card follows that speaker. Rows that are empty hide.
+ *
+ *   v11.11: on the phone the top-left button of the player is a Home button
+ *   (_homeAvail; _paintTop swaps the chevron for it, ICONS.home) that opens the
+ *   home screen at any time (_homeManual). With a song on, a mini player sticks
+ *   to its bottom (_paintHomeMini: cover, title, play / pause); a tap on it goes
+ *   back (_homeLeave). Starting a tile also goes back once it plays.
  *
  * PAGE UNDER THE PHONE PLAYER (v11.7)
  *   On the phone (upright, player view, not the Tape Recorder theme or full
@@ -551,6 +557,7 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.11, Home button) .... _homeAvail(), _paintHomeMini(), _homeLeave()
  *   (v11.9, home) ............ _homeWanted(), _bindHome(), _paintHome(), _setHome(), _homeTarget(), _homeLoad(),
  *                              _homeDraw(), _homePlay(); HOME_KEY, HOME_TTL
  *   (v11.8) .................. _bubble() (time over a progress bar while dragged; _dragBar from _bindBar)
@@ -705,6 +712,8 @@
 
   // Flat icons for the right-hand buttons (24 x 24, filled with the button's colour).
   const ICONS = {
+    // v11.11: a house (the phone's Home button)
+    home: '<path d="M12 3.2 3 10.4V21h6.5v-6h5v6H21V10.4zm7 15.8h-2.5v-6h-9v6H5v-7.6l7-5.6 7 5.6z"/>',
     // an upright microphone (capsule, yoke, stand) in the same 2 px line as the other icons
     mic: '<path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v5a1 1 0 0 0 2 0V6a1 1 0 0 0-1-1zM5 11h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.93V20h3v2H8v-2h3v-2.07A7 7 0 0 1 5 11z"/>',
     queue: '<path d="M4 5h16v2H4zM4 11h16v2H4zM4 17h10v2H4zM17 15.5v5.4a.5.5 0 0 0 .78.42l3.9-2.7a.5.5 0 0 0 0-.84l-3.9-2.7a.5.5 0 0 0-.78.42z"/>',
@@ -2060,6 +2069,7 @@
         pgd: $('.pgd'), pgdN: $('.pgd .pgdt b'), pgdS: $('.pgd .pgdt span'),
         // v11.9: the phone home screen (Music Assistant)
         home: $('.home'), hmG: $('.home .hmg'), hmP: $('.home .hmp'), hmPT: $('.home .hmp span'), hmB: $('.home .hmb'),
+        hmM: $('.hmmini'), hmMI: $('.hmmini img'), hmMT: $('.hmmini .hmmt b'), hmMA: $('.hmmini .hmmt span'), hmMP: $('.hmmini .hmmpp'),
         // v11.5: the Tape Recorder deck (front layer .dk, window .dkb .dk-win)
         dk: $('.dk'), dkWin: $('.dkb .dk-win'), dkSlot: $('.dk-slot'), dkMore: $('.dk-more'), dkExit: $('.dk-exit'), dkDev: $('.dk-top .dk-dev'), dkDevT: $('.dk-top .dk-devt'),
         dkNdl: [...this.shadowRoot.querySelectorAll('.dk-vu .ndl')], dkRows: [...this.shadowRoot.querySelectorAll('.dk-row')].map((r) => [...r.children]),
@@ -3351,9 +3361,13 @@
       E.top.classList.toggle('one', one && !!t2);
       if (E.t1.textContent !== t1) E.t1.textContent = t1;
       if (E.t2.textContent !== t2) E.t2.textContent = t2;
-      // the chevron closes an open view; on the cassette it goes back a page (hidden when there is none)
-      E.tdn.style.visibility = this._view !== 'cassette' || history.length > 1 ? '' : 'hidden';
-      E.tdn.setAttribute('aria-label', this._view !== 'cassette' ? 'Close' : 'Back');
+      // the chevron closes an open view; on the cassette it goes back a page (hidden when there is none);
+      // v11.11: on the phone player with Music Assistant it is the Home button instead (hidden on the home screen)
+      const homeBtn = this._homeAvail() && this._view === 'cassette' && !this._fs;
+      const ic = homeBtn ? 'home' : 'chevDown';
+      if (E.tdn.dataset.ic !== ic) { E.tdn.dataset.ic = ic; E.tdn.innerHTML = svgIcon(ic); }
+      E.tdn.style.visibility = this.hasAttribute('home') ? 'hidden' : homeBtn || this._view !== 'cassette' || history.length > 1 ? '' : 'hidden';
+      E.tdn.setAttribute('aria-label', homeBtn ? 'Home' : this._view !== 'cassette' ? 'Close' : 'Back');
     }
 
     // The phone extras that follow the song: top bar and the queue sheet's mini player.
@@ -3376,6 +3390,7 @@
       const E = this._els;
       const on = (el, fn) => el.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
       on(E.tdn, () => {
+        if (E.tdn.dataset.ic === 'home') { this._homeManual = true; this._paintHome(); return; } // v11.11
         if (this._view !== 'cassette') this._setView('cassette');
         else if (this._fs) this._exitFs();
         else if (history.length > 1) history.back();
@@ -3876,7 +3891,16 @@
       const h = this._hass, phone = this.hasAttribute('phone');
       if (this._config.home === false || this.hasAttribute('land') || this.hasAttribute('deck') || this._view === 'lyrics' || (phone && this._fs)) return false;
       if (!(h && h.config && (h.config.components || []).indexOf('music_assistant') >= 0)) return false;
+      if (phone && this._homeManual) return true; // v11.11: opened with the Home button
       return !(src && src.hasTrack);
+    }
+
+    // v11.11: the phone has a Home button (top left on the player): upright layout, not the Tape Recorder, Music
+    // Assistant installed and `home` not false.
+    _homeAvail() {
+      const h = this._hass;
+      return this._config.home !== false && this.hasAttribute('phone') && !this.hasAttribute('deck') &&
+        !!(h && h.config && (h.config.components || []).indexOf('music_assistant') >= 0);
     }
 
     // Wires the home screen: the speaker button opens Connect; a tile plays its song, playlist or album.
@@ -3893,15 +3917,21 @@
         if (t) { e.preventDefault(); this._homePlay(t); }
       });
       E.home.addEventListener('pointerdown', (e) => e.stopPropagation());
+      // v11.11: the mini player: play / pause, or back to the player
+      E.hmMP.addEventListener('click', (e) => { e.stopPropagation(); this._control('play'); });
+      E.hmM.addEventListener('click', (e) => { e.stopPropagation(); this._homeLeave(); });
+      E.hmM.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === E.hmM) { e.preventDefault(); this._homeLeave(); } });
     }
 
     // Shows or hides the home screen (after 3 s without a song, so it does not flash between songs) and fills it.
     _paintHome(src) {
+      if (src === undefined) src = this._src();
       const want = this._homeWanted(src), now = Date.now();
       if (!want) { this._homeSince = 0; if (this.hasAttribute('home')) this._setHome(false); return; }
       if (!this._homeSince) this._homeSince = now;
-      if (!this.hasAttribute('home') && now - this._homeSince < 3000) return;
+      if (!this.hasAttribute('home') && !this._homeManual && now - this._homeSince < 3000) return;
       if (!this.hasAttribute('home')) this._setHome(true);
+      this._paintHomeMini(src);
       const E = this._els, hr = new Date().getHours();
       const g = hr >= 5 && hr < 12 ? 'Good morning' : hr >= 12 && hr < 18 ? 'Good afternoon' : 'Good evening';
       if (E.hmG.textContent !== g) E.hmG.textContent = g;
@@ -3912,12 +3942,36 @@
       else this._homeDraw();
     }
 
+    // v11.11: the mini player at the bottom of a home screen opened with the Home button while a song is on: cover,
+    // title, artist and play / pause; a tap on it goes back to the player.
+    _paintHomeMini(src) {
+      const E = this._els, show = !!(this._homeManual && this.hasAttribute('phone') && src && src.hasTrack);
+      E.hmM.classList.toggle('on', show);
+      if (!show) return;
+      const art = this._artUrl || '', playing = !!src.playing;
+      if (E.hmMI.dataset.src !== art) { E.hmMI.dataset.src = art; if (art) E.hmMI.src = art; else E.hmMI.removeAttribute('src'); }
+      E.hmMI.hidden = !art;
+      if (E.hmMT.textContent !== (src.title || '')) E.hmMT.textContent = src.title || '';
+      const ar = src.artist || '';
+      if (E.hmMA.textContent !== ar) E.hmMA.textContent = ar;
+      E.hmMP.classList.toggle('on', playing);
+      E.hmMP.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    }
+
+    // v11.11: leaves a home screen opened with the Home button (back to the player).
+    _homeLeave() {
+      this._homeManual = false;
+      this._paintHome();
+    }
+
     // Turns the home screen on or off (the cassette hides under it; the page under the player is off meanwhile).
     _setHome(on) {
       this.toggleAttribute('home', on);
+      if (!on) this._homeManual = false;
       if (on && this._els.pg.scrollTop) { this._els.pg.scrollTop = 0; this.removeAttribute('pgdown'); }
       this._homeSig = null;
       this._arrange();
+      this._paintTop(); // v11.11: the Home button hides on the home screen
     }
 
     // The Music Assistant player the home screen plays on: the one picked in Connect or set in `entity` (its Music
@@ -4031,6 +4085,7 @@
       if (!it.uri && it.artist) data.artist = it.artist;
       el.classList.add('busy');
       setTimeout(() => el.classList.remove('busy'), 4000);
+      this._homeManual = false; // v11.11: back to the player once it plays
       try { localStorage.setItem(HOME_KEY, tg); } catch (e) { /* blocked */ }
       Promise.resolve(this._hass.callService('music_assistant', 'play_media', { ...data, entity_id: tg }))
         .then(() => {
@@ -5444,6 +5499,23 @@ ha-card {
 .hmq.busy .hma::after, .hmc.busy .hma::after { content: ""; position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; border: 3px solid rgba(255, 255, 255, .3); border-top-color: #1ed760; border-radius: 50%; animation: c3dspin .8s linear infinite; }
 @keyframes c3dspin { to { transform: rotate(360deg); } }
 .hmpl { display: none; }
+/* v11.11: the mini player on a home screen opened with the Home button (sticks to the bottom while it scrolls) */
+.hmmini { display: none; }
+:host([home][phone]) .hmmini.on {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 40px; align-items: center; gap: 12px; position: sticky; bottom: 8px; z-index: 2; margin: 18px 8px 0; padding: 8px 10px 8px 8px;
+  border-radius: 10px; background: #3a2f45; background: color-mix(in srgb, var(--c3d-lyf-bg, #6a3fc0) 45%, #121212); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
+}
+.hmmini img { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; }
+.hmmini img[hidden] { display: block; visibility: hidden; }
+.hmmt { min-width: 0; }
+.hmmt b, .hmmt span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hmmt b { font: 600 15px/1.3 var(--t); }
+.hmmt span { color: rgba(255, 255, 255, .7); font: 500 13px/1.3 var(--t); }
+.hmmpp { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+.hmmpp svg { width: 26px; height: 26px; fill: currentColor; }
+.hmmpp .ic-pause, .hmmpp.on .ic-play { display: none; }
+.hmmpp.on .ic-pause { display: block; }
+.hmmini:focus-visible, .hmmpp:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* v11.10: wide screens (computer): the whole card, a wider grid, rows that wrap, a green play button on hover */
 :host([home]:not([phone])) .home { top: 0; bottom: 0; z-index: 4; padding: clamp(18px, 4cqh, 32px) clamp(18px, 3cqw, 36px) 28px; background: linear-gradient(#24202c, #121212 45%); }
 :host([home]:not([phone])) .hmh { padding: 0 0 18px; }
@@ -5540,7 +5612,7 @@ ha-card {
         <section class="pgq" aria-label="Next in queue" hidden><div class="pgh"><h3>Next in queue</h3><button class="pgqo" type="button">Open queue</button></div><div class="ql pgql"></div></section>
         <section class="pgd" aria-label="Playing on" hidden><div class="pgh"><h3>Playing on</h3></div><div class="pgdr"><span class="pgdi">${svgIcon('connect')}</span><div class="pgdt"><b></b><span></span></div><button class="pgdo" type="button">Devices</button></div></section>
       </div></div>
-      <section class="home" aria-label="Home"><div class="hmh"><h2 class="hmg">Good evening</h2><button class="hmp" type="button" aria-label="Choose a speaker">${svgIcon('connect')}<span></span></button></div><div class="hmb"></div></section>
+      <section class="home" aria-label="Home"><div class="hmh"><h2 class="hmg">Good evening</h2><button class="hmp" type="button" aria-label="Choose a speaker">${svgIcon('connect')}<span></span></button></div><div class="hmb"></div><div class="hmmini" role="button" tabindex="0" aria-label="Open the player"><img alt="" hidden><div class="hmmt"><b></b><span></span></div><button class="hmmpp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button></div></section>
       <section class="lyv" aria-label="Lyrics"><div class="sc"><div class="lines"></div></div><div class="one" role="button" tabindex="0" aria-label="Open full-screen lyrics" aria-live="off"></div><button class="lyx" type="button" aria-label="Full-screen lyrics">${svgIcon('expand')}</button></section>
       <div class="qdim"></div>
       <aside class="qp cp" aria-label="Connect to a device">
