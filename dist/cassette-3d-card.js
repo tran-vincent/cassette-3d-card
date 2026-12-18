@@ -109,6 +109,18 @@
  *   bottom edge (_phoneBottom, checked each second).
  *   phone_layout: false keeps the v9 phone layout.
  *
+ * SIDEWAYS PHONE (v11.2)
+ *   A touch screen (COARSE: pointer coarse, no fine pointer) with a short, wide
+ *   card (under 560 px high, 1.3 x wider than high) gets the attribute "land"
+ *   (_arrange → _setLand): the top bar across; the cassette on the left half
+ *   (_landFrame, --c3d-top-h, --c3d-nav-h); on the right the song row with a
+ *   Share button (navigator.share, _share; hidden where the browser has none),
+ *   the progress bar, the buttons, and a bottom row where Lyrics is a pill
+ *   with the line being sung (_setLyric fills .plt) and Connect a pill with the
+ *   device name (_paintDevice fills .cbt). Queue, Connect (with the volume
+ *   footer) and lyrics open on the right half. The controls never fade there.
+ *   phone_layout: false turns this off too.
+ *
  * VISUAL EDITOR AND CARD PICKER (v10, phase 4)
  *   getConfigElement() returns <cassette-3d-card-editor>, which shows Home
  *   Assistant's own ha-form (editorSchema): media player picker, controls,
@@ -437,6 +449,7 @@
  *   4. The card .............. class Cassette3dCard (DOM, config, life cycle, player sync, panel fill, desktop cover, button glow)
  *   5. Styles + markup ....... CARD_CSS, CARD_HTML
  *   (v11.1) .................. _pageTop(), _themeColor()
+ *   (v11.2, sideways) ........ COARSE(), _setLand(), _landFrame(), _share(); ICONS share
  *   (v11, phone) ............. _phoneFixed(), _setPhone(), _phoneBottom(), _phoneFrame(), _paintTop(), _paintPhone(), _bindPhone(),
  *                              _openMenu(), _closeMenu(), _clearQueue(), _paintQueueHead(), _phoneQueue(),
  *                              _phoneConnect(); ICONS chevDown, more, wifi, airplay, check
@@ -544,6 +557,8 @@
   const HIDE_MOUSE_MS = 3000; // auto mode: controls fade this long after the mouse stops moving
   const HIDE_TOUCH_MS = 4000; // controls fade this long after the last tap or button press
   const PROGRESS_MS = 250;    // how often the progress bar moves while the controls show (v9)
+  // v11.2: a touch screen without a mouse (phones, tablets): the sideways phone layout is only for these
+  const COARSE = () => !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches);
   const NARROW_PX = 600;      // narrower cards use the phone layout: queue sheet, lyrics instead of the cassette (v9)
   const RECENT_KEY = 'c3d-recent'; // localStorage: Recently played (v9)
   const RECENT_MAX = 50;
@@ -587,6 +602,7 @@
     wifi: '<path d="M12 18.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 14a6 6 0 0 1 4.24 1.76l-1.42 1.42a4 4 0 0 0-5.64 0l-1.42-1.42A6 6 0 0 1 12 14zm0-4a10 10 0 0 1 7.07 2.93l-1.41 1.41a8 8 0 0 0-11.32 0l-1.41-1.41A10 10 0 0 1 12 10zm0-4a14 14 0 0 1 9.9 4.1l-1.42 1.41a12 12 0 0 0-16.96 0L2.1 10.1A14 14 0 0 1 12 6z"/>',
     airplay: '<path d="M12 14l6 7H6zM4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1.5l-1.7-2H20V6H4v10h3.2l-1.7 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>',
     check: '<path d="M9.5 16.2 4.8 11.5l-1.4 1.4 6.1 6.1L21 7.5l-1.4-1.4z"/>',
+    share: '<path d="M12 2.6l4.7 4.7-1.4 1.4L13 6.4V15h-2V6.4L8.7 8.7 7.3 7.3zM5 11h3v2H6v7h12v-7h-2v-2h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/>',
   };
 
   // Connect (v9): integrations whose media players only remote-control a TV or a browser tab and cannot play a
@@ -1852,7 +1868,7 @@
         // v9 Connect: the button, its panel, and the "Playing on …" line in the now-playing row
         cbtn: $('.ext .cb'), tip: $('.tip'),
         // v11 phone layout: top bar, menu, full-screen exit, queue header + mini player, Connect volume footer
-        np: $('.np'), top: $('.top'), tdn: $('.top .tdn'), t1: $('.top .t1'), t2: $('.top .t2'), more: $('.top .more'), menu: $('.menu'), fsx: $('.fsx'),
+        np: $('.np'), shr: $('.np .shr'), micTxt: $('.ext .mic .plt'), cbTxt: $('.ext .cb .cbt'), top: $('.top'), tdn: $('.top .tdn'), t1: $('.top .t1'), t2: $('.top .t2'), more: $('.top .more'), menu: $('.menu'), fsx: $('.fsx'),
         qdn: $('.qu .qdn'), qt1: $('.qu .qt1'), qt2: $('.qu .qt2'), qclr: $('.qu .qclr'),
         qmini: $('.qmini'), mArt: $('.qmini .art img'), mTi: $('.qmini .ti'), mAr: $('.qmini .ar'), mPlay: $('.qmini .mpp'), mNext: $('.qmini .mnx'), mBar: $('.qmini .mbar'),
         cvs: $('.cfoot .cvs'), pct: $('.cfoot .pct'), ctitle: $('.cp .ttl'), cp: $('.cp'), chead: $('.cp .qh'), cx: $('.cp .qx'), clist: $('.cp .ql'), npDev: $('.np .dev') };
@@ -2204,6 +2220,7 @@
     // Scrolls to a new lyric line: the old one flies up and fades, the new one rises in from below.
     _setLyric(text) {
       const box = this._els.lyr;
+      if (this._els.micTxt && text !== box.dataset.t) this._els.micTxt.textContent = text;
       if (box.dataset.t === text) return;
       box.dataset.t = text;
       box.querySelectorAll('.ln:not(.out)').forEach((old) => {
@@ -2730,6 +2747,9 @@
       // v11: phone held upright (narrow and taller than wide): the Spotify-style phone layout
       const phone = narrow && h > w * 1.1 && this._config.phone_layout !== false;
       if (phone !== this.hasAttribute('phone')) this._setPhone(phone);
+      // v11.2: a phone held sideways (touch screen, short and wide card): cassette left, song and controls right
+      const land = !phone && h < 560 && w > h * 1.3 && this._config.phone_layout !== false && COARSE();
+      if (land !== this.hasAttribute('land')) this._setLand(land);
       const ctlH = this._els.ctl.offsetHeight || 0;
       const qw = Math.round(Math.min(380, Math.max(300, w * 0.3)));
       this.style.setProperty('--c3d-qw', qw + 'px');
@@ -2737,6 +2757,7 @@
       if (!this._tape) return;
       let f = null;
       if (phone) f = this._phoneFrame(w, h);
+      else if (land) f = this._landFrame(w, h);
       else if (narrow && this._view !== 'lyrics') {
         // phone held upright: the bottom is kept for the controls and the lyric line above them (their layout keeps
         // its size while hidden), and the cassette fits the space above, so nothing overlaps and it never jumps
@@ -2747,7 +2768,7 @@
       else if (!narrow && this._view === 'lyrics') f = { x: 0, y: 0, w: 0.38, h: Math.max(0.4, (h - ctlH * 0.7) / h) };
       this._tape.setFrame(f, !this._laidOut);
       this._laidOut = true;
-      this._tape.setTapeVisible(phone || !(narrow && this._view === 'lyrics'));
+      this._tape.setTapeVisible(phone || land || !(narrow && this._view === 'lyrics'));
     }
 
     // Phone layout: drag a sheet's (queue or Connect) top edge down to close it.
@@ -2943,7 +2964,7 @@
     // ---------- v11: phone layout (Spotify-style now playing, phone held upright) ----------
 
     // Whether the phone layout keeps its controls up (it does, except in full screen, where they fade as elsewhere).
-    _phoneFixed() { return this.hasAttribute('phone') && !this._fs && this._ctlMode() !== 'off'; }
+    _phoneFixed() { return (this.hasAttribute('land') || (this.hasAttribute('phone') && !this._fs)) && this._ctlMode() !== 'off'; }
 
     // Switches the phone layout on or off: the volume moves into the Connect sheet (and back), the panels redraw.
     _setPhone(on) {
@@ -2971,6 +2992,36 @@
       return true;
     }
 
+    // v11.2: switches the sideways phone layout on or off (like _setPhone: the volume moves into the Connect panel).
+    _setLand(on) {
+      const E = this._els;
+      this.toggleAttribute('land', on);
+      if (on) E.cvs.appendChild(E.vol); else if (!this.hasAttribute('phone')) E.ext.insertBefore(E.vol, E.fs);
+      this._qsig = null; this._csig = null; this._lyvKey = null;
+      this._closeMenu();
+      if (on) this._showControls(this._input); else this._armHide();
+      this._paintTop();
+      E.shr.hidden = true;
+    }
+
+    // v11.2: sideways phone: the cassette fills the left half under the top bar; sets --c3d-top-h (top bar) and
+    // --c3d-nav-h (bottom row) for the panels and lyrics on the right.
+    _landFrame(w, h) {
+      const E = this._els, C = E.card.getBoundingClientRect();
+      const tb = E.top.getBoundingClientRect(), nav = E.ext.getBoundingClientRect();
+      const top = tb.height ? Math.round(tb.bottom - C.top) : 0;
+      this.style.setProperty('--c3d-top-h', top + 'px');
+      this.style.setProperty('--c3d-nav-h', (nav.height ? Math.max(0, Math.round(C.bottom - nav.top)) : 0) + 'px');
+      return { x: 0.01, y: top / h, w: 0.5, h: Math.max(0.3, (h - top - 6) / h), m: 0.42 };
+    }
+
+    // v11.2: shares the song (the phone's share sheet): "Title – Artist".
+    _share() {
+      const src = this._src();
+      if (!navigator.share || !src || !src.hasTrack) return;
+      navigator.share({ title: src.title, text: src.artist ? `${src.title} – ${src.artist}` : src.title }).catch(() => {});
+    }
+
     // Where the cassette goes on the phone: between the top bar (or the full-screen button) and the song row; in the
     // lyrics view small at the top, with the lyrics under it (--c3d-lyv-top). Also sets --c3d-nav-h (bottom buttons).
     _phoneFrame(w, h) {
@@ -2992,7 +3043,7 @@
 
     // The phone top bar: "Now playing from" + where (cassette view), "Lyrics · title" (lyrics view).
     _paintTop(src) {
-      if (!this.hasAttribute('phone') || !this._els) return;
+      if (!(this.hasAttribute('phone') || this.hasAttribute('land')) || !this._els) return;
       const E = this._els;
       if (src === undefined) src = this._src();
       const has = !!(src && src.hasTrack);
@@ -3010,8 +3061,9 @@
 
     // The phone extras that follow the song: top bar and the queue sheet's mini player.
     _paintPhone(src, art, title, artist, playing) {
-      if (!this.hasAttribute('phone')) return;
       const E = this._els;
+      if (this.hasAttribute('land')) { this._paintTop(src); E.shr.hidden = !(navigator.share && src && src.hasTrack); return; }
+      if (!this.hasAttribute('phone')) return;
       this._paintTop(src);
       if (E.mArt.dataset.src !== art) { E.mArt.dataset.src = art; if (art) E.mArt.src = art; else E.mArt.removeAttribute('src'); }
       E.mArt.hidden = !art;
@@ -3041,6 +3093,7 @@
       });
       E.card.addEventListener('pointerdown', (e) => { if (!E.menu.hidden && !e.composedPath().some((n) => n === E.menu || n === E.more)) this._closeMenu(); });
       on(E.fsx, () => this._exitFs());
+      on(E.shr, () => this._share());
       on(E.qdn, () => this._setView('cassette'));
       on(E.mPlay, () => this._control('play'));
       on(E.mNext, () => this._control('next'));
@@ -3334,6 +3387,8 @@
       const away = !!(cur && cur.kind !== 'browser');
       this._els.cbtn.classList.toggle('away', away);
       const t = away && src && src.hasTrack ? 'Playing on ' + cur.name : '';
+      const pill = cur ? (cur.kind === 'browser' ? 'This device' : cur.name) : 'Devices';
+      if (this._els.cbTxt.textContent !== pill) this._els.cbTxt.textContent = pill;
       if (this._els.npDev.textContent !== t) this._els.npDev.textContent = t;
       this._els.npDev.hidden = !t;
     }
@@ -3917,6 +3972,91 @@ ha-card {
 :host([phone][view="lyrics"]) .np { margin-bottom: 12px; }
 :host([phone][view="lyrics"]) .ctl .pp { width: 72px; height: 72px; }
 :host([phone][view="lyrics"]) .ext { margin-top: 12px; }
+
+/* ---------- v11.2: phone held sideways (attribute land: touch screen, card short and wide) ----------
+   Top bar across, the cassette on the left half, and on the right: the song row (with Share), the progress bar,
+   the buttons, and a bottom row where Lyrics shows the current line and Connect shows the device name.
+   Queue, Connect and lyrics open on the right half, above the bottom row. */
+.ext .pl, .np .shr { display: none; }
+:host([land]) .top {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; position: absolute; z-index: 3; left: 0; right: 0; top: 0;
+  padding: calc(4px + var(--c3d-safe-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px)); color: #fff; pointer-events: none;
+}
+:host([land]) .top .t2 { display: flex; align-items: center; justify-content: center; gap: 8px; }
+:host([land]) .top .t2::before { content: ""; flex: none; width: 13px; height: 16px; background: #1ed760;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 11a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 11a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+:host([land]) .top .t2:empty::before { display: none; }
+:host([land]) .top.one .t2::before { display: none; }
+:host([land]) .lyr { display: none; }
+:host([land]) .ctl {
+  display: flex; flex-direction: column; justify-content: center; gap: 0; background: none; transform: none;
+  left: 52%; right: max(22px, env(safe-area-inset-right, 0px)); top: var(--c3d-top-h, 56px); bottom: 0;
+  padding: 0 0 calc(10px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px));
+}
+:host([land]) .np { order: 1; width: 100%; gap: 18px; margin-bottom: 16px; justify-self: auto; }
+:host([land]) .np .art { width: 76px; height: 76px; border-radius: 6px; }
+:host([land]) .np .tx { flex: 1; }
+:host([land]) .np .ti { font: 700 24px/1.25 var(--t); }
+:host([land]) .np .ar { font: 500 19px/1.3 var(--t); }
+:host([land]) .np .q { display: none; }
+:host([land]) .np .dev { display: flex; align-items: center; gap: 6px; margin-top: 3px; font: 600 16px/1.35 var(--t); }
+:host([land]) .np .dev[hidden] { display: none; }
+:host([land]) .np .dev::before { content: ""; flex: none; width: 14px; height: 16px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 11a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 11a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+:host([land]) .np .shr { display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+:host([land]) .np .shr[hidden] { display: none; }
+:host([land]) .np .shr svg { width: 28px; height: 28px; fill: currentColor; }
+:host([land]) .mid { order: 2; flex-direction: column-reverse; gap: 10px; width: 100%; }
+:host([land]) .prog { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "bar bar" "cur tot"; row-gap: 0; }
+:host([land]) .prog .bar { grid-area: bar; height: 22px; }
+:host([land]) .prog .cur { grid-area: cur; text-align: left; } :host([land]) .prog .tot { grid-area: tot; text-align: right; }
+:host([land]) .prog .tc { min-width: 0; font-size: 14px; color: rgba(255, 255, 255, .7); }
+:host([land]) .bar::before, :host([land]) .bar .fill { height: 5px; margin-top: -2.5px; border-radius: 3px; }
+:host([land]) .bar .fill { background: #fff; }
+:host([land]) .bar .knob { width: 16px; height: 16px; margin: -8px 0 0 -8px; opacity: 1; }
+:host([land]) .btns { width: 100%; justify-content: space-between; gap: 0; }
+:host([land]) .ctl .pp { width: 74px; height: 74px; }
+:host([land]) .ctl .pp svg { width: 32px; height: 32px; }
+:host([land]) .ctl .pv, :host([land]) .ctl .nx { width: 52px; height: 52px; opacity: 1; }
+:host([land]) .ctl .pv svg, :host([land]) .ctl .nx svg { width: 34px; height: 34px; }
+:host([land]) .ctl .sh, :host([land]) .ctl .rp { width: 44px; height: 44px; margin: 0 -6px; color: rgba(255, 255, 255, .85); }
+:host([land]) .ctl .sh svg, :host([land]) .ctl .rp svg { width: 28px; height: 28px; }
+:host([land]) .ext { order: 3; justify-self: auto; width: 100%; justify-content: space-between; gap: 6px; margin-top: 14px; }
+:host([land]) .ext .vol { display: none !important; }
+:host([land]) .ctl .ext button { flex: none; width: 44px; height: 48px; color: rgba(255, 255, 255, .85); }
+:host([land]) .ctl .ext button svg { width: 28px; height: 28px; }
+:host([land]) .ctl .ext button.on::after { display: none; }
+:host([land]) .ctl .ext button.on, :host([land]) .ctl .ext button.cb.away { color: #1ed760; }
+/* the two pill buttons: Lyrics with the line being sung, Connect with the device name */
+:host([land]) .ctl .ext .mic, :host([land]) .ctl .ext .cb {
+  width: auto; height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 14px; background: rgba(255, 255, 255, .08); filter: none;
+}
+:host([land]) .ctl .ext .mic { flex: 1 1 auto; min-width: 0; justify-content: flex-start; }
+:host([land]) .ctl .ext .cb { flex: 0 0 auto; min-width: 0; max-width: 38%; }
+:host([land]) .ctl .ext .mic svg, :host([land]) .ctl .ext .cb svg { flex: none; width: 26px; height: 26px; }
+:host([land]) .ext .pl { display: block; flex: 1; min-width: 0; text-align: left; font: 500 13px/1.25 var(--t); color: rgba(255, 255, 255, .7);
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+:host([land]) .ext .pl b { color: #fff; font-weight: 600; }
+:host([land]) .ext .mic .pl b::after { content: " · "; color: rgba(255, 255, 255, .5); font-weight: 400; }
+:host([land]) .ext .mic .plt:empty ~ b, :host([land]) .ext .mic .pl:has(.plt:empty) b::after { content: ""; }
+:host([land]) .ext .cb .pl { color: inherit; font: 600 15px/1.2 var(--t); white-space: nowrap; text-overflow: ellipsis; display: block; }
+:host([land]) .ctl .ext .cb.away { background: rgba(30, 215, 96, .14); }
+:host([land]) .ctl .ext .mic.on { background: rgba(30, 215, 96, .14); }
+/* panels and lyrics on the right half, between the top bar and the bottom row */
+:host([land][view="queue"]) .np, :host([land][view="queue"]) .mid, :host([land][view="connect"]) .np, :host([land][view="connect"]) .mid,
+:host([land][view="lyrics"]) .np, :host([land][view="lyrics"]) .mid { visibility: hidden; }
+:host([land]) .qp { top: var(--c3d-top-h, 56px); bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px)); left: 52%; right: max(22px, env(safe-area-inset-right, 0px)); width: auto; }
+/* Queue and Connect use the whole right side (their own ✕ closes them) */
+:host([land][view="queue"]) .ctl, :host([land][view="connect"]) .ctl { visibility: hidden; }
+:host([land]) .cp .now { margin: 4px 4px 2px; }
+:host([land]) .cp .row.dev { padding: 8px 12px; }
+:host([land]) .cfoot { display: flex; align-items: center; gap: 12px; flex: none; padding: 10px 16px 12px; border-top: 1px solid rgba(255, 255, 255, .1); }
+:host([land]) .lyv { left: 52%; right: max(22px, env(safe-area-inset-right, 0px)); top: var(--c3d-top-h, 56px); bottom: var(--c3d-nav-h, 80px); }
+:host([land]) .lyv .sc { padding: 10px 4px 40px; --fade: linear-gradient(transparent, #000 10%, #000 85%, transparent); }
+:host([land]) .lyv .ln { font-size: 24px; }
+:host([land]) .lyv .ln.past { color: rgba(255, 255, 255, .55); }
 `;
 
   const CARD_HTML = `
@@ -3927,7 +4067,7 @@ ha-card {
       <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="recent">Recently played</button><button type="button" role="menuitem" data-act="fs">Full screen</button></div>
       <button class="fsx" type="button" aria-label="Exit full screen">${svgIcon('fsOff')}</button>
       <div class="ctl" role="toolbar" aria-label="Playback controls">
-        <div class="np"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti">Not playing</div><div class="ar"></div><div class="q" hidden>Lossless</div><div class="dev" hidden></div></div></div>
+        <div class="np"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti">Not playing</div><div class="ar"></div><div class="q" hidden>Lossless</div><div class="dev" hidden></div></div><button class="shr" type="button" aria-label="Share" hidden>${svgIcon('share')}</button></div>
         <div class="mid">
         <div class="btns">
         <button class="sh" type="button" aria-label="Shuffle" aria-pressed="false">${svgIcon('shuffle')}</button>
@@ -3939,9 +4079,9 @@ ha-card {
         <div class="prog off"><span class="tc cur">-:--</span><div class="bar" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0"><div class="fill"></div><div class="knob"></div></div><span class="tc tot">-:--</span></div>
         </div>
         <div class="ext">
-          <button class="mic" type="button" aria-label="Lyrics" aria-pressed="false">${svgIcon('mic')}</button>
+          <button class="mic" type="button" aria-label="Lyrics" aria-pressed="false">${svgIcon('mic')}<span class="pl"><b>Lyrics</b><span class="plt"></span></span></button>
           <button class="qb" type="button" aria-label="Queue" aria-pressed="false">${svgIcon('queue')}</button>
-          <button class="cb" type="button" aria-label="Connect to a device" aria-pressed="false">${svgIcon('connect')}</button>
+          <button class="cb" type="button" aria-label="Connect to a device" aria-pressed="false">${svgIcon('connect')}<span class="pl cbt"></span></button>
           <div class="vol" hidden><button class="vb" type="button" aria-label="Mute">${svgIcon('volHigh')}</button><div class="bar vbar" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div><div class="knob"></div></div></div>
           <button class="fsb" type="button" aria-label="Full screen" aria-pressed="false">${svgIcon('fsOn')}</button>
         </div>
