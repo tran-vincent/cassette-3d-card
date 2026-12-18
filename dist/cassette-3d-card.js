@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.14, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.16, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -255,6 +255,40 @@
  *   - Deck classes are all dk-…: a short class such as .g already belongs to
  *     the pen's glass button.
  *
+ * TURNTABLE THEME (v11.16)
+ *   theme: turntable (or Theme → Turntable in the ⋯ menu; desktop has its own
+ *   ⋯ button, .dmore, shown with the controls) replaces the cassette with a
+ *   record player in every layout: host attribute "tn" (_arrange → _setTn).
+ *   It sits in the cassette's frame (_placeTn: phone on top, sideways on the
+ *   left, desktop above the controls and lyric line with a slight CSS tilt);
+ *   the 3D cassette is hidden (setTapeVisible(false)), the glow stays.
+ *   - Drawing (TN_HTML, units of TN: viewBox 1100 x 800): .tn-base (still:
+ *     plinth, labels, pivot, arm rest, fader slot), .tn-plat (platter with
+ *     strobe dots; turns), .tn-rec (record with grooves and the paper label in
+ *     Reenie Beanie handwriting, _tnLabel; turns and slides), .tn-sheen (light
+ *     that stays still), .tn-arm / .tn-arms (tonearm and its blurred shadow,
+ *     drawn pointing right from the pivot and turned with CSS).
+ *   - Motion (_tnRun / _tnTick, requestAnimationFrame only while busy and on
+ *     screen): the record spins up in ~1 s to 33⅓ or 45 RPM (200 / 270 °/s)
+ *     and coasts down on pause; the arm angle comes from the song position
+ *     (tnAngle: outer groove rOut → inner rIn), lifted while paused or moving
+ *     (scale + bigger shadow), at rest (TN.rest) with nothing playing. A new
+ *     song (_paintTn): strobe dots glow, the arm lifts and swings out, the
+ *     record slides out, gets the new label and slides back, the arm drops.
+ *     Reduced motion: no spin, no swap, the arm jumps.
+ *   - Parts (_bindTn): START·STOP = play / pause (Jump back in when nothing
+ *     plays); the record (desktop only) = play / pause; SPEAKER knob = Connect
+ *     (its light: a song is loaded); 33 / 45 = spin speed only (localStorage
+ *     c3d-tn-rpm); VOL fader = volume (_setVolume); dragging the tonearm's
+ *     head = seek, with a time bubble at the needle (_tnBubble; tnFrac turns
+ *     the angle back into a fraction of the song); arrow keys on both.
+ *   - Finish: black or silver (class .silver), ⋯ menu "Silver finish"
+ *     (localStorage c3d-tn-finish), else the turntable_finish option.
+ *   - Stacking: .tn is z-index 2 (desktop), 5 on phones while the page is not
+ *     scrolled (above .pg, so its buttons take taps; the plinth itself lets
+ *     touches through to scroll), hidden under the phone queue / Connect
+ *     sheets and the home screen. Classes are all tn-… (.tt is the top title).
+ *
  * VISUAL EDITOR AND CARD PICKER (v10, phase 4)
  *   getConfigElement() returns <cassette-3d-card-editor>, which shows Home
  *   Assistant's own ha-form (editorSchema): media player picker, controls,
@@ -507,8 +541,10 @@
  *   localStorage "c3d-last" (v11.14): the last song played here (Jump back in).
  *   localStorage "c3d-home-player" (v11.9): the Music Assistant player the home
  *   screen last played on.
- *   localStorage "c3d-theme" (v11.5): default | tape_recorder, picked in the
- *   phone ⋯ menu; wins over the theme option on that browser.
+ *   localStorage "c3d-theme" (v11.5): default | tape_recorder | turntable (v11.16),
+ *   picked in the ⋯ menu; wins over the theme option on that browser.
+ *   localStorage "c3d-tn-finish" (v11.16): black | silver (turntable finish).
+ *   localStorage "c3d-tn-rpm" (v11.16): 33 | 45 (how fast the record turns).
  *   localStorage "c3d-recent" (v9): Recently played, [{ src: ipod | webamp, id,
  *   title, artist, art, at }], newest first, at most 50 (blob: covers not kept).
  *   localStorage "c3d-follow" (v10): the media player picked in Connect (entity
@@ -542,6 +578,8 @@
  *   phone_layout: true       # v11: Spotify-style layout on a phone held upright
  *   home: true               # v11.9: phone home screen when nothing plays (needs Music Assistant)
  *   theme: default           # v11.5: tape_recorder = the Tape Recorder deck on phones (see TAPE RECORDER THEME)
+ *                            # v11.16: turntable = a record player in every layout (see TURNTABLE THEME)
+ *   turntable_finish: black  # v11.16: black or silver
  *
  * PORT CHANGES (everything else is the original pen)
  *   - three.js comes from a local ES module instead of the jsDelivr script tag.
@@ -594,6 +632,12 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.16, Turntable) ...... TN, TN_FINISH_KEY, TN_RPM_KEY, tnAngle(), tnFrac(), tnX(), tnY(), tnBoxStyle(), tnDots(),
+ *                              tnArmSvg(), TN_HTML; card _tnFinish(), _setFinish(), _tnRpm(), _tnStill(), _setTn(),
+ *                              _placeTn(), _tnLabel(), _paintTn(), _tnRun(), _tnTick(), _tnBubble(), _bindTn();
+ *                              ⋯ menu theme choice (menuitemradio) + desktop .dmore
+ *   (v11.15) .................. phone queue: mini player Previous (.mpv), one "Title • Artist" line that scrolls
+ *                              (_setMq on .qmini .ti), the Now playing card's bars move while it plays (.eq.on)
  *   (v11.14, Jump back in) ... _songInfo(), _remember(), _lastSong(), _resumeLast(), _resumeTick(); LAST_KEY, LAST_DAYS
  *   (v11.13, This Browser) ... thisBrowser(), _thisBrowserTarget(); device() / devices() / connectTo() entries
  *   (v11.12, like) ........... _likeTarget(), _paintLike(), _like(), _toast(); ICONS heart / heartOn
@@ -665,6 +709,11 @@
  *     player; LRCLIB timings can differ a little between releases of a song.
  *   - (v9) Views: el._view is cassette | lyrics | queue; el._setView('queue') opens
  *     the queue. el.hasAttribute('narrow') = phone layout (card under 600 px).
+ *   - (v11.16) Turntable: el._setTheme('turntable'); el.hasAttribute('tn') says if it shows;
+ *     el._tnS is its state (spin angle, w = °/s, a = arm angle, lift, key = song, swap, drag).
+ *     Frozen record: the loop only runs while el._visible; el._tnRun() restarts it. Wrong place:
+ *     el._els.tnBox.style (left/top/width/height), el._arrange(). Label too small or cut: _tnLabel fits
+ *     196 / 176 units; it is measured again once the Reenie Beanie font loads.
  *   - (v11.14) Jump back in: JSON.parse(localStorage.getItem('c3d-last')) is what it offers;
  *     el._lastCache = undefined re-reads it; el._resumeAt is a jump still waiting for the song.
  *   - (v11.13) This Browser missing in Connect: window.browser_mod.browserID must match a
@@ -675,7 +724,7 @@
  *     and that the followed player has no song (el._src()).
  *   - (v11.7) Page under the player: el._els.pg.scrollTop; el.hasAttribute('pgdown') once scrolled.
  *     If the cassette does not follow, check el._pgOk() (phone, player view, no deck, no full screen).
- *   - (v11.5) Tape Recorder: el._setTheme('tape_recorder' | 'default'); el.hasAttribute('deck')
+ *   - (v11.5) Tape Recorder: el._setTheme('tape_recorder' | 'default' | 'turntable'); el.hasAttribute('deck')
  *     says if it shows; localStorage.removeItem('c3d-theme') goes back to the card's option.
  *     Window in the wrong place: el.style.getPropertyValue('--dk-y') etc., el._arrange().
  *     Fonts: fonts/tiny5-*.woff2 in the Network tab (only when the deck shows).
@@ -725,7 +774,8 @@
     page_fullscreen: true,
     phone_layout: true,
     home: true,                // v11.9: phone home screen (Music Assistant playlists, albums, recent songs) when nothing plays
-    theme: 'default',          // v11.5: 'tape_recorder' gives phones the Tape Recorder deck (the ⋯ menu can change it per phone)
+    theme: 'default',          // v11.5: 'tape_recorder' gives phones the Tape Recorder deck; v11.16: 'turntable' (all layouts). The ⋯ menu can change it per browser
+    turntable_finish: 'black', // v11.16: the turntable's finish: 'black' or 'silver' (the ⋯ menu can change it per browser)
   };
   const LYRIC_TICK_MS = 250; // how often the lyric line is checked while playing
   const LYRIC_FLY_MS = 450;  // how long a lyric line takes to fly out / in
@@ -744,6 +794,11 @@
   const THEME_KEY = 'c3d-theme'; // localStorage (v11.5): the theme picked in the ⋯ menu on this browser
   const DECK_BG = 'rgb(44,44,46)'; // v11.5: the deck's body colour (the iPhone status bar in page full screen)
   const CUE_SPEED = 12;          // v11.5: seconds of song per second while REW / FF is held
+  const TN_FINISH_KEY = 'c3d-tn-finish'; // localStorage (v11.16): the turntable's finish on this browser: black | silver
+  const TN_RPM_KEY = 'c3d-tn-rpm';       // localStorage (v11.16): '33' or '45', how fast the record turns (looks only)
+  // v11.16: the turntable drawing, in its own units (viewBox 0 0 1100 800): platter centre and radii, the tonearm's
+  // pivot, its length (pivot to needle) and rest angle, and the record's outer / inner groove and label radius.
+  const TN = { W: 1100, H: 800, cx: 420, cy: 400, rPlat: 350, rRec: 330, rOut: 318, rIn: 132, rLab: 112, px: 900, py: 170, L: 560, rest: 93 };
   const LYRIC_USER_MS = 3500; // after you scroll the lyrics yourself, they stop following the song this long (v9)
 
   // iPhone / iPad (including iPads that report a Mac): web pages cannot change music volume there, and an
@@ -2131,7 +2186,7 @@
         // v11 phone layout: top bar, menu, full-screen exit, queue header + mini player, Connect volume footer
         np: $('.np'), shr: $('.np .shr'), micTxt: $('.ext .mic .plt'), cbTxt: $('.ext .cb .cbt'), top: $('.top'), tdn: $('.top .tdn'), t1: $('.top .t1'), t2: $('.top .t2'), more: $('.top .more'), menu: $('.menu'), fsx: $('.fsx'),
         qdn: $('.qu .qdn'), qt1: $('.qu .qt1'), qt2: $('.qu .qt2'), qclr: $('.qu .qclr'),
-        qmini: $('.qmini'), mArt: $('.qmini .art img'), mTi: $('.qmini .ti'), mAr: $('.qmini .ar'), mPlay: $('.qmini .mpp'), mNext: $('.qmini .mnx'), mBar: $('.qmini .mbar'),
+        qmini: $('.qmini'), mArt: $('.qmini .art img'), mTi: $('.qmini .ti'), mPrev: $('.qmini .mpv'), mPlay: $('.qmini .mpp'), mNext: $('.qmini .mnx'), mBar: $('.qmini .mbar'),
         cvs: $('.cfoot .cvs'), pct: $('.cfoot .pct'), ctitle: $('.cp .ttl'), cp: $('.cp'), chead: $('.cp .qh'), cx: $('.cp .qx'), clist: $('.cp .ql'), npDev: $('.np .dev'),
         // v11.4: one-line phone lyrics, the expand button, and the full-screen lyrics sheet
         lyOne: $('.lyv .one'), lyx: $('.lyv .lyx'), lyf: $('.lyf'), lfdn: $('.lyf .lfdn'), lft1: $('.lyf .lft b'), lft2: $('.lyf .lft span'),
@@ -2152,7 +2207,11 @@
         dkp: $('.dkp'), dkBar: $('.dkp .bar'), dkCur: $('.dkp .cur'), dkTot: $('.dkp .tot'),
         dkKeys: Object.fromEntries([...this.shadowRoot.querySelectorAll('.dk-key')].map((b) => [b.dataset.k, b])),
         dkLti: $('.dk-lti'), dkLar: $('.dk-lar'), dkLtm: $('.dk-ltm'),
-        dkMic: $('.dk-mic'), dkQ: $('.dk-q'), dkC: $('.dk-c'), dkVol: $('.dk-vol'), dkVb: $('.dk-vb'), dkVbar: $('.dk-vbar') };
+        dkMic: $('.dk-mic'), dkQ: $('.dk-q'), dkC: $('.dk-c'), dkVol: $('.dk-vol'), dkVb: $('.dk-vb'), dkVbar: $('.dk-vbar'),
+        // v11.16: the turntable and the desktop ⋯ button
+        dmore: $('.dmore'), tn: $('.tn'), tnBox: $('.tn-box'), tnPlat: $('.tn-plat'), tnRec: $('.tn-rec'), tnSheen: $('.tn-sheen'), tnArm: $('.tn-arm'), tnArms: $('.tn-arms'),
+        tnGrab: $('.tn-grab'), tnHit: $('.tn-hit'), tnLt: $('.tn-lt'), tnLa: $('.tn-la'), tnLs: $('.tn-ls'), tnPw: $('.tn-pw'), tnSs: $('.tn-ss'),
+        tnSp: [...this.shadowRoot.querySelectorAll('.tn-sp')], tnFd: $('.tn-fd'), tnBub: $('.tn-bub') };
       this._view = 'cassette'; // the view attribute is set on first connect (a constructor may not add attributes)
       this._qtab = 'queue'; this._fs = null; this._pos = null; this._progTimer = null;
       this._lyr = null; this._lyrKey = null; this._lyrPos = null; this._lyrTimer = null;
@@ -2164,6 +2223,7 @@
       this._bindTips();
       this._bindPhone();
       this._bindDeck(); // v11.5: Tape Recorder deck
+      this._bindTn(); // v11.16: Turntable
       this._bindPg(); // v11.7: the page under the phone player
       this._bindHome(); // v11.9: the phone home screen
       this._els.lk.addEventListener('click', (e) => { e.stopPropagation(); this._like(); }); // v11.12
@@ -2369,6 +2429,8 @@
       this._paintDevice(src);
       if (this.hasAttribute('lyf')) this._paintLyf(src);
       if (this.hasAttribute('deck')) this._paintDeck(src); // v11.5
+      if ((this._themeName() === 'turntable') !== this.hasAttribute('tn')) this._arrange(); // v11.16: theme changed elsewhere (another card, the option)
+      if (this.hasAttribute('tn')) this._paintTn(src); // v11.16
       if (this._pgOn()) { this._renderPgLyr(); this._paintPg(src); } // v11.7: the cards under the player
       this._paintHome(src); // v11.9: the home screen when nothing plays (phone, Music Assistant)
       this._paintLike(src); // v11.12: the heart next to the song
@@ -2482,6 +2544,7 @@
       if (!this._tape) return;
       const go = this.isConnected && this._visible && document.visibilityState !== 'hidden';
       if (go) { this._tape.fit(); this._tape.start(); } else this._tape.stop();
+      if (go) this._tnRun(); // v11.16
     }
 
     // Follows the song for the lyric line: looks lyrics up on a new song, keeps the position, runs the tick.
@@ -2729,7 +2792,7 @@
     // back, repeat. Runs as a Web Animation on the line's text; none when the system asks for reduced motion
     // (the line then ends with …).
     _fitMq(el) {
-      const els = el ? [el] : [this._els.npTitle, this._els.npArtist];
+      const els = el ? [el] : [this._els.npTitle, this._els.npArtist, this._els.mTi]; // v11.15: the queue's mini player too
       const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       els.forEach((x) => {
         if (x._mq) { x._mq.cancel(); x._mq = null; }
@@ -2847,6 +2910,7 @@
       if (this.hasAttribute('deck')) this._paintDeckTime(); // v11.5
       const st = this._view === 'queue' && E.qlist.querySelector('.npc .tm');
       if (st) { const t = has ? `${cur} / ${tot}` : ''; if (st.textContent !== t) st.textContent = t; } // v11.7b: own line
+      if (st) { const eq = st.parentNode.querySelector('.eq'); if (eq) eq.classList.toggle('on', !!(this._pos && this._pos.playing)); } // v11.15
     }
 
     // Progress bar dragged / clicked / arrow keys (5 s per press): jumps the song there when released.
@@ -3079,6 +3143,7 @@
       if (v === 'lyrics' && this._config.lyrics === false) v = 'cassette';
       const was = this._view;
       if (v !== 'cassette' && this._els.pg.scrollTop) this._els.pg.scrollTop = 0; // v11.7
+      if (v === 'queue') setTimeout(() => this._fitMq(this._els.mTi), 350); // v11.15: measure the mini player's line once the sheet is up
       if (v !== 'lyrics' && this.hasAttribute('lyf')) this._closeLyf(); // v11.4
       this._view = v;
       this.setAttribute('view', v);
@@ -3110,14 +3175,14 @@
       if (land !== this.hasAttribute('land')) this._setLand(land);
       if (!phone && !land && this.hasAttribute('lyf')) this._closeLyf(); // v11.4: the sheet is for phones only
       // v11.5: the Tape Recorder theme (phone layouts only)
-      const deck = (phone || land) && this._themeName() === 'tape_recorder';
+      const theme = this._themeName();
+      const deck = (phone || land) && theme === 'tape_recorder';
       if (deck !== this.hasAttribute('deck')) this._setDeck(deck);
       if (this._els.pg.scrollTop && !this._pgOk()) { this._els.pg.scrollTop = 0; this.removeAttribute('pgdown'); } // v11.7
       const ctlH = this._els.ctl.offsetHeight || 0;
       const qw = Math.round(Math.min(380, Math.max(300, w * 0.3)));
       this.style.setProperty('--c3d-qw', qw + 'px');
       this.style.setProperty('--c3d-ctl-h', ctlH + 'px');
-      if (!this._tape) return;
       let f = null;
       if (deck) f = this._deckFrame(w, h);
       else if (phone) f = this._phoneFrame(w, h);
@@ -3130,9 +3195,15 @@
         f = { x: 0, y: 0, w: 1, h: Math.max(0.35, (h - reserved) / h), m: 0.62 };
       } else if (!narrow && (this._view === 'queue' || this._view === 'connect')) f = { x: 0, y: 0, w: (w - qw - 12) / w, h: 1 };
       else if (!narrow && this._view === 'lyrics') f = { x: 0, y: 0, w: 0.38, h: Math.max(0.4, (h - ctlH * 0.7) / h) };
+      // v11.16: the Turntable theme takes the cassette's place (same frame), and the cassette hides
+      const show = (phone || land || !(narrow && this._view === 'lyrics')) && !this.hasAttribute('home'); // v11.9: none under the home screen
+      const tn = theme === 'turntable';
+      if (tn !== this.hasAttribute('tn')) this._setTn(tn);
+      if (tn) this._placeTn(f, w, h, show);
+      if (!this._tape) return;
       this._tape.setFrame(f, !this._laidOut);
       this._laidOut = true;
-      this._tape.setTapeVisible((phone || land || !(narrow && this._view === 'lyrics')) && !this.hasAttribute('home')); // v11.9: none under the home screen
+      this._tape.setTapeVisible(show && !tn);
     }
 
     // Phone layout: drag a sheet's (queue or Connect) top edge down to close it.
@@ -3469,11 +3540,12 @@
       this._paintTop(src);
       if (E.mArt.dataset.src !== art) { E.mArt.dataset.src = art; if (art) E.mArt.src = art; else E.mArt.removeAttribute('src'); }
       E.mArt.hidden = !art;
-      if (E.mTi.textContent !== title) E.mTi.textContent = title;
-      if (E.mAr.textContent !== artist) E.mAr.textContent = artist;
+      // v11.15: title and artist on one line ("Title • Artist") that scrolls when it is too long
+      this._setMq(E.mTi, artist ? `${title} • ${artist}` : title);
       E.mPlay.classList.toggle('on', playing);
       E.mPlay.setAttribute('aria-label', playing ? 'Pause' : 'Play');
       E.mPlay.disabled = !src; E.mNext.disabled = !src || (src.caps && src.caps.next === false);
+      E.mPrev.disabled = !src || (src.caps && src.caps.prev === false);
     }
 
     // Wires the phone extras: back chevron, the ⋯ menu, full-screen exit, the queue header, mini player, Clear all.
@@ -3493,12 +3565,15 @@
         this._closeMenu();
         if (act.dataset.act === 'recent') { this._qtab = 'recent'; this._qsig = null; if (this._view === 'queue') this._renderQueue(); else this._setView('queue'); }
         if (act.dataset.act === 'fs') this._toggleFs();
-        if (act.dataset.act === 'theme') this._setTheme(this._themeName() === 'tape_recorder' ? 'default' : 'tape_recorder'); // v11.5
+        if (act.dataset.act === 'theme') this._setTheme(act.dataset.v); // v11.5; v11.16: a choice of three
+        if (act.dataset.act === 'finish') this._setFinish(this._tnFinish() === 'silver' ? 'black' : 'silver'); // v11.16
       });
-      E.card.addEventListener('pointerdown', (e) => { if (!E.menu.hidden && !e.composedPath().some((n) => n === E.menu || n === E.more || n === E.dkMore)) this._closeMenu(); });
+      on(E.dmore, () => { if (E.menu.hidden) this._openMenu(); else this._closeMenu(); }); // v11.16: desktop ⋯
+      E.card.addEventListener('pointerdown', (e) => { if (!E.menu.hidden && !e.composedPath().some((n) => n === E.menu || n === E.more || n === E.dkMore || n === E.dmore)) this._closeMenu(); });
       on(E.fsx, () => this._exitFs());
       on(E.shr, () => this._share());
       on(E.qdn, () => this._setView('cassette'));
+      on(E.mPrev, () => this._control('prev')); // v11.15
       on(E.mPlay, () => this._control('play'));
       on(E.mNext, () => this._control('next'));
       on(E.qclr, () => this._clearQueue());
@@ -3512,8 +3587,18 @@
       const E = this._els;
       E.menu.hidden = false;
       E.more.setAttribute('aria-expanded', 'true');
-      const th = E.menu.querySelector('[data-act="theme"]'); // v11.5: ticked while the Tape Recorder theme is on
-      if (th) th.setAttribute('aria-checked', this._themeName() === 'tape_recorder' ? 'true' : 'false');
+      E.dmore.setAttribute('aria-expanded', 'true');
+      // v11.16: the theme in use is ticked; Tape Recorder is for phones only (desktop shows the cassette for it)
+      const small = this.hasAttribute('phone') || this.hasAttribute('land');
+      let th = this._themeName();
+      if (th === 'tape_recorder' && !small) th = 'default';
+      E.menu.querySelectorAll('[data-act="theme"]').forEach((b) => {
+        b.setAttribute('aria-checked', String(b.dataset.v === th));
+        b.hidden = b.dataset.v === 'tape_recorder' && !small;
+      });
+      const fin = E.menu.querySelector('[data-act="finish"]');
+      fin.hidden = th !== 'turntable';
+      fin.setAttribute('aria-checked', String(this._tnFinish() === 'silver'));
       const first = E.menu.querySelector('button:not([hidden])');
       if (first) first.focus({ preventScroll: true });
     }
@@ -3524,6 +3609,7 @@
       if (!E || !E.menu) return;
       E.menu.hidden = true;
       E.more.setAttribute('aria-expanded', 'false');
+      if (E.dmore) E.dmore.setAttribute('aria-expanded', 'false');
     }
 
     // Clears what Music Assistant plays next (asks first): media_player.clear_playlist on its queue player.
@@ -3556,7 +3642,7 @@
       const ti = document.createElement('div'); ti.className = 'ti'; ti.textContent = data.current.title || 'Untitled';
       const ar = document.createElement('div'); ar.className = 'ar'; ar.textContent = data.current.artist || '';
       const st = document.createElement('div'); st.className = 'st' + (playing ? ' on' : '');
-      st.innerHTML = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+      st.innerHTML = `<span class="eq${playing ? ' on' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`; // v11.15: the bars move while it plays
       st.append(playing ? 'Playing' : 'Paused');
       const tm = document.createElement('span'); tm.className = 'tm'; st.appendChild(tm);
       tx.append(k, ti, ar, st); card.append(art, tx); L.appendChild(card);
@@ -4477,13 +4563,269 @@
       box.scrollTo({ top: Math.max(0, el.offsetTop - box.clientHeight * 0.18), behavior: smooth ? 'smooth' : 'auto' });
     }
 
+    // ---------- v11.16: Turntable theme (all layouts) ----------
+
+    // The turntable's finish on this browser: the one picked in the ⋯ menu, else the card's turntable_finish option.
+    _tnFinish() {
+      let t = null;
+      try { t = localStorage.getItem(TN_FINISH_KEY); } catch (e) { /* private mode */ }
+      return t === 'black' || t === 'silver' ? t : this._config.turntable_finish === 'silver' ? 'silver' : 'black';
+    }
+
+    // Picks the black or silver finish from the ⋯ menu (kept for this browser).
+    _setFinish(name) {
+      try { localStorage.setItem(TN_FINISH_KEY, name); } catch (e) { /* private mode: for this visit only */ }
+      this._paintTn();
+    }
+
+    // The record speed picked on the deck: '33' or '45' (only how fast it looks; the music is unchanged).
+    _tnRpm() {
+      try { return localStorage.getItem(TN_RPM_KEY) === '45' ? '45' : '33'; } catch (e) { return '33'; }
+    }
+
+    // True when the user asks for less motion: the record does not turn and the arm jumps.
+    _tnStill() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+
+    // Switches the turntable on or off (host attribute "tn"); the cassette hides while it shows (_arrange).
+    _setTn(on) {
+      this.toggleAttribute('tn', on);
+      this._closeMenu();
+      if (on) {
+        if (this._view === 'lyrics' && this.hasAttribute('phone') && !this.hasAttribute('lyf')) this._setView('cassette');
+        this._paintTn();
+        const fit = () => { const S = this._tnS; if (S && S.label) this._tnLabel(S.label[0], S.label[1]); };
+        requestAnimationFrame(fit);
+        try { document.fonts.load('400 40px "Reenie Beanie"').then(fit, () => {}); } catch (e) { /* no font loading API */ }
+      } else if (this._tnRaf) { cancelAnimationFrame(this._tnRaf); this._tnRaf = 0; }
+    }
+
+    // Places the turntable in the cassette's frame f (fractions of the card, null = the whole card above the
+    // controls), keeping its 1100:800 shape; desktop gets a slight tilt. show false hides it (lyrics on a phone, home).
+    _placeTn(f, w, h, show) {
+      const E = this._els, small = this.hasAttribute('phone') || this.hasAttribute('land');
+      E.tn.classList.toggle('off', !show);
+      let x = 0, y = 0, rw = w, rh = h;
+      // whole card (desktop player): above the controls and the lyric line
+      const lyrH = this._config.lyrics === false ? 0 : E.lyr.offsetHeight || 0;
+      if (f) { x = f.x * w; y = f.y * h; rw = f.w * w; rh = f.h * h; } else rh = Math.max(h * 0.5, h - (E.ctl.offsetHeight || 0) * 0.85 - lyrH);
+      const pad = Math.min(rw, rh) * (small ? 0.035 : 0.07);
+      const aw = rw - 2 * pad, ah = (rh - 2 * pad) / (small ? 1 : 0.94);
+      const bw = Math.max(60, Math.min(aw, ah * TN.W / TN.H)), bh = bw * TN.H / TN.W;
+      E.tn.classList.toggle('tilt', !small);
+      const s = E.tnBox.style;
+      s.left = Math.round(x + (rw - bw) / 2) + 'px'; s.top = Math.round(y + (rh - bh) / 2) + 'px';
+      s.width = Math.round(bw) + 'px'; s.height = Math.round(bh) + 'px';
+    }
+
+    // Writes the song and artist on the paper label in handwriting, shrinking (then shortening) lines that are too long.
+    _tnLabel(title, artist) {
+      const E = this._els, S = this._tnS;
+      if (S) S.label = [title, artist];
+      const fit = (el, text, size, max) => {
+        el.textContent = text;
+        el.style.fontSize = size + 'px';
+        let len = 0;
+        try { len = el.getComputedTextLength(); } catch (e) { /* not drawn yet */ }
+        if (!(len > max)) return;
+        const px = Math.max(size * 0.6, size * max / len * 0.98);
+        el.style.fontSize = px.toFixed(1) + 'px';
+        let t = text;
+        while (t.length > 4 && el.getComputedTextLength() > max * 1.04) { t = t.slice(0, -2); el.textContent = t.trimEnd() + '…'; }
+      };
+      fit(E.tnLt, title || 'Side A', 48, 196);
+      fit(E.tnLa, artist || '', 34, 176);
+    }
+
+    // Brings the turntable up to date with the player: label (a new song swaps the record), Start / Stop light,
+    // 33 / 45, the speaker light and the volume fader; then runs the animation.
+    _paintTn(src) {
+      if (!this.hasAttribute('tn')) return;
+      if (src === undefined) src = this._src();
+      const E = this._els;
+      const S = this._tnS || (this._tnS = { spin: 0, w: 0, a: TN.rest, lift: 0, key: undefined, swap: null, drag: null, last: 0 });
+      E.tn.classList.toggle('silver', this._tnFinish() === 'silver');
+      const has = !!(src && src.hasTrack), L0 = has ? null : this._lastSong();
+      const title = has ? src.title || '' : L0 ? L0.t || '' : '', artist = has ? src.artist || '' : L0 ? L0.a || '' : '';
+      const key = has ? title + '\n' + artist : null;
+      if (key !== S.key) {
+        const shown = !E.tn.classList.contains('off') && this._visible && !this._tnStill();
+        if (S.key && key && shown) { // a new song: lift the arm, change the record, drop the arm again
+          S.swap = { t0: performance.now(), title, artist, done: false };
+          E.tnPlat.classList.add('glow');
+          clearTimeout(this._tnGlowT);
+          this._tnGlowT = setTimeout(() => E.tnPlat.classList.remove('glow'), 1600);
+        } else { S.swap = null; this._tnLabel(title, artist); }
+        S.key = key;
+      }
+      const playing = !!(has && src.playing);
+      E.tnSs.classList.toggle('on', playing);
+      E.tnSs.setAttribute('aria-label', playing ? 'Stop (pause)' : L0 ? 'Start: jump back in' : 'Start');
+      E.tnSs.disabled = !src && !L0;
+      E.tnPlat.classList.toggle('on', playing);
+      E.tnPw.classList.toggle('on', has);
+      const rpm = this._tnRpm();
+      E.tnSp.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rpm === rpm)));
+      E.tnLs.textContent = 'SIDE A · ' + (rpm === '45' ? '45' : '33⅓');
+      const V = this._volInfo(src);
+      const v = this._volDrag != null ? this._volDrag : S.vol && performance.now() - S.vol.at < 1500 ? S.vol.v : V.level || 0;
+      E.tnFd.classList.toggle('off', !V.can);
+      E.tnFd.style.setProperty('--v', v.toFixed(3));
+      E.tnFd.setAttribute('aria-valuenow', Math.round(v * 100));
+      E.tnFd.setAttribute('aria-disabled', String(!V.can));
+      const P = this._posNow();
+      E.tnGrab.setAttribute('aria-valuemax', P && P.dur > 0 ? Math.round(P.dur) : 0);
+      E.tnGrab.setAttribute('aria-valuenow', P ? Math.round(P.pos) : 0);
+      this._tnRun();
+    }
+
+    // Starts the animation loop (once) while the turntable shows and the card is on screen.
+    _tnRun() {
+      if (this._tnRaf || !this.hasAttribute('tn') || !this._visible || document.visibilityState === 'hidden') return;
+      if (this._tnS) this._tnS.last = 0;
+      this._tnFn = this._tnFn || ((ts) => this._tnTick(ts));
+      this._tnRaf = requestAnimationFrame(this._tnFn);
+    }
+
+    // One animation frame: the record speeds up / coasts down (33⅓ or 45 RPM), the arm follows the song from the
+    // outer groove to the inner one (lifted while paused or moving), and a new song swaps the record. Stops when idle.
+    _tnTick(ts) {
+      this._tnRaf = 0;
+      const S = this._tnS, E = this._els;
+      if (!S || !this.hasAttribute('tn')) return;
+      const dt = S.last ? Math.min(0.05, (ts - S.last) / 1000) : 0;
+      S.last = ts;
+      const still = this._tnStill(), has = !!this._pos, playing = !!(this._pos && this._pos.playing);
+      const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+      let aT = TN.rest, liftT = 0, spinT = playing ? (this._tnRpm() === '45' ? 270 : 200) : 0, dx = 0;
+      const sw = S.swap;
+      if (sw) { // lift and swing out (0.7 s), slide the record out (0.4 s), new label, slide it in (0.4 s)
+        const t = performance.now() - sw.t0;
+        spinT = 0; liftT = t < 700 ? 1 : 0.3;
+        if (t >= 700 && t < 1100) dx = -ease((t - 700) / 400) * 115;
+        else if (t >= 1100) {
+          if (!sw.done) { sw.done = true; this._tnLabel(sw.title, sw.artist); }
+          dx = -(1 - ease((t - 1100) / 400)) * 115;
+          if (t >= 1500) S.swap = null;
+        }
+      } else if (S.drag != null) { aT = S.drag; liftT = 1; } else if (has) {
+        const P = this._posNow(), f = P && P.dur > 0 ? Math.max(0, Math.min(1, P.pos / P.dur)) : 0.12;
+        aT = tnAngle(TN.rOut - f * (TN.rOut - TN.rIn));
+        liftT = playing ? 0 : 1;
+      }
+      const tau = spinT > S.w ? 0.35 : sw ? 0.25 : 0.9;
+      S.w = still ? 0 : S.w + (spinT - S.w) * (1 - Math.exp(-dt / tau));
+      if (S.w < 0.05 && !spinT) S.w = 0;
+      S.spin = (S.spin + S.w * dt) % 360;
+      if (still || S.drag != null) S.a = aT;
+      else { const step = (sw ? 110 : 60) * dt; S.a += Math.max(-step, Math.min(step, aT - S.a)); }
+      const moving = Math.abs(aT - S.a) > 0.3;
+      if (moving && !sw) liftT = 1;
+      S.lift = still ? liftT : S.lift + (liftT - S.lift) * (1 - Math.exp(-dt / 0.12));
+      const spin = S.spin.toFixed(2), a = S.a.toFixed(2);
+      E.tnPlat.style.transform = `rotate(${spin}deg)`;
+      E.tnRec.style.transform = `translateX(${dx.toFixed(2)}%) rotate(${spin}deg)`;
+      E.tnRec.style.opacity = (1 - Math.min(1, Math.abs(dx) / 115) * 0.9).toFixed(3);
+      E.tnSheen.style.opacity = (1 - Math.min(1, Math.abs(dx) / 30)).toFixed(3);
+      E.tnArm.style.transform = `rotate(${a}deg) scale(${(1 + 0.035 * S.lift).toFixed(4)})`;
+      E.tnArms.style.transform = `translate(${(0.4 + 1.2 * S.lift).toFixed(2)}%, ${(0.8 + 2.4 * S.lift).toFixed(2)}%) rotate(${a}deg)`;
+      const busy = S.w > 0 || spinT > 0 || moving || Math.abs(liftT - S.lift) > 0.004 || S.swap || S.drag != null;
+      if (busy && this._visible && document.visibilityState !== 'hidden') this._tnRaf = requestAnimationFrame(this._tnFn); // keeps last (dt)
+    }
+
+    // The time bubble at the needle while the tonearm is dragged.
+    _tnBubble() {
+      const S = this._tnS, E = this._els, P = this._posNow();
+      if (!S || S.drag == null || !P || !(P.dur > 0)) return;
+      const t = S.drag * Math.PI / 180;
+      E.tnBub.style.left = tnX(TN.px + TN.L * Math.cos(t));
+      E.tnBub.style.top = tnY(TN.py + TN.L * Math.sin(t));
+      E.tnBub.textContent = fmtTime(tnFrac(S.drag) * P.dur);
+      E.tnBub.classList.add('on');
+    }
+
+    // Wires the turntable: Start / Stop, the record (desktop: tap = play / pause), the speaker knob (Connect),
+    // 33 / 45, the volume fader and the tonearm (drag it to move through the song; arrow keys when focused).
+    _bindTn() {
+      const E = this._els;
+      const on = (el, fn) => el.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
+      on(E.tnSs, () => this._control('play'));
+      on(E.tnHit, () => this._control('play'));
+      on(E.tnPw, () => this._setView(this._view === 'connect' ? 'cassette' : 'connect'));
+      E.tnSp.forEach((b) => on(b, () => { try { localStorage.setItem(TN_RPM_KEY, b.dataset.rpm); } catch (e) { /* private mode */ } this._paintTn(); }));
+      // the volume fader (up = louder)
+      const fd = E.tnFd;
+      const level = (e) => { const r = fd.getBoundingClientRect(); return r.height ? Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height)) : 0; };
+      const setVol = (v, done, step) => {
+        this._setVolume(v, done, step);
+        const V = this._volInfo(this._src());
+        if (V.can) this._tnS.vol = { v: step ? Math.max(0, Math.min(1, V.level + step * 0.05)) : v, at: performance.now() };
+        this._paintTn();
+      };
+      fd.addEventListener('pointerdown', (e) => {
+        e.stopPropagation(); e.preventDefault();
+        try { fd.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        setVol(level(e), false);
+        const move = (ev) => setVol(level(ev), false);
+        const up = (ev) => {
+          fd.removeEventListener('pointermove', move); fd.removeEventListener('pointerup', up); fd.removeEventListener('pointercancel', up);
+          setVol(level(ev), true);
+        };
+        fd.addEventListener('pointermove', move); fd.addEventListener('pointerup', up); fd.addEventListener('pointercancel', up);
+      });
+      fd.addEventListener('click', (e) => e.stopPropagation());
+      fd.addEventListener('keydown', (e) => {
+        const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+        if (!d) return;
+        e.preventDefault(); e.stopPropagation();
+        setVol(null, true, d);
+      });
+      // the tonearm: the angle under the pointer, kept between the outer and inner groove
+      const g = E.tnGrab;
+      const angle = (e) => {
+        const r = E.tnBox.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width * TN.W, y = (e.clientY - r.top) / r.height * TN.H;
+        let a = Math.atan2(y - TN.py, x - TN.px) * 180 / Math.PI;
+        if (a < 0) a += 360;
+        return Math.max(tnAngle(TN.rOut), Math.min(tnAngle(TN.rIn), a));
+      };
+      g.addEventListener('pointerdown', (e) => {
+        const P = this._posNow();
+        e.stopPropagation();
+        if (!this._canSeek || !P || !(P.dur > 0) || !this._tnS) return;
+        e.preventDefault();
+        try { g.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        const S = this._tnS;
+        S.drag = angle(e);
+        E.tn.classList.add('drag');
+        this._tnBubble(); this._tnRun();
+        const move = (ev) => { S.drag = angle(ev); this._tnBubble(); this._tnRun(); };
+        const up = () => {
+          g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+          const f = tnFrac(S.drag);
+          S.drag = null;
+          E.tn.classList.remove('drag'); E.tnBub.classList.remove('on');
+          this._seekTo(f, true);
+          this._tnRun();
+        };
+        g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+      });
+      g.addEventListener('click', (e) => e.stopPropagation());
+      g.addEventListener('keydown', (e) => {
+        const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+        if (!d) return;
+        e.preventDefault(); e.stopPropagation();
+        this._seekTo(null, true, d);
+      });
+    }
+
     // ---------- v11.5: Tape Recorder theme (phone layouts) ----------
 
     // The theme for this browser: the one picked in the ⋯ menu (localStorage), else the card's `theme` option.
     _themeName() {
       let t = null;
       try { t = localStorage.getItem(THEME_KEY); } catch (e) { /* private mode */ }
-      return t === 'default' || t === 'tape_recorder' ? t : this._config.theme === 'tape_recorder' ? 'tape_recorder' : 'default';
+      const ok = (v) => v === 'default' || v === 'tape_recorder' || v === 'turntable'; // v11.16: turntable
+      return ok(t) ? t : ok(this._config.theme) ? this._config.theme : 'default';
     }
 
     // Picks a theme from the ⋯ menu (kept for this browser) and redraws.
@@ -5230,11 +5572,18 @@ ha-card {
 @keyframes c3d-eq { from { height: 25%; } to { height: 100%; } }
 @media (prefers-reduced-motion: reduce) { .eq.on i { animation: none; height: 70%; } }
 /* the queue sheet's mini player */
-:host([phone]) .qmini { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; position: relative; flex: none;
+:host([phone]) .qmini { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto auto auto; align-items: center; gap: 14px; position: relative; flex: none;
   padding: 12px 18px 16px; border-top: 1px solid rgba(255, 255, 255, .1); background: rgba(18, 18, 18, .98); }
 .qmini .art { width: 60px; height: 60px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .1); }
 .qmini .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.qmini .ti { color: #fff; font: 600 18px/1.3 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qmini .ti { color: #fff; font: 600 17px/1.3 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* v11.15: one scrolling line, like the song row (_setMq / _fitMq) */
+.qmini .mq { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 14px), transparent); }
+.qmini .mq > span { display: inline-block; will-change: transform; }
+.qmini .mpv, .qmini .mnx { width: 36px; }
+:host([phone]) .qmini { column-gap: 8px; }
+:host([phone]) .qmini .tx { margin-left: 4px; }
 .qmini .ar { color: rgba(255, 255, 255, .65); font: 500 15px/1.3 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qmini button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
 .qmini button svg { width: 26px; height: 26px; fill: currentColor; }
@@ -5864,6 +6213,80 @@ ha-card {
 :host([home]:not([phone])) .hmq .hmt { padding-right: 52px; }
 .hmpl svg { width: 22px; height: 22px; fill: currentColor; }
 :host([home]:not([phone])) .hmc:hover .hmpl, :host([home]:not([phone])) .hmc:focus-visible .hmpl { opacity: 1; transform: none; }
+/* ---------- v11.16: Turntable theme ----------
+   .tn over the canvas (the cassette is hidden), placed by _placeTn in the cassette's frame; .tn-box keeps the
+   drawing's 1100:800 shape and is the size unit (cqw) for the HTML parts. */
+.tn { display: none; }
+:host([tn]) .tn { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+:host([tn][phone]:not([pgdown])) .tn, :host([tn][land]) .tn { z-index: 5; }
+:host([tn][phone][view="queue"]) .tn, :host([tn][phone][view="connect"]) .tn, :host([tn][home]) .tn, .tn.off { visibility: hidden; }
+.tn-box { position: absolute; container-type: inline-size; transform-origin: 50% 100%; }
+.tn.tilt .tn-box { transform: perspective(1700px) rotateX(15deg); }
+.tn-base, .tn-plat, .tn-rec, .tn-arm, .tn-arms, .tn-sheen { position: absolute; }
+.tn-base { inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 2cqw 3cqw rgba(0, 0, 0, .45)); }
+.tn-plat, .tn-rec { left: 6.3636%; top: 6.25%; width: 63.6364%; height: 87.5%; will-change: transform; }
+.tn-plat svg, .tn-rec svg, .tn-arm svg, .tn-arms svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.tn-rec svg { pointer-events: none; }
+:host(:not([phone]):not([land])) .tn-hit { pointer-events: all; cursor: pointer; }
+.tn-sheen { left: 8.1818%; top: 8.75%; width: 60%; height: 82.5%; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 25deg, rgba(255, 255, 255, 0) 0deg, rgba(255, 255, 255, .16) 16deg, rgba(255, 255, 255, 0) 40deg, rgba(255, 255, 255, 0) 180deg, rgba(255, 255, 255, .1) 198deg, rgba(255, 255, 255, 0) 222deg);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 39.5%, #000 41.5%, #000 99%, transparent 100%); mask: radial-gradient(circle closest-side, transparent 39.5%, #000 41.5%, #000 99%, transparent 100%); }
+.tn-arm, .tn-arms { inset: 0; width: 100%; height: 100%; transform-origin: 81.8182% 21.25%; will-change: transform; pointer-events: none; transform: rotate(93deg); }
+.tn-arms { opacity: .5; filter: blur(.5cqw); }
+.tn-grab { fill: transparent; pointer-events: all; cursor: grab; touch-action: none; outline: none; }
+.tn.drag .tn-grab { cursor: grabbing; }
+.tn-grab:focus-visible { stroke: #fff; stroke-width: 3; }
+.tn-pl { fill: url(#tnBk); } .tn.silver .tn-pl { fill: url(#tnSv); }
+.tn-br { display: none; } .tn.silver .tn-br { display: inline; }
+.tn-edge { stroke: rgba(255, 255, 255, .13); stroke-width: 2; } .tn.silver .tn-edge { stroke: rgba(255, 255, 255, .8); }
+.tn-well { fill: #09090a; } .tn.silver .tn-well { fill: #55555b; }
+.tn-ring { fill: #0b0b0d; stroke: rgba(255, 255, 255, .08); stroke-width: 2; } .tn.silver .tn-ring { fill: #9a9aa0; stroke: rgba(0, 0, 0, .18); }
+.tn-rest { fill: #3a3a3f; } .tn.silver .tn-rest { fill: #4a4a50; }
+.tn-tx { fill: rgba(255, 255, 255, .55); font: 600 17px/1 Geist, system-ui, sans-serif; letter-spacing: .16em; } .tn-tx.sm { font-size: 14px; }
+.tn.silver .tn-tx { fill: rgba(0, 0, 0, .58); }
+.tn-slot { fill: #040405; } .tn.silver .tn-slot { fill: #2e2e32; }
+.tn-tick { stroke: rgba(255, 255, 255, .35); stroke-width: 2; } .tn.silver .tn-tick { stroke: rgba(0, 0, 0, .4); }
+.tn-rim { fill: #7d7d83; } .tn.silver .tn-rim { fill: #a7a7ad; }
+.tn-dots { fill: #dcdce0; transition: fill .4s ease; }
+.tn-plat.on .tn-dots { fill: #f3c7a2; }
+.tn-plat.glow .tn-dots { fill: #ff8b3d; filter: drop-shadow(0 0 4px #ff6a00); }
+.tn-paper { fill: #efe7d1; }
+.tn-rule { stroke: rgba(70, 105, 170, .28); stroke-width: 1.6; fill: none; }
+.tn-ls { fill: #a5463b; font: 600 13px/1 Geist, system-ui, sans-serif; letter-spacing: .2em; }
+.tn-lt, .tn-la { fill: #1e2a62; font-family: "Reenie Beanie", "Caveat", cursive; }
+.tn-lt { font-size: 48px; } .tn-la { font-size: 34px; fill: #34407a; }
+.tn-pw, .tn-ss, .tn-sp { position: absolute; padding: 0; border: 0; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; font-family: var(--t); }
+.tn-pw { border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f7f7f9, #9a9aa0 62%, #5c5c62); box-shadow: 0 .35cqw .9cqw rgba(0, 0, 0, .55), inset 0 -.25cqw .35cqw rgba(0, 0, 0, .25); }
+.tn-pw i { position: absolute; left: 46%; top: 10%; width: 8%; height: 24%; border-radius: 2px; background: #47474c; transition: background .3s, box-shadow .3s; }
+.tn-pw.on i { background: #1ed760; box-shadow: 0 0 .9cqw #1ed760; }
+.tn-ss { border-radius: .9cqw; background: linear-gradient(#3b3b40, #1b1b1e); box-shadow: 0 .45cqw .9cqw rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .16); }
+.tn.silver .tn-ss, .tn.silver .tn-sp { background: linear-gradient(#f5f5f7, #b7b7bc); }
+.tn-ss i { position: absolute; right: 9%; top: 22%; width: 1cqw; height: 1cqw; border-radius: 50%; background: #4a1c1c; transition: background .3s, box-shadow .3s; }
+.tn-ss.on i { background: #ff3b2f; box-shadow: 0 0 .9cqw #ff3b2f; }
+.tn-sp { border-radius: .5cqw; background: linear-gradient(#39393e, #1d1d20); color: rgba(255, 255, 255, .62); font-size: 1.6cqw; font-weight: 600; box-shadow: 0 .3cqw .6cqw rgba(0, 0, 0, .45); }
+.tn.silver .tn-sp { color: rgba(0, 0, 0, .6); }
+.tn-sp[aria-pressed="true"] { color: #ff9b45; } .tn.silver .tn-sp[aria-pressed="true"] { color: #d5590f; }
+.tn-pw:active, .tn-ss:active, .tn-sp:active { transform: translateY(.15cqw) scale(.97); }
+.tn-pw:focus-visible, .tn-ss:focus-visible, .tn-sp:focus-visible, .tn-fd:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.tn-fd { position: absolute; pointer-events: auto; touch-action: none; cursor: ns-resize; }
+.tn-fk { position: absolute; left: 4%; right: 4%; height: 14%; top: calc((1 - var(--v, .5)) * 86%); border-radius: .5cqw; background: linear-gradient(#f7f7f9, #9b9ba1); box-shadow: 0 .35cqw .7cqw rgba(0, 0, 0, .55); }
+.tn-fk::after { content: ""; position: absolute; left: 12%; right: 12%; top: 50%; height: 2px; margin-top: -1px; background: #ff6a1a; }
+.tn-fd.off { opacity: .45; cursor: default; }
+.tn-bub { position: absolute; transform: translate(-50%, -150%); padding: .6cqw 1cqw; border-radius: .7cqw; background: #fff; color: #000; font: 700 max(12px, 1.7cqw)/1 var(--t); opacity: 0; pointer-events: none; transition: opacity .15s ease; white-space: nowrap; }
+.tn-bub.on { opacity: 1; }
+/* the ⋯ menu's theme choice (v11.16), and a ⋯ button on desktop */
+.menu [role="menuitemradio"] { display: flex; justify-content: space-between; gap: 16px; }
+.menu .mh { margin: 4px 0 0; padding: 12px 14px 4px; border-top: 1px solid rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .5); font: 600 12px/1 var(--t); letter-spacing: .08em; text-transform: uppercase; }
+.dmore { display: none; }
+:host(:not([phone]):not([land]):not([deck])) .dmore {
+  display: grid; place-items: center; position: absolute; z-index: 6; top: calc(14px + var(--c3d-safe-top, 0px)); right: 16px; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(0, 0, 0, .3); color: #fff; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s;
+}
+:host([ctl]:not([phone]):not([land])) .dmore, .dmore[aria-expanded="true"] { opacity: 1; visibility: visible; transition: opacity .25s ease; }
+.dmore svg { width: 24px; height: 24px; fill: currentColor; }
+.dmore:focus-visible { outline: 2px solid #fff; outline-offset: 2px; opacity: 1; visibility: visible; }
+:host(:not([phone]):not([land])) .menu { top: calc(66px + var(--c3d-safe-top, 0px)); right: 16px; }
+@media (prefers-reduced-motion: reduce) { .tn-bub, .tn-dots { transition: none; } }
 `;
 
   // v11.5: the Tape Recorder deck's keys: [key, label, icon path, what it does (aria-label)].
@@ -5897,13 +6320,132 @@ ha-card {
         <i class="dk-scr a"></i><i class="dk-scr b"></i><i class="dk-scr c"></i><i class="dk-scr d"></i>
       </section>`;
 
+  // ---------- v11.16: Turntable theme (drawing and geometry) ----------
+
+  // The tonearm angle (degrees, 0 = pointing right, turning clockwise) that puts the needle r units from the record's centre.
+  function tnAngle(r) {
+    const dx = TN.cx - TN.px, dy = TN.cy - TN.py, d = Math.hypot(dx, dy);
+    const c = (TN.L * TN.L + d * d - r * r) / (2 * TN.L * d);
+    return (Math.atan2(dy, dx) - Math.acos(Math.max(-1, Math.min(1, c)))) * 180 / Math.PI;
+  }
+
+  // How far through the song (0-1) the needle is when the tonearm is at angle a (degrees).
+  function tnFrac(a) {
+    const t = a * Math.PI / 180, x = TN.px + TN.L * Math.cos(t), y = TN.py + TN.L * Math.sin(t);
+    return Math.max(0, Math.min(1, (TN.rOut - Math.hypot(x - TN.cx, y - TN.cy)) / (TN.rOut - TN.rIn)));
+  }
+
+  // A position in turntable units as a % of its width (tnX) or height (tnY), for the HTML parts over the drawing.
+  function tnX(v) { return (v / TN.W * 100).toFixed(3) + '%'; }
+  // The same for a height (% of the turntable's height).
+  function tnY(v) { return (v / TN.H * 100).toFixed(3) + '%'; }
+
+  // Inline style that places an HTML part over the drawing (left, top, width, height in turntable units).
+  function tnBoxStyle(x, y, w, h) { return `left:${tnX(x)};top:${tnY(y)};width:${tnX(w)};height:${tnY(h)}`; }
+
+  // n small circles on a ring of radius r (the platter's strobe dots).
+  function tnDots(r, n, size) {
+    let s = '';
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; s += `<circle cx="${(r * Math.cos(a)).toFixed(1)}" cy="${(r * Math.sin(a)).toFixed(1)}" r="${size}"/>`; }
+    return s;
+  }
+
+  // The tonearm drawn pointing right from its pivot (it is turned with CSS). shadow: one flat black copy for its shadow.
+  function tnArmSvg(shadow) {
+    const f = (g) => (shadow ? '#000' : g);
+    return `<rect x="746" y="143" width="76" height="54" rx="12" fill="${f('url(#tnCw)')}"/>
+      <rect x="818" y="163" width="90" height="14" rx="5" fill="${f('#6c6c72')}"/>
+      <rect x="880" y="164.5" width="502" height="11" rx="5.5" fill="${f('url(#tnTube)')}"/>
+      <path d="M1376 157 L1436 149 L1490 155 L1490 185 L1436 191 L1376 183 Z" fill="${f('#26262a')}"/>
+      <path d="M1424 151 L1431 112 L1443 112 L1440 150 Z" fill="${f('url(#tnTube)')}"/>
+      <rect x="1434" y="158" width="44" height="24" rx="3" fill="${f('#b5222c')}"/>
+      <circle cx="900" cy="170" r="27" fill="${f('url(#tnCap)')}"/>` + (shadow ? '' : `<circle cx="900" cy="170" r="9" fill="#2a2a2e"/><circle cx="1460" cy="170" r="2.5" fill="#e8e8ea"/>`);
+  }
+
+  // The turntable's markup: still drawing (.tn-base), platter (.tn-plat) and record (.tn-rec) that turn, the light on
+  // the record (.tn-sheen, still), the tonearm and its shadow, and the HTML controls over the drawing.
+  const TN_HTML = `
+      <section class="tn" aria-label="Turntable">
+        <div class="tn-box">
+          <svg class="tn-base" viewBox="0 0 1100 800" aria-hidden="true">
+            <defs>
+              <linearGradient id="tnBk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2c30"/><stop offset=".06" stop-color="#1d1d20"/><stop offset="1" stop-color="#111113"/></linearGradient>
+              <linearGradient id="tnSv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ececef"/><stop offset=".42" stop-color="#c4c4c9"/><stop offset=".58" stop-color="#d6d6da"/><stop offset="1" stop-color="#a2a2a8"/></linearGradient>
+              <pattern id="tnBr" width="9" height="3" patternUnits="userSpaceOnUse"><rect width="9" height="1" fill="#000" opacity=".05"/></pattern>
+              <filter id="tnBlur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="12"/></filter>
+              <radialGradient id="tnPiv" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#f2f2f4"/><stop offset="1" stop-color="#6a6a70"/></radialGradient>
+            </defs>
+            <rect class="tn-pl" x="4" y="4" width="1092" height="792" rx="30"/>
+            <rect class="tn-br" x="4" y="4" width="1092" height="792" rx="30" fill="url(#tnBr)"/>
+            <rect class="tn-edge" x="5.5" y="5.5" width="1089" height="789" rx="29" fill="none"/>
+            <circle cx="430" cy="418" r="350" fill="#000" opacity=".6" filter="url(#tnBlur)"/>
+            <circle class="tn-well" cx="420" cy="400" r="359"/>
+            <circle class="tn-ring" cx="78" cy="80" r="42"/>
+            <text class="tn-tx" x="78" y="150" text-anchor="middle">SPEAKER</text>
+            <text class="tn-tx" x="105" y="696" text-anchor="middle">START · STOP</text>
+            <circle class="tn-ring" cx="900" cy="170" r="70"/>
+            <circle cx="900" cy="170" r="52" fill="url(#tnPiv)"/>
+            <circle cx="900" cy="170" r="40" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2"/>
+            <rect class="tn-ring" x="853" y="617" width="44" height="44" rx="12"/>
+            <path class="tn-rest" d="M861 631 h28 v10 a14 14 0 0 1 -28 0 z"/>
+            <text class="tn-tx" x="1046" y="356" text-anchor="middle">VOL</text>
+            <rect class="tn-slot" x="1040" y="384" width="12" height="312" rx="6"/>
+            <path class="tn-tick" d="${Array.from({ length: 9 }, (_, i) => `M1014 ${(392 + i * 37).toFixed(0)}h${i % 4 ? 12 : 20}`).join('')}"/>
+            <text class="tn-tx sm" x="1046" y="728" text-anchor="middle">MIN</text>
+            <text class="tn-tx sm tn-brand" x="1072" y="778" text-anchor="end">QUARTZ DIRECT DRIVE</text>
+          </svg>
+          <div class="tn-plat" aria-hidden="true"><svg viewBox="-350 -350 700 700">
+            <circle class="tn-rim" r="350"/><circle r="350" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2"/>
+            <g class="tn-dots">${tnDots(343, 96, 2.6)}${tnDots(334, 78, 2.6)}</g>
+            <circle r="328" fill="#18181a"/>
+            <g fill="none" stroke="#222225" stroke-width="7">${[300, 268, 236, 204, 172, 140].map((r) => `<circle r="${r}"/>`).join('')}</g>
+            <circle r="7" fill="#c9c9ce"/>
+          </svg></div>
+          <div class="tn-rec"><svg viewBox="-350 -350 700 700">
+            <defs><radialGradient id="tnGr" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="3.4" spreadMethod="repeat"><stop offset="0" stop-color="#151517"/><stop offset=".5" stop-color="#242428"/><stop offset="1" stop-color="#151517"/></radialGradient></defs>
+            <circle class="tn-hit" r="330" fill="#0c0c0d"/>
+            <circle r="319" fill="url(#tnGr)" pointer-events="none"/>
+            <g fill="none" stroke="#0d0d0f" stroke-width="3.5" pointer-events="none"><circle r="276"/><circle r="231"/><circle r="186"/></g>
+            <circle r="134" fill="#0f0f11" pointer-events="none"/>
+            <g class="tn-lab" pointer-events="none">
+              <circle class="tn-paper" r="112"/>
+              <path class="tn-rule" d="M-92 -50H92M-110 -2H110M-94 58H94"/>
+              <path d="M-40 -96 A104 104 0 0 1 40 -96" fill="none" stroke="#b6453a" stroke-width="2.5"/>
+              <text class="tn-ls" y="-66" text-anchor="middle">SIDE A · 33⅓</text>
+              <text class="tn-lt" y="-14" text-anchor="middle"></text>
+              <text class="tn-la" y="46" text-anchor="middle"></text>
+              <circle r="7" fill="#c9c9ce"/><circle r="3" fill="#8a8a90"/>
+            </g>
+          </svg></div>
+          <div class="tn-sheen" aria-hidden="true"></div>
+          <div class="tn-arms" aria-hidden="true"><svg viewBox="0 0 1100 800">${tnArmSvg(true)}</svg></div>
+          <div class="tn-arm"><svg viewBox="0 0 1100 800">
+            <defs>
+              <linearGradient id="tnTube" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f6"/><stop offset=".55" stop-color="#8e8e94"/><stop offset="1" stop-color="#cfcfd4"/></linearGradient>
+              <linearGradient id="tnCw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d9dd"/><stop offset=".5" stop-color="#6e6e74"/><stop offset="1" stop-color="#a9a9ae"/></linearGradient>
+              <radialGradient id="tnCap" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#7c7c82"/></radialGradient>
+            </defs>
+            ${tnArmSvg(false)}
+            <circle class="tn-grab" cx="1452" cy="170" r="52" tabindex="0" role="slider" aria-label="Tonearm: drag to move through the song" aria-valuemin="0"/>
+          </svg></div>
+          <button class="tn-pw" type="button" aria-label="Choose a speaker" style="${tnBoxStyle(44, 46, 68, 68)}"><i></i></button>
+          <button class="tn-ss" type="button" aria-label="Start" style="${tnBoxStyle(40, 708, 130, 58)}"><i></i></button>
+          <button class="tn-sp" type="button" data-rpm="33" aria-pressed="true" aria-label="33 RPM" style="${tnBoxStyle(186, 734, 52, 32)}">33</button>
+          <button class="tn-sp" type="button" data-rpm="45" aria-pressed="false" aria-label="45 RPM" style="${tnBoxStyle(246, 740, 52, 32)}">45</button>
+          <div class="tn-fd" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" style="${tnBoxStyle(1012, 384, 68, 312)}"><i class="tn-fk"></i></div>
+          <div class="tn-bub" aria-hidden="true"></div>
+        </div>
+      </section>`;
+
   const CARD_HTML = `
     <style>${CARD_CSS}</style>
     <ha-card>
       <div class="dkb" aria-hidden="true"><div class="dk-win"></div></div>
       <canvas id="tape" tabindex="0" role="img"></canvas>
+      ${TN_HTML}
       <header class="top"><button class="tdn" type="button" aria-label="Back">${svgIcon('chevDown')}</button><div class="tt"><span class="t1"></span><span class="t2"></span></div><button class="more" type="button" aria-label="More" aria-haspopup="menu">${svgIcon('more')}</button></header>
-      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="recent">Recently played</button><button type="button" role="menuitem" data-act="fs">Full screen</button><button type="button" role="menuitemcheckbox" aria-checked="false" data-act="theme">Tape Recorder</button></div>
+      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="recent">Recently played</button><button type="button" role="menuitem" data-act="fs">Full screen</button><div class="mh" role="presentation">Theme</div><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="default">Cassette</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="tape_recorder">Tape Recorder</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="turntable">Turntable</button><button type="button" role="menuitemcheckbox" aria-checked="false" data-act="finish">Silver finish</button></div>
+      <button class="dmore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false">${svgIcon('more')}</button>
       <button class="fsx" type="button" aria-label="Exit full screen">${svgIcon('fsOff')}</button>
       <div class="ctl" role="toolbar" aria-label="Playback controls">
         <div class="np"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti">Not playing</div><div class="ar"></div><div class="q" hidden>Lossless</div><div class="dev" hidden></div></div><button class="lk" type="button" aria-label="Save to your favourites" data-tip="Save to your favourites" hidden>${svgIcon('heart')}</button><button class="shr" type="button" aria-label="Share" hidden>${svgIcon('share')}</button></div>
@@ -5955,7 +6497,8 @@ ha-card {
           <div class="qtop"><button class="qdn" type="button" aria-label="Close queue">${svgIcon('chevDown')}</button><div class="qtt"><span class="qt1">Queue</span><span class="qt2"></span></div><button class="qclr" type="button" hidden>Clear all</button></div>
         </div>
         <div class="ql"></div>
-        <div class="qmini"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti"></div><div class="ar"></div></div>
+        <div class="qmini"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti"></div></div>
+          <button class="mpv" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM19 5.5v13a.5.5 0 0 1-.78.42l-8.72-6.5a.5.5 0 0 1 0-.84l8.72-6.5a.5.5 0 0 1 .78.42z"/></svg></button>
           <button class="mpp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
           <button class="mnx" type="button" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM5 5.5v13a.5.5 0 0 0 .78.42l8.72-6.5a.5.5 0 0 0 0-.84L5.78 5.08A.5.5 0 0 0 5 5.5z"/></svg></button>
           <div class="mbar"><i></i></div></div>
@@ -5998,7 +6541,8 @@ ha-card {
     page_fullscreen: ['Full screen on iPhone', 'Hides the Home Assistant header'],
     home: ['Home screen on phones', 'Music Assistant playlists and albums when nothing plays'],
     phone_layout: ['Phone layout', 'Spotify-style screen on a phone held upright'],
-    theme: ['Theme on phones', 'Each phone can change it in the ⋯ menu'],
+    theme: ['Theme', 'Tape Recorder is for phones; each browser can change it in the ⋯ menu'],
+    turntable_finish: ['Turntable finish', 'Black or silver'],
     source: ['Source', ''],
     height: ['Height', 'Outside panel views, e.g. 460px'],
     label_a: ['Label side A', 'Shown when nothing plays'],
@@ -6021,7 +6565,8 @@ ha-card {
     return [
       { name: 'entity', selector: { entity: { filter: { domain: 'media_player' } } } },
       { name: 'controls', selector: { select: { mode: 'dropdown', options: [opt('auto', 'Automatic (fade while playing)'), opt('tap', 'On tap'), opt('always', 'Always'), opt('off', 'Never')] } } },
-      { name: 'theme', selector: { select: { mode: 'dropdown', options: [opt('default', 'Cassette'), opt('tape_recorder', 'Tape Recorder')] } } }, // v11.5
+      { name: 'theme', selector: { select: { mode: 'dropdown', options: [opt('default', 'Cassette'), opt('tape_recorder', 'Tape Recorder'), opt('turntable', 'Turntable')] } } }, // v11.5, v11.16
+      { name: 'turntable_finish', selector: { select: { mode: 'dropdown', options: [opt('black', 'Black'), opt('silver', 'Silver')] } } }, // v11.16
       { type: 'grid', name: '', flatten: true, schema: EDITOR_TOGGLES.map((n) => ({ name: n, selector: { boolean: {} } })) },
       { type: 'expandable', name: '', flatten: true, title: 'Advanced', schema: [
         { name: 'source', selector: { select: { mode: 'dropdown', options: sources } } },
