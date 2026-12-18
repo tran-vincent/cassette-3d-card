@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.16, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.17, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -632,6 +632,7 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.17) .................. _src() holds the last song through a short idle (TRACK_HOLD_MS, _srcHold, _holdT)
  *   (v11.16, Turntable) ...... TN, TN_FINISH_KEY, TN_RPM_KEY, tnAngle(), tnFrac(), tnX(), tnY(), tnBoxStyle(), tnDots(),
  *                              tnArmSvg(), TN_HTML; card _tnFinish(), _setFinish(), _tnRpm(), _tnStill(), _setTn(),
  *                              _placeTn(), _tnLabel(), _paintTn(), _tnRun(), _tnTick(), _tnBubble(), _bindTn();
@@ -709,6 +710,9 @@
  *     player; LRCLIB timings can differ a little between releases of a song.
  *   - (v9) Views: el._view is cassette | lyrics | queue; el._setView('queue') opens
  *     the queue. el.hasAttribute('narrow') = phone layout (card under 600 px).
+ *   - (v11.17) "Jump back in" flashing between songs: Music Assistant's browser players go idle for ~1 s
+ *     between songs. _src() keeps the same player's last song for TRACK_HOLD_MS (2.5 s, el._srcHold) and looks
+ *     again when it runs out (el._holdT), so a real stop still shows Jump back in, 2.5 s later.
  *   - (v11.16) Turntable: el._setTheme('turntable'); el.hasAttribute('tn') says if it shows;
  *     el._tnS is its state (spin angle, w = °/s, a = arm angle, lift, key = song, swap, drag).
  *     Frozen record: the loop only runs while el._visible; el._tnRun() restarts it. Wrong place:
@@ -987,6 +991,7 @@
   const F = { PAUSE: 1, SEEK: 2, VOLUME_SET: 4, VOLUME_MUTE: 8, PREV: 16, NEXT: 32, PLAY_MEDIA: 512, STOP: 4096, PLAY: 16384, SHUFFLE: 32768, REPEAT: 262144 };
   const FOLLOW_KEY = 'c3d-follow'; // localStorage: the media player picked in Connect (this browser)
   const HAS_TRACK_STATES = ['playing', 'paused', 'buffering', 'on'];
+  const TRACK_HOLD_MS = 2500; // v11.17: how long a player that drops its song for a moment (between songs) keeps showing it
 
   // The source registry, shared by every card on the page. The card brings the media_player source ("entity");
   // other files add theirs with window.__cassette3dSources.register(source) (M3 RetroBoot: cassette-3d-m3-sources.js
@@ -2813,7 +2818,21 @@
     // ---------- v9: right-hand buttons, progress bar, volume, full screen, queue panel, lyrics view ----------
 
     // The player the cassette follows (the same choice as everywhere else in the card).
-    _src() { return chooseSource(this, this._config.source === 'always' ? 'auto' : this._config.source); }
+    _src() {
+      const s = chooseSource(this, this._config.source === 'always' ? 'auto' : this._config.source);
+      const now = performance.now(), H = this._srcHold;
+      if (s && s.hasTrack) { this._srcHold = { src: s, at: now }; return s; }
+      // v11.17: Music Assistant's browser players go "idle" for about a second between songs; the same player keeps
+      // its last song for TRACK_HOLD_MS so the card does not flash "Jump back in" (then it looks again)
+      const same = s ? s.key === H?.src.key && s.entity === H?.src.entity // the same player, or none chosen while ours is still there
+        : !!(H && (H.src.key !== 'entity' || readEntity(this._hass, H.src.entity)));
+      if (H && same && now - H.at < TRACK_HOLD_MS) {
+        if (!this._holdT) this._holdT = setTimeout(() => { this._holdT = null; this._syncPlayer(); }, TRACK_HOLD_MS - (now - H.at) + 50);
+        const P = H.src;
+        return P.playing && P.pos != null ? { ...P, pos: P.dur > 0 ? Math.min(P.dur, P.pos + (now - H.at) / 1000) : P.pos + (now - H.at) / 1000 } : P;
+      }
+      return s;
+    }
 
     // Wires the v9 parts: the right-hand buttons, the progress and volume bars, the queue panel and the lyrics view.
     _bindExtras() {
