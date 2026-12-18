@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.7, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.9, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -146,6 +146,22 @@
  *   shade of it, --c3d-lyf-up; violet without a cover). In iPhone page full
  *   screen the status bar takes the sheet's colour (_themeColor). Leaving the
  *   lyrics view or the phone layouts closes the sheet. Desktop is unchanged.
+ *
+ * HOME SCREEN (v11.9)
+ *   On the phone (upright, player view, not the Tape Recorder or full screen),
+ *   when Music Assistant is installed (hass.config.components) and the followed
+ *   player has had no song for 3 s, a Spotify-like home screen covers the
+ *   player (host attribute "home"; `home: false` turns it off; without Music
+ *   Assistant the empty cassette stays): a greeting, the speaker it plays on
+ *   (_homeTarget: Connect pick / entity → its Music Assistant copy, else the
+ *   last one used, localStorage c3d-home-player, else the most recently changed
+ *   Music Assistant player; the button opens Connect), songs played in this
+ *   browser as a 2-column grid (Recently played), then rows of playlists,
+ *   albums and radio from music_assistant.get_library (_homeLoad: most recently
+ *   played first, 12 each, kept HOME_TTL; config entry from config_entries/get
+ *   or a player's entity registry entry). A tile plays with
+ *   music_assistant.play_media (_homePlay: uri + type, replace; a recent song by
+ *   name + artist) and the card follows that speaker. Rows that are empty hide.
  *
  * PAGE UNDER THE PHONE PLAYER (v11.7)
  *   On the phone (upright, player view, not the Tape Recorder theme or full
@@ -444,6 +460,8 @@
  *             panel views (full-page height).
  *
  * SAVED SETTINGS
+ *   localStorage "c3d-home-player" (v11.9): the Music Assistant player the home
+ *   screen last played on.
  *   localStorage "c3d-theme" (v11.5): default | tape_recorder, picked in the
  *   phone ⋯ menu; wins over the theme option on that browser.
  *   localStorage "c3d-recent" (v9): Recently played, [{ src: ipod | webamp, id,
@@ -477,6 +495,7 @@
  *   connect_include: []      # v9: entity ids to show even if the rules would hide them
  *   page_fullscreen: true    # v10: iPhone full screen may hide Home Assistant's header
  *   phone_layout: true       # v11: Spotify-style layout on a phone held upright
+ *   home: true               # v11.9: phone home screen when nothing plays (needs Music Assistant)
  *   theme: default           # v11.5: tape_recorder = the Tape Recorder deck on phones (see TAPE RECORDER THEME)
  *
  * PORT CHANGES (everything else is the original pen)
@@ -530,6 +549,8 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.9, home) ............ _homeWanted(), _bindHome(), _paintHome(), _setHome(), _homeTarget(), _homeLoad(),
+ *                              _homeDraw(), _homePlay(); HOME_KEY, HOME_TTL
  *   (v11.8) .................. _bubble() (time over a progress bar while dragged; _dragBar from _bindBar)
  *   (v11.7, page) ............ _pgOk(), _pgOn(), _bindPg(), _onPgScroll(), _paintPg(), _renderPgLyr(), _tickPgLyr()
  *   (v11.6) .................. _fitOne() (the phone's lyric line fits its box)
@@ -595,6 +616,9 @@
  *     player; LRCLIB timings can differ a little between releases of a song.
  *   - (v9) Views: el._view is cassette | lyrics | queue; el._setView('queue') opens
  *     the queue. el.hasAttribute('narrow') = phone layout (card under 600 px).
+ *   - (v11.9) Home screen: el.hasAttribute('home'); el._home (the lists and when they came);
+ *     el._home = null reloads them. No home? Check hass.config.components has music_assistant
+ *     and that the followed player has no song (el._src()).
  *   - (v11.7) Page under the player: el._els.pg.scrollTop; el.hasAttribute('pgdown') once scrolled.
  *     If the cassette does not follow, check el._pgOk() (phone, player view, no deck, no full screen).
  *   - (v11.5) Tape Recorder: el._setTheme('tape_recorder' | 'default'); el.hasAttribute('deck')
@@ -646,6 +670,7 @@
     extra_buttons: true,
     page_fullscreen: true,
     phone_layout: true,
+    home: true,                // v11.9: phone home screen (Music Assistant playlists, albums, recent songs) when nothing plays
     theme: 'default',          // v11.5: 'tape_recorder' gives phones the Tape Recorder deck (the ⋯ menu can change it per phone)
   };
   const LYRIC_TICK_MS = 250; // how often the lyric line is checked while playing
@@ -658,6 +683,8 @@
   const NARROW_PX = 600;      // narrower cards use the phone layout: queue sheet, lyrics instead of the cassette (v9)
   const RECENT_KEY = 'c3d-recent'; // localStorage: Recently played (v9)
   const RECENT_MAX = 50;
+  const HOME_KEY = 'c3d-home-player'; // localStorage (v11.9): the Music Assistant player the home screen last played on
+  const HOME_TTL = 10 * 60 * 1000;      // v11.9: how long the home screen keeps the library lists before asking again
   const THEME_KEY = 'c3d-theme'; // localStorage (v11.5): the theme picked in the ⋯ menu on this browser
   const DECK_BG = 'rgb(44,44,46)'; // v11.5: the deck's body colour (the iPhone status bar in page full screen)
   const CUE_SPEED = 12;          // v11.5: seconds of song per second while REW / FF is held
@@ -2029,6 +2056,8 @@
         // v11.7: the page under the phone player (scrolls up): lyrics, next in queue, playing on
         pg: $('.pg'), pgs: $('.pg .pgs'), pgl: $('.pgl'), pglb: $('.pgl .pglb'), pgll: $('.pgl .pgll'), pgq: $('.pgq'), pgql: $('.pgq .pgql'),
         pgd: $('.pgd'), pgdN: $('.pgd .pgdt b'), pgdS: $('.pgd .pgdt span'),
+        // v11.9: the phone home screen (Music Assistant)
+        home: $('.home'), hmG: $('.home .hmg'), hmP: $('.home .hmp'), hmPT: $('.home .hmp span'), hmB: $('.home .hmb'),
         // v11.5: the Tape Recorder deck (front layer .dk, window .dkb .dk-win)
         dk: $('.dk'), dkWin: $('.dkb .dk-win'), dkSlot: $('.dk-slot'), dkMore: $('.dk-more'), dkExit: $('.dk-exit'), dkDev: $('.dk-top .dk-dev'), dkDevT: $('.dk-top .dk-devt'),
         dkNdl: [...this.shadowRoot.querySelectorAll('.dk-vu .ndl')], dkRows: [...this.shadowRoot.querySelectorAll('.dk-row')].map((r) => [...r.children]),
@@ -2050,6 +2079,7 @@
       this._bindPhone();
       this._bindDeck(); // v11.5: Tape Recorder deck
       this._bindPg(); // v11.7: the page under the phone player
+      this._bindHome(); // v11.9: the phone home screen
     }
 
     // Builds the scene the first time, then keeps it running only while visible.
@@ -2244,6 +2274,7 @@
       if (this.hasAttribute('lyf')) this._paintLyf(src);
       if (this.hasAttribute('deck')) this._paintDeck(src); // v11.5
       if (this._pgOn()) { this._renderPgLyr(); this._paintPg(src); } // v11.7: the cards under the player
+      this._paintHome(src); // v11.9: the home screen when nothing plays (phone, Music Assistant)
       const labels = this._labels(src);
       const key = labels.join('\n');
       if (key !== this._labelKey) {
@@ -2998,7 +3029,7 @@
       else if (!narrow && this._view === 'lyrics') f = { x: 0, y: 0, w: 0.38, h: Math.max(0.4, (h - ctlH * 0.7) / h) };
       this._tape.setFrame(f, !this._laidOut);
       this._laidOut = true;
-      this._tape.setTapeVisible(phone || land || !(narrow && this._view === 'lyrics'));
+      this._tape.setTapeVisible((phone || land || !(narrow && this._view === 'lyrics')) && !this.hasAttribute('home')); // v11.9: none under the home screen
     }
 
     // Phone layout: drag a sheet's (queue or Connect) top edge down to close it.
@@ -3290,6 +3321,7 @@
       this.style.setProperty('--c3d-nav-h', (this._fs || !nav.height ? 0 : Math.max(0, Math.round(C.bottom - nav.top))) + 'px');
       const topEl = this._fs ? E.fsx : E.top, tb = topEl.getBoundingClientRect();
       const top = Math.max(0, (tb.height ? tb.bottom - C.top : 0) + 4);
+      this.style.setProperty('--c3d-top-b', Math.round(top) + 'px'); // v11.9: where the home screen starts
       if (this._view === 'lyrics') {
         // v11.4: bigger, now the lyrics are one line; v11.6: but always leaves the line ~120px (short cards)
         const ctlH = E.ctl.offsetHeight || 300;
@@ -3833,11 +3865,182 @@
       E.lfbar.setAttribute('aria-valuetext', has ? `${cur} of ${fmtTime(P.dur)}` : '');
     }
 
+    // ---------- v11.9: the phone home screen (Music Assistant) ----------
+
+    // Shown on the phone (upright, not the Tape Recorder) in the player view when the followed player has no song
+    // for a few seconds, Music Assistant is installed, and `home` is not false. Otherwise the empty cassette stays.
+    _homeWanted(src) {
+      const h = this._hass;
+      if (this._config.home === false || !this.hasAttribute('phone') || this.hasAttribute('deck') || this._view !== 'cassette' || this._fs) return false;
+      if (!(h && h.config && (h.config.components || []).indexOf('music_assistant') >= 0)) return false;
+      return !(src && src.hasTrack);
+    }
+
+    // Wires the home screen: the speaker button opens Connect; a tile plays its song, playlist or album.
+    _bindHome() {
+      const E = this._els;
+      E.hmP.addEventListener('click', (e) => { e.stopPropagation(); this._setView('connect'); });
+      E.hmB.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const t = e.target.closest('[data-i]');
+        if (t) this._homePlay(t);
+      });
+      E.hmB.addEventListener('keydown', (e) => {
+        const t = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-i]');
+        if (t) { e.preventDefault(); this._homePlay(t); }
+      });
+      E.home.addEventListener('pointerdown', (e) => e.stopPropagation());
+    }
+
+    // Shows or hides the home screen (after 3 s without a song, so it does not flash between songs) and fills it.
+    _paintHome(src) {
+      const want = this._homeWanted(src), now = Date.now();
+      if (!want) { this._homeSince = 0; if (this.hasAttribute('home')) this._setHome(false); return; }
+      if (!this._homeSince) this._homeSince = now;
+      if (!this.hasAttribute('home') && now - this._homeSince < 3000) return;
+      if (!this.hasAttribute('home')) this._setHome(true);
+      const E = this._els, hr = new Date().getHours();
+      const g = hr >= 5 && hr < 12 ? 'Good morning' : hr >= 12 && hr < 18 ? 'Good afternoon' : 'Good evening';
+      if (E.hmG.textContent !== g) E.hmG.textContent = g;
+      const tg = this._homeTarget(), S = this._hass.states;
+      const n = tg ? niceName((S[tg].attributes || {}).friendly_name || tg) : 'Choose a speaker';
+      if (E.hmPT.textContent !== n) E.hmPT.textContent = n;
+      if (!this._home || now - this._home.at > HOME_TTL) this._homeLoad();
+      else this._homeDraw();
+    }
+
+    // Turns the home screen on or off (the cassette hides under it; the page under the player is off meanwhile).
+    _setHome(on) {
+      this.toggleAttribute('home', on);
+      if (on && this._els.pg.scrollTop) { this._els.pg.scrollTop = 0; this.removeAttribute('pgdown'); }
+      this._homeSig = null;
+      this._arrange();
+    }
+
+    // The Music Assistant player the home screen plays on: the one picked in Connect or set in `entity` (its Music
+    // Assistant copy), else the one it last played on, else the Music Assistant player changed most recently.
+    _homeTarget() {
+      const h = this._hass, S = h.states, R = h.entities || {};
+      const ok = (id) => !!(id && S[id] && S[id].state !== 'unavailable' && S[id].state !== 'unknown');
+      let last = null;
+      try { last = localStorage.getItem(HOME_KEY); } catch (e) { /* blocked */ }
+      for (const c of [this._picked, this._config.entity, last]) {
+        const t = ok(c) && maTwin(h, c);
+        if (t && ok(t)) return t;
+      }
+      const all = Object.keys(S).filter((id) => id.startsWith('media_player.') && isMA(h, id) && ok(id) && !(R[id] || {}).hidden);
+      all.sort((a, b) => (S[a].state === 'off') - (S[b].state === 'off') || Date.parse(S[b].last_changed || 0) - Date.parse(S[a].last_changed || 0));
+      return all[0] || null;
+    }
+
+    // Asks Music Assistant for the library lists (playlists, albums, radio: most recently played first), once per
+    // HOME_TTL. Its config entry id comes from Home Assistant (config entries, else a Music Assistant player's entry).
+    async _homeLoad() {
+      if (this._homeBusy) return;
+      this._homeBusy = true;
+      const h = this._hass;
+      try {
+        if (!this._maEntry) {
+          const es = await h.callWS({ type: 'config_entries/get', domain: 'music_assistant' }).catch(() => []);
+          const e = (es || []).find((x) => x.state === 'loaded') || (es || [])[0];
+          this._maEntry = e ? e.entry_id : null;
+          if (!this._maEntry) {
+            const id = Object.keys(h.entities || {}).find((x) => x.startsWith('media_player.') && isMA(h, x));
+            const r = id && await h.callWS({ type: 'config/entity_registry/get', entity_id: id }).catch(() => null);
+            this._maEntry = (r && r.config_entry_id) || null;
+          }
+        }
+        if (!this._maEntry) throw new Error('no Music Assistant entry');
+        const lib = (media_type) => h.callWS({ type: 'call_service', domain: 'music_assistant', service: 'get_library',
+          service_data: { config_entry_id: this._maEntry, media_type, order_by: 'last_played_desc', limit: 12 }, return_response: true })
+          .then((r) => ((r && r.response && r.response.items) || []), () => []);
+        const [playlists, albums, radio] = await Promise.all([lib('playlist'), lib('album'), lib('radio')]);
+        this._home = { at: Date.now(), playlists, albums, radio };
+      } catch (e) {
+        this._home = { at: Date.now() - HOME_TTL + 60000, playlists: [], albums: [], radio: [], err: true }; // try again in a minute
+      }
+      this._homeBusy = false;
+      this._homeSig = null;
+      this._homeDraw();
+    }
+
+    // Draws the home screen: songs played here (2-column tiles), then rows of playlists, albums and radio.
+    _homeDraw() {
+      const H = this._home, E = this._els;
+      const R = recent.all().filter((r) => r.title).slice(0, 6);
+      const sig = H ? `${H.at}|${R.map((r) => r.title + r.art).join('|')}` : 'loading';
+      if (sig === this._homeSig) return;
+      this._homeSig = sig;
+      const B = E.hmB, items = [];
+      B.textContent = '';
+      this._homeItems = items;
+      const img = (box, url) => {
+        if (!url) return;
+        const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.src = url;
+        im.onerror = () => im.remove();
+        box.appendChild(im);
+      };
+      const tile = (it, cls) => {
+        const t = document.createElement('div'); t.className = cls; t.tabIndex = 0; t.setAttribute('role', 'button');
+        t.dataset.i = items.push(it) - 1;
+        t.setAttribute('aria-label', 'Play ' + it.name + (it.sub ? ', ' + it.sub : ''));
+        const a = document.createElement('div'); a.className = 'hma'; img(a, it.image);
+        const tx = document.createElement('div'); tx.className = 'hmt';
+        const b = document.createElement('b'); b.textContent = it.name; tx.appendChild(b);
+        if (it.sub && cls !== 'hmq') { const s = document.createElement('span'); s.textContent = it.sub; tx.appendChild(s); }
+        t.append(a, tx);
+        return t;
+      };
+      // recent songs played in this browser (as Spotify's top grid); the playlists fill it when there are few
+      const grid = R.map((r) => ({ kind: 'track', name: r.title, sub: r.artist, artist: r.artist, image: r.art }));
+      if (grid.length < 4 && H) (H.playlists || []).slice(0, 6 - grid.length).forEach((x) => grid.push({ kind: 'playlist', name: x.name, uri: x.uri, image: x.image }));
+      if (grid.length) {
+        const g = document.createElement('div'); g.className = 'hmgrid';
+        grid.forEach((it) => g.appendChild(tile(it, 'hmq')));
+        B.appendChild(g);
+      }
+      const row = (title, list, kind) => {
+        if (!list || !list.length) return;
+        const h = document.createElement('h3'); h.textContent = title; B.appendChild(h);
+        const r = document.createElement('div'); r.className = 'hmrow';
+        list.forEach((x) => r.appendChild(tile({ kind, name: x.name + (x.version ? ` (${x.version})` : ''), uri: x.uri, image: x.image,
+          sub: kind === 'album' ? (x.artists || []).map((a) => a && a.name).filter(Boolean).join(', ') : kind === 'playlist' ? 'Playlist' : 'Radio' }, 'hmc')));
+        B.appendChild(r);
+      };
+      if (H) {
+        row('Your playlists', H.playlists, 'playlist');
+        row('Your albums', H.albums, 'album');
+        row('Radio', H.radio, 'radio');
+      }
+      if (!H) { const m = document.createElement('p'); m.className = 'hmsg'; m.textContent = 'Loading your music…'; B.appendChild(m); }
+      else if (!B.children.length) { const m = document.createElement('p'); m.className = 'hmsg'; m.textContent = H.err ? "Couldn't reach Music Assistant." : 'Your Music Assistant library is empty.'; B.appendChild(m); }
+    }
+
+    // Plays a tile on the home screen's speaker (Music Assistant play_media: a playlist / album / radio by its uri,
+    // a recent song by name and artist), then follows that speaker.
+    _homePlay(el) {
+      const it = (this._homeItems || [])[+el.dataset.i], tg = this._homeTarget();
+      if (!it) return;
+      if (!tg) { this._setView('connect'); return; }
+      const data = it.uri ? { media_id: it.uri, media_type: it.kind, enqueue: 'replace' } : { media_id: it.name, media_type: 'track', enqueue: 'play' };
+      if (!it.uri && it.artist) data.artist = it.artist;
+      el.classList.add('busy');
+      setTimeout(() => el.classList.remove('busy'), 4000);
+      try { localStorage.setItem(HOME_KEY, tg); } catch (e) { /* blocked */ }
+      Promise.resolve(this._hass.callService('music_assistant', 'play_media', { ...data, entity_id: tg }))
+        .then(() => {
+          // follow it, unless Connect / entity already points at this speaker (its Music Assistant copy)
+          const S = this._hass.states, mine = [this._picked, this._config.entity].some((c) => c && S[c] && maTwin(this._hass, c) === tg);
+          if (!mine) { this._picked = tg; this._auto = null; try { localStorage.setItem(FOLLOW_KEY, tg); } catch (e) { /* blocked */ } }
+          setTimeout(() => this._syncPlayer(), 600);
+        }, (err) => { el.classList.remove('busy'); console.warn('[cassette-3d-card] home: play failed', err); });
+    }
+
     // ---------- v11.7: the page under the phone player (Spotify style: scroll up for more) ----------
 
     // The page scrolls only in the phone's player view (not in the Tape Recorder theme or full screen).
     _pgOk() {
-      return this.hasAttribute('phone') && !this.hasAttribute('deck') && this._view === 'cassette' && !this._fs;
+      return this.hasAttribute('phone') && !this.hasAttribute('deck') && this._view === 'cassette' && !this._fs && !this.hasAttribute('home');
     }
 
     // The cards under the player are drawn in the phone's player view (Tape Recorder has none).
@@ -5197,6 +5400,44 @@ ha-card {
 /* scrolled: the top bar gets the background colour so the page slides under it */
 :host([phone][pgdown]) .top { z-index: 4; background: var(--c3d-bgc, rgb(18, 16, 22)); box-shadow: 0 1px 0 rgba(255, 255, 255, .06); }
 @media (prefers-reduced-motion: reduce) { .pgll .ln, .pgl { transition: none; } }
+/* ---------- v11.9: the phone home screen (Music Assistant, nothing playing) ----------
+   Over the player from under the top bar (--c3d-top-b) to the bottom buttons (--c3d-nav-h): greeting and the
+   speaker it plays on, a 2-column grid of songs played here, then rows of playlists, albums and radio. */
+.home { display: none; }
+:host([home]) .home {
+  display: block; position: absolute; left: 0; right: 0; top: var(--c3d-top-b, 56px); bottom: var(--c3d-nav-h, 0px); z-index: 4; overflow-y: auto; overscroll-behavior: contain;
+  padding: 6px 0 20px; color: #fff; background: linear-gradient(#1c1922, #121212 40%); scrollbar-width: none;
+}
+.home::-webkit-scrollbar { display: none; }
+:host([home]) .top .tt { visibility: hidden; }
+:host([home]) .pgc { visibility: hidden; }
+.hmh { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 16px 14px; }
+.hmg { margin: 0; font: 700 26px/1.2 var(--t); letter-spacing: -.01em; }
+.hmp { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 55%; padding: 7px 12px; border: 0; border-radius: 999px; background: rgba(30, 215, 96, .14); color: #1ed760; font: 600 14px/1 var(--t); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hmp svg { flex: none; width: 16px; height: 16px; fill: currentColor; }
+.hmp span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hmb h3 { margin: 22px 16px 10px; font: 700 21px/1.2 var(--t); }
+.hmsg { margin: 24px 16px; color: rgba(255, 255, 255, .65); font: 500 16px/1.4 var(--t); }
+.hmgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px; }
+.hmq { display: flex; align-items: center; gap: 10px; min-width: 0; height: 56px; overflow: hidden; border-radius: 6px; background: rgba(255, 255, 255, .1); cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.hmq .hma { flex: none; width: 56px; height: 56px; }
+.hmq .hmt { min-width: 0; padding-right: 8px; }
+.hmq b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 700 13px/1.25 var(--t); }
+.hmrow { display: flex; gap: 14px; overflow-x: auto; padding: 0 16px; scroll-padding: 0 16px; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+.hmrow::-webkit-scrollbar { display: none; }
+.hmc { flex: none; width: 140px; scroll-snap-align: start; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.hmc .hma { width: 140px; height: 140px; border-radius: 6px; }
+.hmc .hmt { margin-top: 8px; }
+.hmc b, .hmc span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hmc b { font: 600 14px/1.3 var(--t); }
+.hmc span { margin-top: 2px; color: rgba(255, 255, 255, .65); font: 500 13px/1.3 var(--t); -webkit-line-clamp: 1; }
+.hma { position: relative; overflow: hidden; background: rgba(255, 255, 255, .08) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff55'%3E%3Cpath d='M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z'/%3E%3C/svg%3E") center / 40% no-repeat; }
+.hma img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hmq:focus-visible, .hmc:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.hmq:active, .hmc:active { opacity: .7; }
+.hmq.busy, .hmc.busy { opacity: .55; }
+.hmq.busy .hma::after, .hmc.busy .hma::after { content: ""; position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; border: 3px solid rgba(255, 255, 255, .3); border-top-color: #1ed760; border-radius: 50%; animation: c3dspin .8s linear infinite; }
+@keyframes c3dspin { to { transform: rotate(360deg); } }
 `;
 
   // v11.5: the Tape Recorder deck's keys: [key, label, icon path, what it does (aria-label)].
@@ -5263,6 +5504,7 @@ ha-card {
         <section class="pgq" aria-label="Next in queue" hidden><div class="pgh"><h3>Next in queue</h3><button class="pgqo" type="button">Open queue</button></div><div class="ql pgql"></div></section>
         <section class="pgd" aria-label="Playing on" hidden><div class="pgh"><h3>Playing on</h3></div><div class="pgdr"><span class="pgdi">${svgIcon('connect')}</span><div class="pgdt"><b></b><span></span></div><button class="pgdo" type="button">Devices</button></div></section>
       </div></div>
+      <section class="home" aria-label="Home"><div class="hmh"><h2 class="hmg">Good evening</h2><button class="hmp" type="button" aria-label="Choose a speaker">${svgIcon('connect')}<span></span></button></div><div class="hmb"></div></section>
       <section class="lyv" aria-label="Lyrics"><div class="sc"><div class="lines"></div></div><div class="one" role="button" tabindex="0" aria-label="Open full-screen lyrics" aria-live="off"></div><button class="lyx" type="button" aria-label="Full-screen lyrics">${svgIcon('expand')}</button></section>
       <div class="qdim"></div>
       <aside class="qp cp" aria-label="Connect to a device">
@@ -5327,6 +5569,7 @@ ha-card {
     color_from_art: ['Colours from the cover', ''],
     label_from_track: ['Song on the label', ''],
     page_fullscreen: ['Full screen on iPhone', 'Hides the Home Assistant header'],
+    home: ['Home screen on phones', 'Music Assistant playlists and albums when nothing plays'],
     phone_layout: ['Phone layout', 'Spotify-style screen on a phone held upright'],
     theme: ['Theme on phones', 'Each phone can change it in the ⋯ menu'],
     source: ['Source', ''],
@@ -5338,7 +5581,7 @@ ha-card {
     cover_desktop: ['Cover the M3 desktop icons', 'M3 RetroBoot panel views'],
   };
   // The true / false options the editor shows (default on).
-  const EDITOR_TOGGLES = ['extra_buttons', 'lyrics', 'color_from_art', 'label_from_track', 'page_fullscreen', 'phone_layout'];
+  const EDITOR_TOGGLES = ['extra_buttons', 'lyrics', 'color_from_art', 'label_from_track', 'page_fullscreen', 'phone_layout', 'home'];
 
   // The ha-form layout: player, controls, toggles, then an Advanced fold (source, sizes, labels, Connect lists).
   // ipod / webamp sources and the desktop option appear only when M3's add-on is loaded.
