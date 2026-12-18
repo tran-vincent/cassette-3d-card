@@ -10,13 +10,17 @@ Around it sit Spotify-style controls: a progress bar, shuffle and repeat, volume
 | --- | --- | --- | --- |
 | ![Lyrics view](docs/images/lyrics.jpg) | ![Connect panel](docs/images/connect.jpg) | ![Phone layout](docs/images/phone.jpg) | ![Queue sheet on a phone](docs/images/phone-queue.jpg) |
 
+| Tape Recorder theme | Full-screen lyrics on a phone |
+| --- | --- |
+| ![Tape Recorder theme on a phone](docs/images/tape-recorder.jpg) | ![Full-screen lyrics on a phone](docs/images/phone-lyrics.jpg) |
+
 ## Features
 
 - **Works with any `media_player`**: Google Cast, Sonos, Music Assistant, Spotify, DLNA, Squeezebox and more. Every button only shows where your player supports it.
 - **The tape follows the song**: the tape position matches the track position, and a seek or a new song winds it there.
 - **Label from the song**: artist on a small line, title below, in handwriting.
 - **Background from the cover art**: the glow behind the cassette takes the album cover's colour.
-- **Synced lyrics** from [LRCLIB](https://lrclib.net): one line under the cassette, or the full lyrics with the current line highlighted. Tap a line to jump there.
+- **Synced lyrics** from [LRCLIB](https://lrclib.net): one line under the cassette, or the full lyrics with the current line highlighted. Tap a line to jump there. On a phone the lyrics show one line at a time, and the expand button opens them full screen in the cover's colour.
 - **Queue**: Now playing and, for Music Assistant players, the songs coming up next. A *Recently played* tab remembers songs played in this browser.
 - **Connect**: pick which player the card shows. While Music Assistant plays, picking a speaker moves the music there.
 - **Full screen**: the browser's own full screen, or on iPhone, hides Home Assistant's header.
