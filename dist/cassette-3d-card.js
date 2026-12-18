@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.18, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.20, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -632,6 +632,8 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.19) .................. turntable 33 / 45 buttons on one line (both y 738 in TN units); v11.20: START · STOP
+ *                              moved down to share their bottom edge (y 712-770, label y 700)
  *   (v11.18) .................. desktop turntable stays above the controls with a panel open (_placeTn);
  *                              ⋯ (.dmore) and its menu move left of the queue / Connect panel
  *   (v11.17) .................. _src() holds the last song through a short idle (TRACK_HOLD_MS, _srcHold, _holdT)
@@ -6408,7 +6410,7 @@ ha-card {
             <circle class="tn-well" cx="420" cy="400" r="359"/>
             <circle class="tn-ring" cx="78" cy="80" r="42"/>
             <text class="tn-tx" x="78" y="150" text-anchor="middle">SPEAKER</text>
-            <text class="tn-tx" x="105" y="696" text-anchor="middle">START · STOP</text>
+            <text class="tn-tx" x="105" y="700" text-anchor="middle">START · STOP</text>
             <circle class="tn-ring" cx="900" cy="170" r="70"/>
             <circle cx="900" cy="170" r="52" fill="url(#tnPiv)"/>
             <circle cx="900" cy="170" r="40" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2"/>
@@ -6455,9 +6457,9 @@ ha-card {
             <circle class="tn-grab" cx="1452" cy="170" r="52" tabindex="0" role="slider" aria-label="Tonearm: drag to move through the song" aria-valuemin="0"/>
           </svg></div>
           <button class="tn-pw" type="button" aria-label="Choose a speaker" style="${tnBoxStyle(44, 46, 68, 68)}"><i></i></button>
-          <button class="tn-ss" type="button" aria-label="Start" style="${tnBoxStyle(40, 708, 130, 58)}"><i></i></button>
-          <button class="tn-sp" type="button" data-rpm="33" aria-pressed="true" aria-label="33 RPM" style="${tnBoxStyle(186, 734, 52, 32)}">33</button>
-          <button class="tn-sp" type="button" data-rpm="45" aria-pressed="false" aria-label="45 RPM" style="${tnBoxStyle(246, 740, 52, 32)}">45</button>
+          <button class="tn-ss" type="button" aria-label="Start" style="${tnBoxStyle(40, 712, 130, 58)}"><i></i></button>
+          <button class="tn-sp" type="button" data-rpm="33" aria-pressed="true" aria-label="33 RPM" style="${tnBoxStyle(186, 738, 52, 32)}">33</button>
+          <button class="tn-sp" type="button" data-rpm="45" aria-pressed="false" aria-label="45 RPM" style="${tnBoxStyle(246, 738, 52, 32)}">45</button>
           <div class="tn-fd" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" style="${tnBoxStyle(1012, 384, 68, 312)}"><i class="tn-fk"></i></div>
           <div class="tn-bub" aria-hidden="true"></div>
         </div>
