@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.4, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.5, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -23,6 +23,9 @@
  *                             it cannot clash with other cards' three.js.
  *     fonts/                  Reenie Beanie (label handwriting) and Geist 500/600
  *                             (button and credit), both SIL OFL 1.1, from Fontsource.
+ *                             v11.5: Tiny5 400/700 (Latin, Latin Extended,
+ *                             Vietnamese; the Tape Recorder deck), SIL OFL 1.1,
+ *                             loaded only when the deck shows.
  *   The only outside server the card asks is lrclib.net, for lyrics (see LYRICS;
  *   lyrics: false stops it). Covers come from Home Assistant. Not managed by the M3 Extensions
  *   Manager, so it has no Extensions Manager id.
@@ -143,6 +146,35 @@
  *   shade of it, --c3d-lyf-up; violet without a cover). In iPhone page full
  *   screen the status bar takes the sheet's colour (_themeColor). Leaving the
  *   lyrics view or the phone layouts closes the sheet. Desktop is unchanged.
+ *
+ * TAPE RECORDER THEME (v11.5)
+ *   theme: tape_recorder (or "Tape Recorder theme" in the phone ⋯ menu, kept per
+ *   browser in localStorage c3d-theme, which wins over the option: _themeName,
+ *   _setTheme) turns the phone layouts (upright and sideways) into a cassette
+ *   deck: host attribute "deck" (_arrange → _setDeck). Desktop is unchanged.
+ *   - Layers: .dkb (deck body + .dk-win, the window behind the cassette) under
+ *     the canvas; the scene drops its ground and glow and faces the cassette
+ *     front (setDeck); .dk over it: top bar (⋯, or Exit in full screen;
+ *     sideways also "Playing on …"), .dk-slot (the window's glass; _deckFrame
+ *     measures it, places .dk-win there with --dk-x/y/w/h and fits the cassette
+ *     inside), VU meters (vuSvg), LED rows, tape counter, STEREO lamps, keys.
+ *     Upright: the LCD (Tiny5 pixel font, loadDeckFont: Latin, Latin
+ *     Extended and Vietnamese parts) and small Lyrics / Queue / Connect
+ *     buttons. Sideways: the song row, progress bar, Lyrics, Queue, volume.
+ *   - Keys (_bindDeck): RECORD = shuffle on / off (down and red while on);
+ *     REW / FF: tap = previous / next, hold = wind at CUE_SPEED (_bindCue,
+ *     _cueStart/_cueTick/_cueEnd: the time, counter and tape move, the player
+ *     jumps there on release); PLAY / PAUSE (_deckPlay: media_play /
+ *     media_pause, down while they apply); STOP (_deckStop: media_stop, else
+ *     pause and back to 0:00); EJECT = Connect. Lyrics opens the full-screen
+ *     lyrics sheet (closing it goes back to the deck).
+ *   - Meters (_deckRun, _deckFrameTick, ~30 fps while shown): a web page cannot
+ *     hear the speaker, so the needles and LEDs move with a made-up level while
+ *     the player plays and fall back when it stops (steady with reduced motion).
+ *   - Counter: seconds into the song (_paintDeckTime, _wheel rolls the
+ *     wheels), from 000 for each song; the small button resets it (_dkOff).
+ *   - Deck classes are all dk-…: a short class such as .g already belongs to
+ *     the pen's glass button.
  *
  * VISUAL EDITOR AND CARD PICKER (v10, phase 4)
  *   getConfigElement() returns <cassette-3d-card-editor>, which shows Home
@@ -393,6 +425,8 @@
  *             panel views (full-page height).
  *
  * SAVED SETTINGS
+ *   localStorage "c3d-theme" (v11.5): default | tape_recorder, picked in the
+ *   phone ⋯ menu; wins over the theme option on that browser.
  *   localStorage "c3d-recent" (v9): Recently played, [{ src: ipod | webamp, id,
  *   title, artist, art, at }], newest first, at most 50 (blob: covers not kept).
  *   localStorage "c3d-follow" (v10): the media player picked in Connect (entity
@@ -424,6 +458,7 @@
  *   connect_include: []      # v9: entity ids to show even if the rules would hide them
  *   page_fullscreen: true    # v10: iPhone full screen may hide Home Assistant's header
  *   phone_layout: true       # v11: Spotify-style layout on a phone held upright
+ *   theme: default           # v11.5: tape_recorder = the Tape Recorder deck on phones (see TAPE RECORDER THEME)
  *
  * PORT CHANGES (everything else is the original pen)
  *   - three.js comes from a local ES module instead of the jsDelivr script tag.
@@ -472,6 +507,10 @@
  *   4. The card .............. class Cassette3dCard (DOM, config, life cycle, player sync, panel fill, desktop cover, button glow)
  *   5. Styles + markup ....... CARD_CSS, CARD_HTML
  *   (v11.1) .................. _pageTop(), _themeColor()
+ *   (v11.5, Tape Recorder) ... loadDeckFont(), vuSvg(), DECK_KEYS, DECK_LEDS, DECK_HTML, DECK_BG, THEME_KEY, CUE_SPEED;
+ *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
+ *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
+ *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
  *   (v11.4, lyrics sheet) .... _flyText(), _paintOne(), _lyfColour(), _bindLyf(), _openLyf(), _closeLyf(), _renderLyf(),
  *                              _tickLyf(), _paintLyf(), _paintLyfProg(); ICONS expand
  *   (v11.2, sideways) ........ COARSE(), _setLand(), _landFrame(), _landSides() (v11.3), _share(); ICONS share
@@ -534,6 +573,10 @@
  *     player; LRCLIB timings can differ a little between releases of a song.
  *   - (v9) Views: el._view is cassette | lyrics | queue; el._setView('queue') opens
  *     the queue. el.hasAttribute('narrow') = phone layout (card under 600 px).
+ *   - (v11.5) Tape Recorder: el._setTheme('tape_recorder' | 'default'); el.hasAttribute('deck')
+ *     says if it shows; localStorage.removeItem('c3d-theme') goes back to the card's option.
+ *     Window in the wrong place: el.style.getPropertyValue('--dk-y') etc., el._arrange().
+ *     Fonts: fonts/tiny5-*.woff2 in the Network tab (only when the deck shows).
  *   - (v11.4) Full-screen lyrics: el._openLyf() / el._closeLyf(); el.hasAttribute('lyf')
  *     says if it is open; the colour is el.style.getPropertyValue('--c3d-lyf-bg').
  *     The phone's one line is el._els.lyOne (dataset.t = what it shows).
@@ -579,6 +622,7 @@
     extra_buttons: true,
     page_fullscreen: true,
     phone_layout: true,
+    theme: 'default',          // v11.5: 'tape_recorder' gives phones the Tape Recorder deck (the ⋯ menu can change it per phone)
   };
   const LYRIC_TICK_MS = 250; // how often the lyric line is checked while playing
   const LYRIC_FLY_MS = 450;  // how long a lyric line takes to fly out / in
@@ -590,6 +634,9 @@
   const NARROW_PX = 600;      // narrower cards use the phone layout: queue sheet, lyrics instead of the cassette (v9)
   const RECENT_KEY = 'c3d-recent'; // localStorage: Recently played (v9)
   const RECENT_MAX = 50;
+  const THEME_KEY = 'c3d-theme'; // localStorage (v11.5): the theme picked in the ⋯ menu on this browser
+  const DECK_BG = 'rgb(44,44,46)'; // v11.5: the deck's body colour (the iPhone status bar in page full screen)
+  const CUE_SPEED = 12;          // v11.5: seconds of song per second while REW / FF is held
   const LYRIC_USER_MS = 3500; // after you scroll the lyrics yourself, they stop following the song this long (v9)
 
   // iPhone / iPad (including iPads that report a Mac): web pages cannot change music volume there, and an
@@ -713,6 +760,46 @@
     return window.__cassette3dDeps;
   }
 
+  // v11.5: loads the Tiny5 pixel font (the Tape Recorder deck's title, artist and time) once per page, in three
+  // parts (Latin, Latin Extended, Vietnamese) that the browser only fetches when a character needs them.
+  function loadDeckFont() {
+    if (loadDeckFont.job) return loadDeckFont.job;
+    const LA = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
+    const LX = 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF';
+    const VI = 'U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB';
+    const jobs = [];
+    ['400', '700'].forEach((w) => [['latin', LA], ['latin-ext', LX], ['vietnamese', VI]].forEach(([sub, range]) => {
+      try {
+        const f = new FontFace('Tiny5', `url("${BASE}fonts/tiny5-${sub}-${w}-normal.woff2") format("woff2")`, { weight: w, style: 'normal', display: 'swap', unicodeRange: range });
+        document.fonts.add(f);
+        if (sub === 'latin') jobs.push(f.load().catch(() => null));
+      } catch (e) { /* no FontFace: the deck falls back to a monospace font */ }
+    }));
+    loadDeckFont.job = Promise.all(jobs);
+    return loadDeckFont.job;
+  }
+
+  // v11.5: one VU meter for the Tape Recorder deck (SVG, 120 x 70): a cream face, the dB scale with the red zone,
+  // "VU", and a needle (.ndl) the card turns round its pivot below the face (60, 80).
+  function vuSvg(id) {
+    const cx = 60, cy = 80, at = (a, r) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)].map((v) => v.toFixed(1));
+    const marks = [[-46, '20'], [-33, '10'], [-25, ''], [-17, '5'], [-7, '3'], [-1, ''], [5, '1'], [13, '0', 1], [22, '', 1], [31, '', 1], [42, '3', 1]];
+    let ticks = '', nums = '';
+    marks.forEach(([a, t, red]) => {
+      const [x1, y1] = at(a, 50), [x2, y2] = at(a, 56);
+      ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${red ? '#c8302a' : '#2b2420'}" stroke-width="1.1"/>`;
+      if (t) { const [x, y] = at(a, 62); nums += `<text x="${x}" y="${(+y + 2.5).toFixed(1)}" fill="${red ? '#c8302a' : '#2b2420'}">${t}</text>`; }
+    });
+    for (let a = -44; a <= 44; a += 4) { const [x1, y1] = at(a, 52), [x2, y2] = at(a, 54); ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#2b2420" stroke-width=".5" opacity=".6"/>`; }
+    const [ax, ay] = at(-46, 50), [bx, by] = at(13, 50), [rx, ry] = at(46, 50);
+    return `<svg viewBox="0 0 120 70" aria-hidden="true"><defs><radialGradient id="${id}f" cx="50%" cy="75%" r="80%"><stop offset="0" stop-color="#fbf1d6"/><stop offset=".6" stop-color="#efdcaf"/><stop offset="1" stop-color="#c8ad7c"/></radialGradient><clipPath id="${id}c"><rect x="2" y="2" width="116" height="66" rx="4"/></clipPath></defs>`
+      + `<rect x="2" y="2" width="116" height="66" rx="4" fill="url(#${id}f)"/><g clip-path="url(#${id}c)">`
+      + `<path d="M${ax} ${ay}A50 50 0 0 1 ${bx} ${by}" fill="none" stroke="#2b2420" stroke-width=".9"/><path d="M${bx} ${by}A50 50 0 0 1 ${rx} ${ry}" fill="none" stroke="#c8302a" stroke-width="3"/>`
+      + ticks + `<g font-family="Geist, system-ui, sans-serif" font-weight="600" font-size="7" text-anchor="middle">${nums}<text x="12" y="32" font-size="9" fill="#2b2420">−</text><text x="108" y="32" font-size="9" fill="#c8302a">+</text><text x="60" y="50" font-size="11" fill="#2b2420" letter-spacing="1">VU</text></g>`
+      + `<g class="ndl" transform="rotate(-52 60 80)"><line x1="60" y1="80" x2="60" y2="17" stroke="#151210" stroke-width="1.1" stroke-linecap="round"/></g>`
+      + `<ellipse cx="60" cy="70" rx="15" ry="9" fill="#2a241f"/></g><rect x="2" y="2" width="116" height="66" rx="4" fill="none" stroke="rgba(0,0,0,.35)"/></svg>`;
+  }
+
   // Registers the button's animatable custom properties (the pen's @property rules) once per page.
   function registerProps() {
     if (!window.CSS || !CSS.registerProperty || registerProps.done) return;
@@ -730,7 +817,7 @@
   }
 
   // Home Assistant media_player feature bits (MediaPlayerEntityFeature).
-  const F = { PAUSE: 1, SEEK: 2, VOLUME_SET: 4, VOLUME_MUTE: 8, PREV: 16, NEXT: 32, PLAY_MEDIA: 512, PLAY: 16384, SHUFFLE: 32768, REPEAT: 262144 };
+  const F = { PAUSE: 1, SEEK: 2, VOLUME_SET: 4, VOLUME_MUTE: 8, PREV: 16, NEXT: 32, PLAY_MEDIA: 512, STOP: 4096, PLAY: 16384, SHUFFLE: 32768, REPEAT: 262144 };
   const FOLLOW_KEY = 'c3d-follow'; // localStorage: the media player picked in Connect (this browser)
   const HAS_TRACK_STATES = ['playing', 'paused', 'buffering', 'on'];
 
@@ -1176,6 +1263,7 @@
   function buildTape(THREE, canvas, opts) {
     'use strict';
     var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var deckPose = false; // card (v11.5): the Tape Recorder deck (setDeck)
 
     var W = 10.04, H = 6.38, D = 0.87, HEAD_D = 1.2;
     var WALL = 0.1;                        // how thick the plastic is
@@ -1803,11 +1891,13 @@
         rotY += velY; rotX += velX; velY *= 0.94; velX *= 0.9;
         // left alone, the cassette comes back level and sways slowly
         var idle = performance.now() - touched > 2500;
-        if (idle && !still) { rotX += (-0.14 - rotX) * 0.02; rotY += (0.32 * Math.cos(t * 0.3) - rotY) * 0.004; }
+        // card (v11.5): in the Tape Recorder deck the cassette faces straight out of its window and goes back there
+        if (deckPose) { if (performance.now() - touched > 1200) { rotX += (0 - rotX) * 0.08; rotY += (0 - rotY) * 0.08; } }
+        else if (idle && !still) { rotX += (-0.14 - rotX) * 0.02; rotY += (0.32 * Math.cos(t * 0.3) - rotY) * 0.004; }
       }
       rotX = Math.max(-1.2, Math.min(1.2, rotX));
       tape.rotation.set(rotX, rotY, 0);
-      tape.position.y = still ? 0 : Math.sin(t * 0.8) * 0.05;
+      tape.position.y = still || deckPose ? 0 : Math.sin(t * 0.8) * 0.05;
       renderer.render(scene, camera);
       raf = requestAnimationFrame(frame);
     }
@@ -1825,6 +1915,8 @@
       },
       // card (v9): shows or hides the cassette itself (the ground and glow stay)
       setTapeVisible: function (on) { tape.visible = !!on; },
+      // card (v11.5): the Tape Recorder deck: no ground or glow (the deck shows through), the cassette faces front
+      setDeck: function (on) { deckPose = !!on; glow.visible = !on; },
       // card: for debugging, how fast the tape runs (0-1), the target, and how far it has played
       state: function () { return { play: play, playTarget: playTarget, p: p, goal: track ? trackP() : null, track: track, leftAngle: left.spin.rotation.z }; },
       // card: redraws the paper labels on both sides with new words (only the sides that changed)
@@ -1905,7 +1997,16 @@
         // v11.4: one-line phone lyrics, the expand button, and the full-screen lyrics sheet
         lyOne: $('.lyv .one'), lyx: $('.lyv .lyx'), lyf: $('.lyf'), lfdn: $('.lyf .lfdn'), lft1: $('.lyf .lft b'), lft2: $('.lyf .lft span'),
         lfsc: $('.lyf .lfsc'), lfl: $('.lyf .lfl'), lfp: $('.lyf .lfp'), lfbar: $('.lyf .lfp .bar'), lfcur: $('.lyf .lfp .cur'), lfrem: $('.lyf .lfp .tot'),
-        lfpp: $('.lyf .lfpp'), lfshr: $('.lyf .lfshr') };
+        lfpp: $('.lyf .lfpp'), lfshr: $('.lyf .lfshr'),
+        // v11.5: the Tape Recorder deck (front layer .dk, window .dkb .dk-win)
+        dk: $('.dk'), dkWin: $('.dkb .dk-win'), dkSlot: $('.dk-slot'), dkMore: $('.dk-more'), dkExit: $('.dk-exit'), dkDev: $('.dk-top .dk-dev'), dkDevT: $('.dk-top .dk-devt'),
+        dkNdl: [...this.shadowRoot.querySelectorAll('.dk-vu .ndl')], dkRows: [...this.shadowRoot.querySelectorAll('.dk-row')].map((r) => [...r.children]),
+        dkWh: [...this.shadowRoot.querySelectorAll('.dk-wh')], dkRst: $('.dk-rst'), dkLamps: [...this.shadowRoot.querySelectorAll('.dk-lamp')],
+        dkArt: $('.dk-art img'), dkTi: $('.dk-song .dk-ti'), dkAr: $('.dk-song .dk-ar'), dkOn: $('.dk-song .dk-on'), dkOnT: $('.dk-song .dk-on span:last-child'),
+        dkp: $('.dkp'), dkBar: $('.dkp .bar'), dkCur: $('.dkp .cur'), dkTot: $('.dkp .tot'),
+        dkKeys: Object.fromEntries([...this.shadowRoot.querySelectorAll('.dk-key')].map((b) => [b.dataset.k, b])),
+        dkLti: $('.dk-lti'), dkLar: $('.dk-lar'), dkLtm: $('.dk-ltm'),
+        dkMic: $('.dk-mic'), dkQ: $('.dk-q'), dkC: $('.dk-c'), dkVol: $('.dk-vol'), dkVb: $('.dk-vb'), dkVbar: $('.dk-vbar') };
       this._view = 'cassette'; // the view attribute is set on first connect (a constructor may not add attributes)
       this._qtab = 'queue'; this._fs = null; this._pos = null; this._progTimer = null;
       this._lyr = null; this._lyrKey = null; this._lyrPos = null; this._lyrTimer = null;
@@ -1916,6 +2017,7 @@
       this._bindExtras();
       this._bindTips();
       this._bindPhone();
+      this._bindDeck(); // v11.5: Tape Recorder deck
     }
 
     // Builds the scene the first time, then keeps it running only while visible.
@@ -1924,6 +2026,7 @@
       this._ro = new ResizeObserver(() => { if (this._tape) this._tape.fit(); this._placeLyrics(); this._arrange(); this._fitMq(); });
       this._ro.observe(this._els.card);
       this._ro.observe(this._els.ctl);
+      this._ro.observe(this._els.dkSlot); // v11.5: the deck's window changes size (fonts, full screen)
       this._io = new IntersectionObserver((e) => { this._visible = e[0].isIntersecting; this._run(); });
       this._io.observe(this);
       this._applyPanel();
@@ -1937,6 +2040,7 @@
       document.addEventListener('keydown', this._onKey);
       document.addEventListener('fullscreenchange', this._onFsChange);
       document.addEventListener('webkitfullscreenchange', this._onFsChange);
+      if (this.hasAttribute('deck')) this._deckRun(); // v11.5
       this._build();
     }
 
@@ -1957,6 +2061,8 @@
       if (this._lyrTimer) clearInterval(this._lyrTimer);
       this._lyrTimer = null;
       if (this.hasAttribute('lyf')) this._closeLyf(); // v11.4
+      if (this._dkRaf) { cancelAnimationFrame(this._dkRaf); this._dkRaf = 0; } // v11.5
+      this._cueEnd(true);
       document.removeEventListener('keydown', this._onKey);
       document.removeEventListener('fullscreenchange', this._onFsChange);
       document.removeEventListener('webkitfullscreenchange', this._onFsChange);
@@ -2104,6 +2210,7 @@
       if (this._view === 'connect') this._renderConnect();
       this._paintDevice(src);
       if (this.hasAttribute('lyf')) this._paintLyf(src);
+      if (this.hasAttribute('deck')) this._paintDeck(src); // v11.5
       const labels = this._labels(src);
       const key = labels.join('\n');
       if (key !== this._labelKey) {
@@ -2112,7 +2219,7 @@
         if (this._tape) this._tape.setLabels(labels[0], labels[1]);
       }
       if (!this._tape) return;
-      this._tape.setTrack(this._trackInfo(src));
+      if (!this._cue) this._tape.setTrack(this._trackInfo(src)); // v11.5: REW / FF held winds the tape itself
       this._syncArt(src);
       const on = isPlaying(this._config.source, src);
       if (on === this._lastPlaying) return;
@@ -2195,6 +2302,7 @@
           this._artUrl = undefined;
           this._syncArt(src);
           this._els.card.style.background = 'rgb(18,16,22)'; // the pen's ground, so a framed-aside cassette shows no seam
+          if (this.hasAttribute('deck')) this._tape.setDeck(true); // v11.5
           this._laidOut = false;
           this._arrange();
         }
@@ -2555,6 +2663,7 @@
       // v11 phone: the queue's mini player bar and the Now playing card's times
       if (E.mBar) E.mBar.style.setProperty('--f', has ? Math.max(0, Math.min(1, pos / P.dur)).toFixed(4) : 0);
       if (this.hasAttribute('lyf')) this._paintLyfProg(); // v11.4
+      if (this.hasAttribute('deck')) this._paintDeckTime(); // v11.5
       const st = this._view === 'queue' && E.qlist.querySelector('.npc .tm');
       if (st) { const t = has ? ` · ${cur} / ${tot}` : ''; if (st.textContent !== t) st.textContent = t; }
     }
@@ -2629,12 +2738,17 @@
       const E = this._els, V = this._volInfo(src);
       E.vol.hidden = !V.can;
       if (E.pct) E.pct.hidden = !V.can;
+      if (E.dkVol) E.dkVol.hidden = !V.can; // v11.5: the deck's volume (sideways)
       if (!V.can) return;
       const v = level != null ? level : this._volDrag != null ? this._volDrag : V.level;
       E.vbar.style.setProperty('--f', Math.max(0, Math.min(1, v)).toFixed(3));
       E.vbar.setAttribute('aria-valuenow', Math.round(v * 100));
       if (E.pct) E.pct.textContent = Math.round(v * 100) + '%';
       const icon = v <= 0 ? 'volOff' : v < 0.5 ? 'volLow' : 'volHigh';
+      if (E.dkVbar) {
+        E.dkVbar.style.setProperty('--f', Math.max(0, Math.min(1, v)).toFixed(3)); E.dkVbar.setAttribute('aria-valuenow', Math.round(v * 100));
+        if (E.dkVb.dataset.ic !== icon) { E.dkVb.dataset.ic = icon; E.dkVb.innerHTML = svgIcon(icon); E.dkVb.setAttribute('aria-label', v <= 0 ? 'Unmute' : 'Mute'); }
+      }
       if (E.vbtn.dataset.ic !== icon) {
         E.vbtn.dataset.ic = icon; E.vbtn.innerHTML = svgIcon(icon);
         E.vbtn.setAttribute('aria-label', v <= 0 ? 'Unmute' : 'Mute');
@@ -2724,7 +2838,7 @@
       if (on) {
         if (this._tcWas == null) this._tcWas = m.getAttribute('content') || '';
         // (called again as the cover colour fades, so the bar follows it)
-        m.setAttribute('content', (this.hasAttribute('lyf') && this._lyfBg) || this._els.card.style.background || 'rgb(18,16,22)'); // v11.4: the lyrics sheet's colour
+        m.setAttribute('content', (this.hasAttribute('lyf') && this._lyfBg) || (this.hasAttribute('deck') && DECK_BG) || this._els.card.style.background || 'rgb(18,16,22)'); // v11.4: the lyrics sheet's colour; v11.5 the deck's
       } else if (this._tcWas != null) { m.setAttribute('content', this._tcWas); this._tcWas = null; }
     }
 
@@ -2804,13 +2918,17 @@
       const land = !phone && h < 560 && w > h * 1.3 && this._config.phone_layout !== false && COARSE();
       if (land !== this.hasAttribute('land')) this._setLand(land);
       if (!phone && !land && this.hasAttribute('lyf')) this._closeLyf(); // v11.4: the sheet is for phones only
+      // v11.5: the Tape Recorder theme (phone layouts only)
+      const deck = (phone || land) && this._themeName() === 'tape_recorder';
+      if (deck !== this.hasAttribute('deck')) this._setDeck(deck);
       const ctlH = this._els.ctl.offsetHeight || 0;
       const qw = Math.round(Math.min(380, Math.max(300, w * 0.3)));
       this.style.setProperty('--c3d-qw', qw + 'px');
       this.style.setProperty('--c3d-ctl-h', ctlH + 'px');
       if (!this._tape) return;
       let f = null;
-      if (phone) f = this._phoneFrame(w, h);
+      if (deck) f = this._deckFrame(w, h);
+      else if (phone) f = this._phoneFrame(w, h);
       else if (land) f = this._landFrame(w, h);
       else if (narrow && this._view !== 'lyrics') {
         // phone held upright: the bottom is kept for the controls and the lyric line above them (their layout keeps
@@ -3171,8 +3289,9 @@
         this._closeMenu();
         if (act.dataset.act === 'recent') { this._qtab = 'recent'; this._qsig = null; if (this._view === 'queue') this._renderQueue(); else this._setView('queue'); }
         if (act.dataset.act === 'fs') this._toggleFs();
+        if (act.dataset.act === 'theme') this._setTheme(this._themeName() === 'tape_recorder' ? 'default' : 'tape_recorder'); // v11.5
       });
-      E.card.addEventListener('pointerdown', (e) => { if (!E.menu.hidden && !e.composedPath().some((n) => n === E.menu || n === E.more)) this._closeMenu(); });
+      E.card.addEventListener('pointerdown', (e) => { if (!E.menu.hidden && !e.composedPath().some((n) => n === E.menu || n === E.more || n === E.dkMore)) this._closeMenu(); });
       on(E.fsx, () => this._exitFs());
       on(E.shr, () => this._share());
       on(E.qdn, () => this._setView('cassette'));
@@ -3189,6 +3308,8 @@
       const E = this._els;
       E.menu.hidden = false;
       E.more.setAttribute('aria-expanded', 'true');
+      const th = E.menu.querySelector('[data-act="theme"]'); // v11.5: ticked while the Tape Recorder theme is on
+      if (th) th.setAttribute('aria-checked', this._themeName() === 'tape_recorder' ? 'true' : 'false');
       const first = E.menu.querySelector('button:not([hidden])');
       if (first) first.focus({ preventScroll: true });
     }
@@ -3577,6 +3698,7 @@
       E.lyf.inert = true; E.lyf.setAttribute('aria-hidden', 'true');
       if (this._lyfTimer) { clearInterval(this._lyfTimer); this._lyfTimer = null; }
       if (this._fs === 'page') this._themeColor(true);
+      if (this.hasAttribute('deck') && this._view === 'lyrics') this._setView('cassette'); // v11.5: the deck has no lyrics view
     }
 
     // Draws every line of the song in the sheet (synced lines can be tapped), plain text, or a short note.
@@ -3644,6 +3766,263 @@
       E.lfbar.setAttribute('aria-valuemax', has ? Math.round(P.dur) : 0);
       E.lfbar.setAttribute('aria-valuenow', Math.round(pos));
       E.lfbar.setAttribute('aria-valuetext', has ? `${cur} of ${fmtTime(P.dur)}` : '');
+    }
+
+    // ---------- v11.5: Tape Recorder theme (phone layouts) ----------
+
+    // The theme for this browser: the one picked in the ⋯ menu (localStorage), else the card's `theme` option.
+    _themeName() {
+      let t = null;
+      try { t = localStorage.getItem(THEME_KEY); } catch (e) { /* private mode */ }
+      return t === 'default' || t === 'tape_recorder' ? t : this._config.theme === 'tape_recorder' ? 'tape_recorder' : 'default';
+    }
+
+    // Picks a theme from the ⋯ menu (kept for this browser) and redraws.
+    _setTheme(name) {
+      try { localStorage.setItem(THEME_KEY, name); } catch (e) { /* private mode: for this visit only */ }
+      this._themeNow = name;
+      this._arrange();
+      this._syncPlayer();
+    }
+
+    // Switches the deck on or off: scene pose, font, meters loop; leaves the lyrics view (the deck opens the sheet).
+    _setDeck(on) {
+      this.toggleAttribute('deck', on);
+      if (this._tape) this._tape.setDeck(on);
+      this._closeMenu();
+      if (on) {
+        loadDeckFont().then(() => requestAnimationFrame(() => this._arrange()));
+        if (this._view === 'lyrics' && !this.hasAttribute('lyf')) this._setView('cassette');
+        this.style.setProperty('--c3d-nav-h', '0px');
+        this._dkSong = null;
+        this._paintDeck();
+        this._paintVolume();
+        this._deckRun();
+      } else if (this._dkRaf) { cancelAnimationFrame(this._dkRaf); this._dkRaf = 0; }
+      if (this._fs === 'page') this._themeColor(true);
+    }
+
+    // Where the cassette goes in the deck: inside the window (.dk-slot, measured), with the window behind it
+    // (.dk-win, --dk-x/y/w/h) placed to match. Sideways: covers the notch strips and sets --c3d-top-h / --c3d-nav-h
+    // for the panels on the right.
+    _deckFrame(w, h) {
+      this._phoneBottom();
+      const E = this._els, land = this.hasAttribute('land');
+      if (land) this._landSides(true);
+      const C = E.card.getBoundingClientRect(), r = E.dkSlot.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      const x = r.left - C.left, y = r.top - C.top;
+      [['--dk-x', x], ['--dk-y', y], ['--dk-w', r.width], ['--dk-h', r.height]].forEach(([k, v]) => this.style.setProperty(k, Math.round(v) + 'px'));
+      if (land) {
+        const top = E.dk.querySelector('.dk-top').getBoundingClientRect(), keys = E.dk.querySelector('.dk-keys').getBoundingClientRect();
+        this.style.setProperty('--c3d-top-h', Math.round(top.bottom - C.top) + 'px');
+        this.style.setProperty('--c3d-nav-h', Math.round(C.bottom - keys.top + 6) + 'px');
+      } else this.style.setProperty('--c3d-nav-h', '0px');
+      // a little room inside the window's edge
+      const px = r.width * 0.03, py = r.height * 0.05;
+      return { x: (x + px) / w, y: (y + py) / h, w: (r.width - 2 * px) / w, h: (r.height - 2 * py) / h, m: 0.5 };
+    }
+
+    // Wires the deck: keys (REW / FF tap or hold), counter reset, top buttons, lyrics / queue / Connect, volume, progress.
+    _bindDeck() {
+      const E = this._els, K = E.dkKeys;
+      const on = (el, fn) => el.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
+      on(K.rec, () => this._toggleShuffle());
+      on(K.play, () => this._deckPlay(true));
+      on(K.pause, () => this._deckPlay(false));
+      on(K.stop, () => this._deckStop());
+      on(K.ej, () => this._setView(this._view === 'connect' ? 'cassette' : 'connect'));
+      [[K.rew, -1], [K.ff, 1]].forEach(([b, dir]) => this._bindCue(b, dir));
+      on(E.dkRst, () => { const P = this._posNow(); this._dkOff = P ? P.pos : 0; this._paintDeckTime(); });
+      on(E.dkMore, () => { if (E.menu.hidden) this._openMenu(); else this._closeMenu(); });
+      on(E.dkExit, () => this._exitFs());
+      on(E.dkMic, () => { this._setView('lyrics'); this._openLyf(); });
+      on(E.dkQ, () => this._setView(this._view === 'queue' ? 'cassette' : 'queue'));
+      on(E.dkC, () => this._setView(this._view === 'connect' ? 'cassette' : 'connect'));
+      on(E.dkVb, () => this._toggleMute());
+      this._bindBar(E.dkVbar, (f, done, step) => this._setVolume(f, done, step));
+      this._bindBar(E.dkBar, (f, done, step) => this._seekTo(f, done, step));
+      // the keys go down while pressed (CSS .down), so they also work as touch feedback
+      Object.values(K).forEach((b) => {
+        b.addEventListener('pointerdown', () => b.classList.add('down'));
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => b.addEventListener(n, () => b.classList.remove('down')));
+      });
+      E.dk.addEventListener('click', (e) => e.stopPropagation());
+    }
+
+    // REW / FF: a tap skips a song; holding (half a second) winds through the song at CUE_SPEED, and the player
+    // jumps there on release. Keyboard Enter / Space skips.
+    _bindCue(btn, dir) {
+      let timer = null, held = false, down = false;
+      const skip = () => this._control(dir < 0 ? 'prev' : 'next');
+      btn.addEventListener('pointerdown', (e) => {
+        down = true; held = false;
+        try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        timer = setTimeout(() => { held = this._cueStart(dir); }, 450);
+      });
+      const up = (cancel) => {
+        if (!down) return;
+        down = false; clearTimeout(timer);
+        if (held) this._cueEnd(cancel); else if (!cancel) skip();
+      };
+      btn.addEventListener('pointerup', () => up(false));
+      btn.addEventListener('pointercancel', () => up(true));
+      btn.addEventListener('click', (e) => { e.stopPropagation(); if (e.detail === 0) skip(); }); // keyboard
+    }
+
+    // Starts winding (REW / FF held): returns false when the song cannot be wound (no length or no seeking).
+    _cueStart(dir) {
+      const P = this._posNow();
+      if (!P || !(P.dur > 0) || !this._canSeek) return false;
+      this._cue = { dir, pos: P.pos, dur: P.dur, at: performance.now() };
+      this._cueTimer = setInterval(() => this._cueTick(), 80);
+      return true;
+    }
+
+    // One step of winding: moves the place, the progress bar, the time, the counter and the tape (not the player yet).
+    _cueTick() {
+      const c = this._cue;
+      if (!c) return;
+      const now = performance.now();
+      c.pos = Math.max(0, Math.min(c.dur - 1, c.pos + c.dir * CUE_SPEED * (now - c.at) / 1000)); c.at = now;
+      this._dragSeek = c.pos;
+      this._paintProgress();
+      if (this._tape) this._tape.setTrack({ pos: c.pos, dur: c.dur, playing: false });
+    }
+
+    // Stops winding; the player jumps to where the tape got to (unless cancelled).
+    _cueEnd(cancel) {
+      clearInterval(this._cueTimer); this._cueTimer = null;
+      const c = this._cue;
+      this._cue = null; this._dragSeek = null;
+      if (c && !cancel) this._seekSeconds(c.pos);
+      else if (c) this._syncPlayer();
+    }
+
+    // PLAY (on) / PAUSE (off): media_play / media_pause on a Home Assistant player (play / pause where it has only
+    // that), the play / pause toggle for the other sources; nothing when it is already so.
+    _deckPlay(on) {
+      const src = this._src();
+      if (!src || !!src.playing === on) return;
+      if (src.key === 'entity') {
+        const { f } = entAttrs(this, src);
+        this._call(on ? ((f & F.PLAY) ? 'media_play' : 'media_play_pause') : ((f & F.PAUSE) ? 'media_pause' : 'media_play_pause'), {}, src.entity);
+        setTimeout(() => this._syncPlayer(), 300);
+      } else this._control('play');
+    }
+
+    // STOP: media_stop where the player has it; else pause and back to the start of the song.
+    _deckStop() {
+      const src = this._src();
+      if (!src) return;
+      if (src.key === 'entity') {
+        const { f } = entAttrs(this, src);
+        if (f & F.STOP) this._call('media_stop', {}, src.entity);
+        else { if (src.playing) this._call((f & F.PAUSE) ? 'media_pause' : 'media_play_pause', {}, src.entity); if (this._canSeek) this._seekSeconds(0); }
+        setTimeout(() => this._syncPlayer(), 300);
+      } else if (src.playing) this._control('play');
+    }
+
+    // Paints the deck for the song: title, artist, cover, "Playing on …", which keys are down, the lamps.
+    _paintDeck(src) {
+      const E = this._els;
+      if (src === undefined) src = this._src();
+      const has = !!(src && src.hasTrack), playing = !!(src && src.playing);
+      const title = has ? src.title : 'Not playing', artist = has ? src.artist || '' : '';
+      const song = has ? `${src.key}|${title}|${artist}` : '';
+      if (song !== this._dkSong) { this._dkSong = song; this._dkOff = 0; } // the counter starts again for each song
+      [[E.dkTi, title], [E.dkAr, artist], [E.dkLti, title], [E.dkLar, artist]].forEach(([el, t]) => { if (el.textContent !== t) el.textContent = t; });
+      const art = has ? this._artFor(src) : '';
+      if (E.dkArt.dataset.src !== art) { E.dkArt.dataset.src = art; if (art) E.dkArt.src = art; else E.dkArt.removeAttribute('src'); }
+      E.dkArt.hidden = !art;
+      const dev = E.npDev.hidden ? '' : E.npDev.textContent; // "Playing on …" (_paintDevice)
+      if (E.dkDevT.textContent !== dev) E.dkDevT.textContent = dev;
+      if (E.dkOnT.textContent !== dev) E.dkOnT.textContent = dev;
+      E.dkDev.hidden = !dev; E.dkOn.hidden = !dev;
+      const K = E.dkKeys, caps = (src && src.caps) || {}, M = this._modes(src);
+      const canShuffle = M.canShuffle != null ? M.canShuffle : M.can;
+      K.play.classList.toggle('lit', playing); K.play.setAttribute('aria-pressed', playing ? 'true' : 'false');
+      K.pause.classList.toggle('lit', has && !playing); K.pause.setAttribute('aria-pressed', has && !playing ? 'true' : 'false');
+      K.rec.classList.toggle('lit', !!M.shuffle); K.rec.setAttribute('aria-pressed', M.shuffle ? 'true' : 'false');
+      K.rec.disabled = !src || !canShuffle;
+      K.play.disabled = K.pause.disabled = K.stop.disabled = !src || caps.play === false;
+      K.rew.disabled = !src || caps.prev === false;
+      K.ff.disabled = !src || caps.next === false;
+      E.dkLamps.forEach((l) => l.classList.toggle('on', playing));
+      E.dkC.classList.toggle('away', !!dev);
+      this._paintDeckTime();
+    }
+
+    // The deck's time: the LCD ("0:39 / 5:44"), the sideways progress bar and the tape counter (seconds into the
+    // song since it started or since the counter was reset, rolling wheels like a real counter).
+    _paintDeckTime() {
+      const E = this._els, P = this._posNow(), has = !!(P && P.dur > 0);
+      const pos = this._dragSeek != null ? this._dragSeek : P ? P.pos : 0;
+      const t = has ? `${fmtTime(pos)} / ${fmtTime(P.dur)}` : P ? fmtTime(pos) : '-:-- / -:--';
+      if (E.dkLtm.textContent !== t) E.dkLtm.textContent = t;
+      E.dkp.classList.toggle('off', !has);
+      E.dkBar.style.setProperty('--f', has ? Math.max(0, Math.min(1, pos / P.dur)).toFixed(4) : 0);
+      const cur = has ? fmtTime(pos) : '-:--', tot = has ? fmtTime(P.dur) : '-:--';
+      if (E.dkCur.textContent !== cur) E.dkCur.textContent = cur;
+      if (E.dkTot.textContent !== tot) E.dkTot.textContent = tot;
+      E.dkBar.setAttribute('aria-valuemax', has ? Math.round(P.dur) : 0);
+      E.dkBar.setAttribute('aria-valuenow', Math.round(pos));
+      E.dkBar.setAttribute('aria-valuetext', `${cur} of ${tot}`);
+      const n = ((Math.floor(Math.max(0, pos - (this._dkOff || 0))) % 1000) + 1000) % 1000;
+      if (n !== this._dkN) {
+        this._dkN = n;
+        [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10].forEach((d, i) => this._wheel(E.dkWh[i], d));
+        E.dkWh[0].parentNode.parentNode.setAttribute('aria-label', 'Tape counter ' + String(n).padStart(3, '0'));
+      }
+    }
+
+    // Rolls one counter wheel to digit d (9 → 0 rolls on to the extra 0 below, then jumps back up unseen).
+    _wheel(el, d) {
+      const was = +el.dataset.d || 0;
+      if (d === was) return;
+      el.dataset.d = d;
+      clearTimeout(el._snap);
+      if (d === 0 && was === 9) {
+        el.style.transition = ''; el.style.setProperty('--d', 10);
+        el._snap = setTimeout(() => { el.style.transition = 'none'; el.style.setProperty('--d', 0); }, 260);
+      } else { el.style.transition = ''; el.style.setProperty('--d', d); }
+    }
+
+    // Starts the meters' animation loop (about 30 frames a second while the deck shows).
+    _deckRun() {
+      if (this._dkRaf || !this.isConnected) return;
+      this._dkFn = this._dkFn || ((ts) => this._deckFrameTick(ts));
+      this._dkLvl = this._dkLvl || [0, 0];
+      this._dkRaf = requestAnimationFrame(this._dkFn);
+    }
+
+    // One meters frame: VU needles and LED rows move with a made-up level while music plays (a web page cannot hear
+    // the speaker), fall back when it stops; the time and counter follow every 250 ms.
+    _deckFrameTick(ts) {
+      if (!this.hasAttribute('deck') || !this.isConnected) { this._dkRaf = 0; return; }
+      this._dkRaf = requestAnimationFrame(this._dkFn);
+      if (this._visible === false || ts - (this._dkLast || 0) < 32) return;
+      const dt = Math.min(0.1, (ts - (this._dkLast || ts)) / 1000);
+      this._dkLast = ts;
+      const E = this._els, P = this._pos, playing = !!(P && P.playing && !this._cue);
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const t = ts / 1000;
+      if (!this._dkKick || t > this._dkKick.at) this._dkKick = { at: t + 0.35 + Math.random() * 0.3, v: [0.1 + Math.random() * 0.2, 0.1 + Math.random() * 0.2] };
+      this._dkLvl = this._dkLvl.map((lv, c) => {
+        let goal = 0;
+        if (playing) goal = still ? 0.62 : 0.5 + 0.14 * Math.sin(t * 1.7 + c * 2.1) + 0.08 * Math.sin(t * 5.3 + c) + (this._dkKick.at - t > 0.25 ? this._dkKick.v[c] : 0) + (Math.random() - 0.5) * 0.08;
+        goal = Math.max(0, Math.min(1, goal));
+        const k = goal > lv ? 14 : 4; // quick to rise, slow to fall, like a real needle
+        return lv + (goal - lv) * Math.min(1, dt * k);
+      });
+      E.dkNdl.forEach((n, c) => n.setAttribute('transform', `rotate(${(-52 + this._dkLvl[c] * 98).toFixed(1)} 60 80)`));
+      E.dkRows.forEach((row, c) => {
+        const lit = Math.round(this._dkLvl[c] * row.length * 1.08);
+        if (row._lit === lit) return;
+        row._lit = lit;
+        row.forEach((seg, i) => seg.classList.toggle('on', i < lit));
+      });
+      if (ts - (this._dkTime || 0) > 250) { this._dkTime = ts; this._paintDeckTime(); }
     }
 
     // The glass button lights up as the pointer comes near, as in the pen.
@@ -4383,14 +4762,257 @@ ha-card {
   :host([phone]) .lyf, :host([land]) .lyf, :host([lyf]) .lyf { transform: none; transition: visibility 0s, background-color 0s; }
   :host([phone]) .lyv .one .ln, .lfl .ln { transition: none; }
 }
+/* ---------- v11.5: Tape Recorder theme (attribute "deck": theme tape_recorder on the phone layouts) ----------
+   Back layer .dkb (deck body, the window .dk-win behind the cassette at --dk-x/y/w/h), the cassette (canvas, no
+   ground), front layer .dk: top bar, the window's glass (.dk-slot, measured for the cassette), VU meters, LED rows,
+   tape counter, STEREO lamps, the keys, the LCD (upright) or song row + progress (sideways), and the small buttons. */
+.dkb, .dk { display: none; }
+:host([deck]) ha-card { background: rgb(44, 44, 46) !important; }
+:host([deck]) .top, :host([deck]) .ctl, :host([deck]) .lyr, :host([deck]) .fsx, :host([deck]) .lyv, :host([deck]) .foot, :host([deck]) .stage { display: none !important; }
+:host([deck]) .dkb {
+  display: block; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .012) 0 1px, transparent 1px 3px), linear-gradient(180deg, #39393b 0%, #2d2d2f 45%, #262628 100%);
+}
+.dk-win {
+  position: absolute; left: var(--dk-x, 0); top: var(--dk-y, 0); width: var(--dk-w, 0); height: var(--dk-h, 0); border-radius: 12px;
+  background: radial-gradient(70% 45% at 50% 0%, rgba(255, 214, 160, .17), transparent 70%), radial-gradient(120% 100% at 50% 45%, #302f2e 0%, #131313 80%);
+  box-shadow: inset 0 3px 14px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(255, 255, 255, .06), 0 0 0 6px #19191a, 0 0 0 7px rgba(255, 255, 255, .08), 0 0 0 13px #2b2b2d, 0 0 0 14px rgba(0, 0, 0, .55), 0 6px 18px 14px rgba(0, 0, 0, .25);
+}
+:host([deck]) .dk {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 10px; position: absolute; inset: 0; z-index: 3; pointer-events: none; color: #dedbd4; font-family: var(--t);
+  padding: calc(6px + var(--c3d-safe-top, 0px)) 16px calc(12px + var(--c3d-bot, 0px));
+}
+.dk > *:not(.dk-slot):not(.dk-grill):not(.dk-scr) { pointer-events: auto; }
+.dk button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dk button:focus-visible, .dk .bar:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* top: "Playing on …" (sideways), ⋯ (the menu: theme, full screen, Recently played) or Exit in full screen */
+.dk-top { flex: none; position: relative; display: flex; align-items: center; justify-content: flex-end; min-height: 40px; padding: 0 20px; }
+.dk-dev { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: 70%; color: #bdbab3; font: 500 15px/1 var(--t); white-space: nowrap; }
+.dk-dev[hidden], .dk-on[hidden] { display: none; }
+.dk-devi { flex: none; display: grid; }
+.dk-devi svg { width: 18px; height: 18px; fill: currentColor; }
+.dk-devt { overflow: hidden; text-overflow: ellipsis; }
+:host([deck][phone]) .dk-dev { display: none; }
+.dk-more, .dk-exit { display: grid; place-items: center; padding: 0; border: 0; background: none; }
+.dk-more { width: 44px; height: 40px; border-radius: 50%; color: #e8e5de; }
+.dk-more svg { width: 26px; height: 26px; fill: currentColor; }
+.dk-exit { display: none; }
+:host([deck][fs]) .dk-more { display: none; }
+:host([deck][fs]) .dk-exit {
+  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 8px; color: #e8e5de;
+  background: linear-gradient(#3b3b3d, #2a2a2c); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09), 0 0 0 1px rgba(0, 0, 0, .65), 0 2px 4px rgba(0, 0, 0, .5);
+  font: 600 13px/1 var(--t); text-transform: uppercase; letter-spacing: .06em;
+}
+.dk-exit svg { width: 18px; height: 18px; fill: currentColor; }
+:host([deck][land][fs]) .dk-exit { background: none; box-shadow: none; padding: 0 6px; }
+:host([deck][land]) .dk-exit span { display: none; }
+/* the window's glass (the cassette shows through; drags pass to the canvas) */
+.dk-slot {
+  flex: 0 1 auto; aspect-ratio: 1.45; min-height: 110px; margin: 8px 8px 2px; border-radius: 12px; pointer-events: none;
+  background: linear-gradient(118deg, rgba(255, 255, 255, .07) 0 15%, transparent 15.3% 58%, rgba(255, 255, 255, .035) 58% 62%, transparent 62%);
+}
+.dk-grill { flex: none; height: 14px; margin: 4px 2px 0; border-radius: 3px; background: repeating-linear-gradient(180deg, #1b1b1c 0 2px, #3b3b3d 2px 3px, #2a2a2c 3px 4.6px); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .6); }
+/* meters panel (upright): VU meters + LEDs on the left, counter + STEREO on the right */
+.dk-side {
+  flex: none; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-areas: "vus cnt" "leds st"; gap: 10px 12px; padding: 12px; border-radius: 12px;
+  background: linear-gradient(#29292b, #222224); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), inset 0 0 0 1px rgba(0, 0, 0, .5), 0 1px 0 rgba(255, 255, 255, .04);
+}
+.dk-vus { grid-area: vus; display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "l r" "cap cap"; gap: 7px 8px; padding: 8px; border-radius: 8px; background: #151516; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .8); }
+.dk-vu { line-height: 0; border-radius: 5px; box-shadow: 0 0 0 2px #0b0b0b, 0 0 14px rgba(255, 200, 120, .12); }
+.dk-vu svg { display: block; width: 100%; height: auto; }
+.dk-vu.l { grid-area: l; } .dk-vu.r { grid-area: r; }
+.dk-lr { display: none; }
+.dk-cap { grid-area: cap; display: flex; align-items: center; gap: 8px; color: #bdbab3; font: 600 10px/1 var(--t); text-transform: uppercase; letter-spacing: .08em; }
+.dk-cap span:nth-child(2) { flex: 1; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.dk-cap span:nth-child(2)::before, .dk-cap span:nth-child(2)::after { content: ""; flex: 1; height: 1px; background: rgba(255, 255, 255, .25); }
+.dk-leds { grid-area: leds; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 8px; border-radius: 6px; background: #0f0f10; box-shadow: inset 0 2px 5px rgba(0, 0, 0, .85); }
+.dk-row { display: flex; gap: 2px; height: 20px; }
+:host([deck][phone]) .dk-row.r { display: none; }
+.dk-row i { flex: 1; border-radius: 1px; background: #1b2a16; transition: background-color .06s linear; }
+.dk-row i.am { background: #2e2712; } .dk-row i.rd { background: #2f1512; }
+.dk-row i.gr.on { background: #7cf05a; box-shadow: 0 0 6px rgba(124, 240, 90, .55); }
+.dk-row i.am.on { background: #f5c242; box-shadow: 0 0 6px rgba(245, 194, 66, .55); }
+.dk-row i.rd.on { background: #ff4a3d; box-shadow: 0 0 6px rgba(255, 74, 61, .6); }
+.dk-cnt { grid-area: cnt; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.dk-cl { color: #d0cdc6; font: 600 11px/1 var(--t); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+.dk-cbox { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; background: linear-gradient(#2b2b2d, #1f1f21); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .06); }
+.dk-dgs { display: flex; gap: 3px; padding: 3px; border-radius: 4px; background: #0b0b0b; box-shadow: inset 0 2px 4px rgba(0, 0, 0, .9); }
+.dk-dg { display: block; width: 1.05em; height: 1.3em; overflow: hidden; border-radius: 2px; color: #f2efe8; font: 600 20px/1.3em var(--t); text-align: center;
+  background: linear-gradient(#090909, #252525 30%, #303030 50%, #252525 70%, #090909); }
+.dk-wh { display: flex; flex-direction: column; transform: translateY(calc(var(--d, 0) * -1.3em)); transition: transform .25s ease; }
+.dk-wh i { display: block; height: 1.3em; font-style: normal; }
+.dk-rst { width: 16px; height: 24px; padding: 0; border: 0; border-radius: 3px; background: linear-gradient(#1c1c1c, #0c0c0c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09), 0 1px 2px rgba(0, 0, 0, .6); }
+.dk-rst:active { transform: translateY(1px); }
+.dk-st {
+  grid-area: st; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 9px 10px; border-radius: 8px; color: #e0544a;
+  background: linear-gradient(#262628, #1c1c1e); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05); font: 600 13px/1 var(--t); text-transform: uppercase; letter-spacing: .06em;
+}
+.dk-lamp { flex: none; width: 16px; height: 7px; border-radius: 4px; background: #3a1b19; transition: background-color .3s ease, box-shadow .3s ease; }
+.dk-lamp.lgrn { background: #1e3519; }
+.dk-lamp.lred.on { background: #ff5348; box-shadow: 0 0 8px rgba(255, 83, 72, .8); }
+.dk-lamp.lgrn.on { background: #8af06a; box-shadow: 0 0 8px rgba(138, 240, 106, .7); }
+.dk-song, .dkp, :host([deck][phone]) .dkp { display: none; }
+/* the keys: piano keys with ribbed fronts; PLAY / PAUSE / RECORD stay down while they apply */
+.dk-keys { flex: none; display: flex; gap: 4px; padding: 8px 6px 12px; border-radius: 9px; background: #161617; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .8), 0 1px 0 rgba(255, 255, 255, .04); }
+.dk-k { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.dk-kl { color: #cfccc5; font: 600 11px/1 var(--t); text-align: center; text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; }
+.dk-key {
+  position: relative; display: grid; place-items: center; height: 56px; padding: 0 0 16px; border: 0; border-radius: 5px 5px 4px 4px; color: #efece5;
+  background: linear-gradient(#3b3b3d 0%, #2b2b2d 55%, #1f1f21 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 0 1px #0c0c0d, 0 5px 0 #121213, 0 7px 8px rgba(0, 0, 0, .55);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.dk-key::after { content: ""; position: absolute; left: 5px; right: 5px; bottom: 5px; height: 11px; border-radius: 2px; background: repeating-linear-gradient(180deg, #141415 0 1.5px, #343436 1.5px 3px); }
+.dk-key svg { width: 22px; height: 22px; fill: currentColor; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .6)); }
+.dk-key[data-k="rec"] svg { fill: #b8352b; }
+.dk-key[data-k="rec"].lit svg { fill: #ff4136; filter: drop-shadow(0 0 6px rgba(255, 65, 54, .9)); }
+.dk-key.down, .dk-key.lit {
+  transform: translateY(4px); background: linear-gradient(#303032, #232325 60%, #1a1a1c);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px #0c0c0d, 0 1px 0 #121213, 0 2px 3px rgba(0, 0, 0, .5);
+}
+.dk-key.lit:not([data-k="rec"]) svg { fill: #fff; filter: drop-shadow(0 0 5px rgba(255, 255, 255, .5)); }
+.dk-key[disabled] { opacity: .45; cursor: default; transform: none; }
+/* upright: the LCD (Tiny5 pixel font: title, artist, time) and a row of small buttons */
+.dk-lcd { flex: none; min-width: 0; text-align: center; font-family: Tiny5, ui-monospace, Menlo, monospace; text-transform: uppercase; line-height: 1.08; }
+.dk-lti { overflow: hidden; color: #ece4cf; font-size: clamp(22px, 8.4cqw, 42px); font-weight: 700; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 0 10px rgba(236, 228, 207, .15); }
+.dk-lar { margin-top: 4px; overflow: hidden; color: #d8d0bb; font-size: clamp(15px, 5.4cqw, 28px); white-space: nowrap; text-overflow: ellipsis; }
+.dk-ltm { margin-top: 6px; color: #8df05a; font-size: clamp(15px, 5.4cqw, 28px); text-shadow: 0 0 8px rgba(141, 240, 90, .45); font-variant-numeric: tabular-nums; }
+.dk-ext { flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; }
+.dk-ext > button {
+  display: grid; place-items: center; width: 56px; height: 38px; padding: 0; border: 0; border-radius: 8px; color: #e8e5de;
+  background: linear-gradient(#3b3b3d, #29292b); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 0 1px #0c0c0d, 0 3px 0 #141415, 0 4px 6px rgba(0, 0, 0, .5);
+}
+.dk-ext > button:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px #0c0c0d, 0 1px 0 #141415; }
+.dk-ext > button svg { width: 22px; height: 22px; fill: currentColor; }
+.dk-ext .dk-c.away, :host([deck][view="queue"]) .dk-q, :host([deck][view="connect"]) .dk-c, :host([deck][lyf]) .dk-mic { color: #1ed760; }
+.dk-vol { display: none; }
+.dk-scr { position: absolute; width: 14px; height: 14px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 35% 35%, #8c8c8c, #3c3c3c 60%, #1a1a1a); box-shadow: 0 1px 1px rgba(0, 0, 0, .6); }
+.dk-scr::before, .dk-scr::after { content: ""; position: absolute; left: 3px; right: 3px; top: 6px; height: 2px; border-radius: 1px; background: #1a1a1a; transform: rotate(45deg); }
+.dk-scr::after { transform: rotate(-45deg); }
+.dk-scr.a, .dk-scr.b { top: calc(10px + var(--c3d-safe-top, 0px)); } .dk-scr.c, .dk-scr.d { bottom: calc(10px + var(--c3d-bot, 0px)); }
+.dk-scr.a, .dk-scr.c { left: 8px; } .dk-scr.b, .dk-scr.d { right: 8px; }
+/* the ⋯ menu: a tick on the theme while it is on */
+.menu [role="menuitemcheckbox"] { display: flex; justify-content: space-between; gap: 16px; }
+.menu [aria-checked="true"]::after { content: "✓"; color: #1ed760; }
+/* short upright cards (M3's menu bar and Control Strip): smaller parts, the grill goes */
+@container (max-height: 640px) {
+  :host([deck][phone]) .dk { gap: 7px; }
+  :host([deck][phone]) .dk-grill { display: none; }
+  :host([deck][phone]) .dk-side { padding: 9px; gap: 8px 10px; }
+  :host([deck][phone]) .dk-key { height: 46px; padding-bottom: 12px; }
+  :host([deck][phone]) .dk-key::after { height: 8px; }
+  :host([deck][phone]) .dk-key svg { width: 19px; height: 19px; }
+  :host([deck][phone]) .dk-keys { padding: 6px 5px 9px; }
+  :host([deck][phone]) .dk-lti { font-size: clamp(20px, 7cqw, 34px); }
+  :host([deck][phone]) .dk-lar, :host([deck][phone]) .dk-ltm { font-size: clamp(14px, 4.6cqw, 22px); margin-top: 2px; }
+  :host([deck][phone]) .dk-ext > button { height: 34px; }
+  :host([deck][phone]) .dk-row { height: 14px; }
+}
+
+/* sideways: the window on the left, meters / counter / song / progress on the right, keys and buttons along the bottom */
+:host([deck][land]) .dk {
+  display: grid; grid-template-columns: minmax(0, 56%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "top top" "slot side" "keys ext"; gap: 6px 18px;
+  padding: 2px calc(14px + var(--c3d-padr, 0px)) calc(8px + var(--c3d-bot, 0px)) calc(14px + var(--c3d-padl, 0px));
+}
+:host([deck][land]) .dk-top { grid-area: top; min-height: 34px; padding: 0; }
+:host([deck][land]) .dk-slot { grid-area: slot; aspect-ratio: auto; min-height: 0; margin: 12px 14px 14px; }
+:host([deck][land]) .dk-grill, :host([deck][land]) .dk-scr, :host([deck][land]) .dk-lcd, :host([deck][land]) .dk-c, :host([deck][land]) .dk-cap, :host([deck][land]) .dk-cl { display: none; }
+:host([deck][land]) .dk-side {
+  grid-area: side; min-height: 0; align-content: start; padding: 0; background: none; box-shadow: none;
+  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto auto auto; grid-template-areas: "vus vus vus" "cnt leds st" "song song song" "prog prog prog"; gap: 8px 12px;
+}
+:host([deck][land]) .dk-vus { width: min(100%, 96cqh); justify-self: center; grid-template-columns: 1fr auto 1fr; grid-template-areas: "l lr r"; padding: 6px; gap: 6px; }
+:host([deck][land]) .dk-lr { display: flex; flex-direction: column; justify-content: space-around; color: #bdbab3; font: 600 12px/1 var(--t); }
+:host([deck][land]) .dk-cnt { flex-direction: row; }
+:host([deck][land]) .dk-cbox { padding: 4px 6px; gap: 6px; }
+:host([deck][land]) .dk-dg { font-size: 17px; }
+:host([deck][land]) .dk-rst { width: 13px; height: 20px; }
+:host([deck][land]) .dk-leds { align-self: center; padding: 4px 6px; }
+:host([deck][land]) .dk-row { height: 6px; }
+:host([deck][land]) .dk-st { flex-direction: column; gap: 5px; padding: 0 4px; background: none; box-shadow: none; font-size: 11px; color: #bdbab3; }
+:host([deck][land]) .dk-lamp.lgrn { display: none; }
+:host([deck][land]) .dk-song { grid-area: song; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.dk-art { flex: none; width: 56px; height: 56px; overflow: hidden; border-radius: 6px; background: #1b1b1c; }
+.dk-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dk-tx { min-width: 0; }
+.dk-ti, .dk-ar, .dk-on { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dk-ti { color: #fff; font: 600 20px/1.2 var(--t); }
+.dk-ar { color: #b9b6af; font: 500 15px/1.3 var(--t); }
+.dk-on { display: flex; align-items: center; gap: 6px; color: #1ed760; font: 500 13px/1.4 var(--t); }
+.dk-on .dk-devi svg { width: 15px; height: 15px; }
+:host([deck][land]) .dkp { grid-area: prog; display: flex; align-items: center; gap: 10px; }
+:host([deck][land]) .dkp .tc { min-width: 34px; color: #cfccc5; font-size: 14px; }
+.dk .bar .fill, .dk .bar:hover .fill, .dk .bar.drag .fill { background: #f2efe8; }
+.dk .bar .knob { opacity: 1; }
+.dk .prog.off .bar .knob { opacity: 0; }
+:host([deck][land]) .dk-keys { grid-area: keys; padding: 6px 6px 10px; }
+:host([deck][land]) .dk-k { gap: 5px; }
+:host([deck][land]) .dk-kl { font-size: 10px; }
+:host([deck][land]) .dk-key { height: 42px; padding-bottom: 12px; }
+:host([deck][land]) .dk-key::after { height: 8px; }
+:host([deck][land]) .dk-key svg { width: 18px; height: 18px; }
+:host([deck][land]) .dk-ext { grid-area: ext; justify-content: flex-end; align-self: end; gap: 12px; padding-bottom: 6px; }
+:host([deck][land]) .dk-ext > button { width: 50px; height: 40px; }
+:host([deck][land]) .dk-vol {
+  display: flex; align-items: center; gap: 8px; flex: 0 1 210px; min-width: 120px; height: 40px; padding: 0 14px 0 8px; border-radius: 10px;
+  background: linear-gradient(#343436, #262628); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 0 1px #0c0c0d, 0 3px 0 #141415;
+}
+.dk-vol[hidden] { display: none !important; }
+.dk-vb { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: #e8e5de; }
+.dk-vb svg { width: 22px; height: 22px; fill: currentColor; }
+.dk-vbar { flex: 1; }
+@container (max-height: 360px) {
+  :host([deck][land]) .dk-art { width: 44px; height: 44px; }
+  :host([deck][land]) .dk-ti { font-size: 16px; } :host([deck][land]) .dk-ar { font-size: 13px; } :host([deck][land]) .dk-on { font-size: 12px; }
+  :host([deck][land]) .dk-side { gap: 5px 10px; }
+  :host([deck][land]) .dk-key { height: 36px; padding-bottom: 10px; }
+  :host([deck][land]) .dk-key::after { height: 6px; bottom: 4px; }
+  :host([deck][land]) .dk-kl { font-size: 9px; }
+  :host([deck][land]) .dk-ext > button, :host([deck][land]) .dk-vol { height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) { .dk-wh, .dk-key, .dk-row i, .dk-lamp { transition: none !important; } }
 `;
+
+
+  // v11.5: the Tape Recorder deck's keys: [key, label, icon path, what it does (aria-label)].
+  const DECK_KEYS = [
+    ['rec', 'Record', '<circle cx="12" cy="12" r="5.5"/>', 'Record: shuffle on or off'],
+    ['rew', 'Rew', '<path d="M11.5 6v12L3 12zM21 6v12l-8.5-6z"/>', 'Rewind: tap for the previous song, hold to rewind'],
+    ['play', 'Play', '<path d="M7 5v14l12-7z"/>', 'Play'],
+    ['pause', 'Pause', '<path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/>', 'Pause'],
+    ['stop', 'Stop', '<path d="M6 6h12v12H6z"/>', 'Stop'],
+    ['ff', 'FF', '<path d="M12.5 6v12L21 12zM3 6v12l8.5-6z"/>', 'Fast forward: tap for the next song, hold to fast forward'],
+    ['ej', 'Eject', '<path d="M12 5l7.5 8.5h-15zM4.5 16h15v3h-15z"/>', 'Eject: choose a speaker'],
+  ];
+  const DECK_LEDS = 24; // segments per LED row
+  // The deck's markup (front layer, over the cassette; the window behind the cassette is .dkb .dk-win).
+  const DECK_HTML = `
+      <section class="dk" aria-label="Tape recorder">
+        <div class="dk-top"><span class="dk-dev"><span class="dk-devi">${svgIcon('connect')}</span><span class="dk-devt"></span></span><button class="dk-more" type="button" aria-label="More" aria-haspopup="menu">${svgIcon('more')}</button><button class="dk-exit" type="button" aria-label="Exit full screen"><span>Exit</span>${svgIcon('fsOff')}</button></div>
+        <div class="dk-slot"></div>
+        <div class="dk-grill" aria-hidden="true"></div>
+        <div class="dk-side">
+          <div class="dk-vus"><div class="dk-vu l">${vuSvg('dkl')}</div><div class="dk-lr" aria-hidden="true"><span>L</span><span>R</span></div><div class="dk-vu r">${vuSvg('dkr')}</div><div class="dk-cap" aria-hidden="true"><span>L</span><span>VU meters</span><span>R</span></div></div>
+          <div class="dk-leds" aria-hidden="true">${['l', 'r'].map((c) => `<div class="dk-row ${c}">${Array.from({ length: DECK_LEDS }, (_, i) => `<i class="${i >= DECK_LEDS * 0.82 ? 'rd' : i >= DECK_LEDS * 0.62 ? 'am' : 'gr'}"></i>`).join('')}</div>`).join('')}</div>
+          <div class="dk-cnt"><span class="dk-cl">Tape counter</span><div class="dk-cbox"><div class="dk-dgs" role="img" aria-label="Tape counter">${[0, 1, 2].map(() => `<span class="dk-dg"><span class="dk-wh">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => `<i>${d}</i>`).join('')}</span></span>`).join('')}</div><button class="dk-rst" type="button" aria-label="Reset the tape counter"></button></div></div>
+          <div class="dk-st" aria-hidden="true"><i class="dk-lamp lred"></i><span>Stereo</span><i class="dk-lamp lgrn"></i></div>
+          <div class="dk-song"><div class="dk-art"><img alt="" hidden></div><div class="dk-tx"><div class="dk-ti"></div><div class="dk-ar"></div><div class="dk-on"><span class="dk-devi">${svgIcon('connect')}</span><span></span></div></div></div>
+          <div class="prog dkp off"><span class="tc cur">-:--</span><div class="bar" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0"><div class="fill"></div><div class="knob"></div></div><span class="tc tot">-:--</span></div>
+        </div>
+        <div class="dk-keys" role="toolbar" aria-label="Tape recorder keys">${DECK_KEYS.map(([k, label, path, aria]) => `<div class="dk-k"><span class="dk-kl" aria-hidden="true">${label}</span><button class="dk-key" type="button" data-k="${k}" aria-label="${aria}"><svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg></button></div>`).join('')}</div>
+        <div class="dk-lcd"><div class="dk-lti"></div><div class="dk-lar"></div><div class="dk-ltm">--:--</div></div>
+        <div class="dk-ext"><button class="dk-mic" type="button" aria-label="Lyrics">${svgIcon('mic')}</button><button class="dk-q" type="button" aria-label="Queue">${svgIcon('queue')}</button><button class="dk-c" type="button" aria-label="Connect to a device">${svgIcon('connect')}</button><div class="dk-vol"><button class="dk-vb" type="button" aria-label="Mute">${svgIcon('volHigh')}</button><div class="bar dk-vbar" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div><div class="knob"></div></div></div></div>
+        <i class="dk-scr a"></i><i class="dk-scr b"></i><i class="dk-scr c"></i><i class="dk-scr d"></i>
+      </section>`;
 
   const CARD_HTML = `
     <style>${CARD_CSS}</style>
     <ha-card>
+      <div class="dkb" aria-hidden="true"><div class="dk-win"></div></div>
       <canvas id="tape" tabindex="0" role="img"></canvas>
       <header class="top"><button class="tdn" type="button" aria-label="Back">${svgIcon('chevDown')}</button><div class="tt"><span class="t1"></span><span class="t2"></span></div><button class="more" type="button" aria-label="More" aria-haspopup="menu">${svgIcon('more')}</button></header>
-      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="recent">Recently played</button><button type="button" role="menuitem" data-act="fs">Full screen</button></div>
+      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="recent">Recently played</button><button type="button" role="menuitem" data-act="fs">Full screen</button><button type="button" role="menuitemcheckbox" aria-checked="false" data-act="theme">Tape Recorder theme</button></div>
       <button class="fsx" type="button" aria-label="Exit full screen">${svgIcon('fsOff')}</button>
       <div class="ctl" role="toolbar" aria-label="Playback controls">
         <div class="np"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti">Not playing</div><div class="ar"></div><div class="q" hidden>Lossless</div><div class="dev" hidden></div></div><button class="shr" type="button" aria-label="Share" hidden>${svgIcon('share')}</button></div>
@@ -4449,6 +5071,7 @@ ha-card {
           <div class="lfb"><button class="lfpp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button><button class="lfshr" type="button" aria-label="Share" hidden>${svgIcon('share')}</button></div>
         </footer>
       </section>
+      ${DECK_HTML}
       <main class="stage">
         <div class="cta">
           <a class="g main" id="make" href="${DEFAULTS.button_url}" target="_blank" rel="noopener">
@@ -4476,6 +5099,7 @@ ha-card {
     label_from_track: ['Song on the label', ''],
     page_fullscreen: ['Full screen on iPhone', 'Hides the Home Assistant header'],
     phone_layout: ['Phone layout', 'Spotify-style screen on a phone held upright'],
+    theme: ['Theme on phones', 'Each phone can change it in the ⋯ menu'],
     source: ['Source', ''],
     height: ['Height', 'Outside panel views, e.g. 460px'],
     label_a: ['Label side A', 'Shown when nothing plays'],
@@ -4498,6 +5122,7 @@ ha-card {
     return [
       { name: 'entity', selector: { entity: { filter: { domain: 'media_player' } } } },
       { name: 'controls', selector: { select: { mode: 'dropdown', options: [opt('auto', 'Automatic (fade while playing)'), opt('tap', 'On tap'), opt('always', 'Always'), opt('off', 'Never')] } } },
+      { name: 'theme', selector: { select: { mode: 'dropdown', options: [opt('default', 'Cassette'), opt('tape_recorder', 'Tape Recorder')] } } }, // v11.5
       { type: 'grid', name: '', flatten: true, schema: EDITOR_TOGGLES.map((n) => ({ name: n, selector: { boolean: {} } })) },
       { type: 'expandable', name: '', flatten: true, title: 'Advanced', schema: [
         { name: 'source', selector: { select: { mode: 'dropdown', options: sources } } },

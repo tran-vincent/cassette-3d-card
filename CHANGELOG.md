@@ -6,6 +6,7 @@
 - Phone held sideways: the cassette on the left, the song and controls on the right, a Lyrics button that shows the line being sung, a Connect button with the device name, and Share.
 - Sideways on a phone the card now covers the empty strips Home Assistant leaves beside the notch, and everything gets a size smaller on short screens so nothing is squeezed.
 - Lyrics on a phone show one line at a time under the cassette. The expand button (or a tap on the line) opens full-screen lyrics in the cover's colour, with the progress bar, play / pause and Share.
+- Tape Recorder theme for phones (⋯ menu, or `theme: tape_recorder`): the cassette in a deck window, VU meters, LED level meters, a tape counter, a STEREO lamp and piano keys. RECORD turns shuffle on or off, REW / FF skip songs on a tap and wind through the song while held, PLAY / PAUSE / STOP control the player, and EJECT opens Connect.
 - Clear all in the queue for Music Assistant.
 - iPhone full screen covers the whole screen (no strip of the header colour at the top), with the exit button at the top.
 
