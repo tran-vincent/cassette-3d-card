@@ -154,8 +154,10 @@
  *   moves .ctl in and back out); the cards follow in .pgc. The cassette moves
  *   up with the page (_phoneFrame adds the scroll; _onPgScroll re-arranges)
  *   and the top bar takes the background colour (--c3d-bgc, host attribute
- *   "pgdown"). .pg passes touches to the cassette (pointer-events: none) except
- *   on the controls and cards, so swiping up on the controls scrolls it.
+ *   "pgdown"). v11.7a: while it can scroll, .pg takes the touches (iPhone only
+ *   scrolls a container that does; touch-action: pan-y): up / down swipes
+ *   anywhere scroll it, sideways drags over the cassette turn it (_bindPg →
+ *   scene spinStart / spinMove / spinEnd).
  *   - Lyrics card (_renderPgLyr, _tickPgLyr from _lyricTick): every line in
  *     the cover's colour, the current one near the top; a tap opens the
  *     full-screen lyrics. Hidden when the song has none.
@@ -1938,6 +1940,10 @@
       setTapeVisible: function (on) { tape.visible = !!on; },
       // card (v11.5): the Tape Recorder deck: no ground or glow (the deck shows through), the cassette faces front
       setDeck: function (on) { deckPose = !!on; glow.visible = !on; },
+      // card (v11.7a): a sideways drag that reached the page over the canvas (phone) turns the cassette
+      spinStart: function (x) { dragging = true; lastX = x; velX = velY = 0; },
+      spinMove: function (x) { if (!dragging) return; velY = (x - lastX) * 0.008; rotY += velY; lastX = x; touched = performance.now(); },
+      spinEnd: function () { drop(); },
       // card: for debugging, how fast the tape runs (0-1), the target, and how far it has played
       state: function () { return { play: play, playTarget: playTarget, p: p, goal: track ? trackP() : null, track: track, leftAngle: left.spin.rotation.z }; },
       // card: redraws the paper labels on both sides with new words (only the sides that changed)
@@ -3841,6 +3847,15 @@
       on(E.pgq.querySelector('.pgqo'), () => this._setView('queue'));
       on(E.pgql, (e) => { const row = e.target.closest('.row[data-kind]'); if (row) this._playFromRow(row); });
       on(E.pgd.querySelector('.pgdo'), () => this._setView('connect'));
+      // v11.7a: sideways drags on the empty part over the cassette turn it (up / down drags scroll the page)
+      let spin = null;
+      E.pgs.addEventListener('pointerdown', (e) => {
+        if (e.target !== E.pgs || !this._tape || !this._tape.spinStart) return;
+        spin = e.pointerId; this._tape.spinStart(e.clientX);
+      });
+      E.pgs.addEventListener('pointermove', (e) => { if (spin === e.pointerId) this._tape.spinMove(e.clientX); });
+      const stop = (e) => { if (spin !== e.pointerId) return; spin = null; this._tape.spinEnd(); };
+      E.pgs.addEventListener('pointerup', stop); E.pgs.addEventListener('pointercancel', stop);
     }
 
     // While the page scrolls: moves the cassette with it, darkens the top bar, fills the cards once they show.
@@ -5114,14 +5129,14 @@ ha-card {
 @media (prefers-reduced-motion: reduce) { .dk-wh, .dk-key, .dk-row i, .dk-lamp { transition: none !important; } }
 /* ---------- v11.7: the page under the phone player ----------
    .pg covers the card and scrolls (phone player view only); its first part (.pgs) is one card tall and holds the
-   controls, so the player looks as before; the cards (.pgc) follow below. .pg lets touches through to the
-   cassette (pointer-events: none) except on the controls and cards, so dragging the cassette still turns it and
-   swiping up on the controls scrolls the page. */
+   controls, so the player looks as before; the cards (.pgc) follow below. v11.7a: while it can scroll it takes the
+   touches itself (iPhone does not scroll a container that lets touches through): swipes up and down scroll it,
+   sideways drags over the cassette turn the cassette (_bindPg passes them on). */
 .pg { display: none; }
 :host([phone]:not([deck])) .pg {
   display: block; position: absolute; inset: 0; overflow: hidden; pointer-events: none; overscroll-behavior: contain; scrollbar-width: none;
 }
-:host([phone][view="cassette"]:not([deck]):not([fs])) .pg { overflow-y: auto; }
+:host([phone][view="cassette"]:not([deck]):not([fs])) .pg { overflow-y: auto; pointer-events: auto; touch-action: pan-y; } /* v11.7a: iPhone only scrolls a page that takes touches */
 .pg::-webkit-scrollbar { display: none; }
 .pgs { position: relative; height: 100%; }
 .pgc { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 16px; padding: 6px 16px calc(28px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px)); pointer-events: auto; }
