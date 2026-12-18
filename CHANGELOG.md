@@ -11,6 +11,7 @@
 - Queue cassettes: the cover now sits exactly on the cassette's label.
 - Scroll up under the phone player, like Spotify: a lyrics card in the cover's colour (tap for full screen), the next three songs in the queue, and the device it's playing on.
 - Phone queue: the mini player's play / pause and next buttons work again, and the song time sits on its own line under "Playing".
+- While you drag a progress bar, a bubble above it shows the time you'll land on.
 - Clear all in the queue for Music Assistant.
 - iPhone full screen covers the whole screen (no strip of the header colour at the top), with the exit button at the top.
 

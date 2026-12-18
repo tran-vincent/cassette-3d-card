@@ -530,6 +530,7 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.8) .................. _bubble() (time over a progress bar while dragged; _dragBar from _bindBar)
  *   (v11.7, page) ............ _pgOk(), _pgOn(), _bindPg(), _onPgScroll(), _paintPg(), _renderPgLyr(), _tickPgLyr()
  *   (v11.6) .................. _fitOne() (the phone's lyric line fits its box)
  *   (v11.4, lyrics sheet) .... _flyText(), _paintOne(), _lyfColour(), _bindLyf(), _openLyf(), _closeLyf(), _renderLyf(),
@@ -2661,10 +2662,11 @@
         e.stopPropagation(); e.preventDefault();
         try { bar.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
         bar.classList.add('drag'); clearTimeout(this._hideTimer);
+        this._dragBar = bar; // v11.8: which bar the time bubble goes on (_seekTo)
         onSet(frac(e), false);
         const move = (ev) => onSet(frac(ev), false);
         const up = (ev) => {
-          bar.classList.remove('drag');
+          bar.classList.remove('drag'); this._dragBar = null;
           bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
           onSet(frac(ev), true); this._armHide();
         };
@@ -2719,8 +2721,17 @@
       if (!P || !(P.dur > 0) || !this._canSeek) return;
       const sec = step ? Math.max(0, Math.min(P.dur, P.pos + step * 5)) : f * P.dur;
       this._dragSeek = done ? null : sec;
+      if (!done && !step && this._dragBar) this._bubble(this._dragBar, sec); // v11.8
       this._paintProgress();
       if (done) this._seekSeconds(sec);
+    }
+
+    // v11.8: the time bubble over a progress bar while it is dragged (Spotify style), so you can land on a spot.
+    _bubble(bar, sec) {
+      let b = bar.querySelector('.bub');
+      if (!b) { b = document.createElement('span'); b.className = 'bub'; b.setAttribute('aria-hidden', 'true'); bar.appendChild(b); }
+      const t = fmtTime(sec);
+      if (b.textContent !== t) b.textContent = t;
     }
 
     // Jumps the followed player to `sec` seconds (the tape, progress bar and lyrics follow at once).
@@ -4368,6 +4379,14 @@ ha-card {
 .bar .knob { position: absolute; top: 50%; left: calc(var(--f) * 100%); width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, .5); opacity: 0; transition: opacity .15s ease; }
 .bar:hover .fill, .bar.drag .fill, .bar:focus-visible .fill { background: #1ed760; }
 .bar:hover .knob, .bar.drag .knob, .bar:focus-visible .knob { opacity: 1; }
+/* v11.8: the time bubble while dragging a progress bar (stays inside the bar's ends) */
+.bar .bub {
+  position: absolute; bottom: calc(50% + 14px); left: clamp(22px, calc(var(--f) * 100%), calc(100% - 22px)); z-index: 2; transform: translateX(-50%) scale(.9);
+  padding: 5px 9px; border-radius: 6px; background: #fff; color: #121212; font: 700 14px/1 var(--t); font-variant-numeric: tabular-nums; white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .45); opacity: 0; pointer-events: none; transition: opacity .12s ease, transform .12s ease;
+}
+.bar.drag .bub { opacity: 1; transform: translateX(-50%); }
+.dk .bar .bub { background: #f2efe8; }
 @media (hover: none) { .prog .bar .knob { opacity: 1; } }
 .prog.off .bar { pointer-events: none; opacity: .45; }
 .prog.off .bar .knob { opacity: 0; }
