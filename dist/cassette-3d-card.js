@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v10, standalone 1.0)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -74,6 +74,35 @@
  *   - source: auto — a registered (in-browser) source that plays wins, then
  *     the media player playing, then one paused with a track, then a media
  *     player you chose (config or Connect) even when idle (chooseSource).
+ *
+ * PHONE LAYOUT (v11)
+ *   A narrow card (under NARROW_PX) taller than wide gets the attribute
+ *   "phone" (_arrange → _setPhone) and a Spotify-style layout, all in CSS
+ *   under :host([phone]) plus a few phone-only elements:
+ *   - Top bar (.top): chevron (closes an open view; on the cassette, goes back
+ *     a page, hidden when there is none), "Now playing from" + the player
+ *     (_paintTop; "Lyrics · title" in the lyrics view), ⋯ menu (.menu:
+ *     Recently played, Full screen).
+ *   - The controls are a column at the bottom: song row (cover, title,
+ *     artist, "Playing on …"), progress bar with the times under it, big
+ *     buttons, then the bottom row (lyrics, queue, Connect, full screen). They
+ *     stay up (_phoneFixed); only full screen lets them fade.
+ *   - Full screen: no top bar or bottom row; a small exit button (.fsx).
+ *   - Queue: a sheet from the top (_phoneQueue): header (.qtop: close, "Queue /
+ *     Now Playing From …", Clear all for Music Assistant queues =
+ *     media_player.clear_playlist after a confirm), a Now playing card, "Next
+ *     up (n tracks)" with Shuffle, songs drawn as little cassettes (the cover
+ *     is the label) with their length, and a mini player (.qmini).
+ *   - Connect: a sheet from the bottom (_phoneConnect): "Currently playing on"
+ *     (green, live bars, check), "Select a device" with Wi-Fi / AirPlay icons,
+ *     and the volume in the footer (.cfoot; _setPhone moves .vol there).
+ *   - Lyrics: the cassette small at the top (_phoneFrame, --c3d-lyv-top), the
+ *     lyrics under it, then the song row and controls.
+ *   The cassette fits between the top bar and the song row (_phoneFrame).
+ *   --c3d-nav-h is the bottom row's height (sheets stop above it). --c3d-bot
+ *   lifts the controls above M3's Control Strip when it covers the card's
+ *   bottom edge (_phoneBottom, checked each second).
+ *   phone_layout: false keeps the v9 phone layout.
  *
  * VISUAL EDITOR AND CARD PICKER (v10, phase 4)
  *   getConfigElement() returns <cassette-3d-card-editor>, which shows Home
@@ -354,6 +383,7 @@
  *   connect_exclude: []      # v9: media player entity ids to leave out of Connect
  *   connect_include: []      # v9: entity ids to show even if the rules would hide them
  *   page_fullscreen: true    # v10: iPhone full screen may hide Home Assistant's header
+ *   phone_layout: true       # v11: Spotify-style layout on a phone held upright
  *
  * PORT CHANGES (everything else is the original pen)
  *   - three.js comes from a local ES module instead of the jsDelivr script tag.
@@ -401,6 +431,9 @@
  *   3. The scene ............. buildTape(THREE, canvas, opts)  (the original pen)
  *   4. The card .............. class Cassette3dCard (DOM, config, life cycle, player sync, panel fill, desktop cover, button glow)
  *   5. Styles + markup ....... CARD_CSS, CARD_HTML
+ *   (v11, phone) ............. _phoneFixed(), _setPhone(), _phoneBottom(), _phoneFrame(), _paintTop(), _paintPhone(), _bindPhone(),
+ *                              _openMenu(), _closeMenu(), _clearQueue(), _paintQueueHead(), _phoneQueue(),
+ *                              _phoneConnect(); ICONS chevDown, more, wifi, airplay, check
  *   5b. Visual editor (v10) .. EDITOR_TEXT, EDITOR_TOGGLES, editorSchema(), class Cassette3dCardEditor
  *                              (setConfig, set hass, _render, _changed); card: getStubConfig(),
  *                              getConfigElement(), _pageFsOk()
@@ -435,6 +468,9 @@
  *   - Editor blank: it needs Home Assistant's ha-form (always there in the card
  *     editor). The editor's own data: document.querySelector(...) the
  *     <cassette-3d-card-editor>, ._config.
+ *   - Phone layout not used: el.hasAttribute('phone') needs a card under 600 px
+ *     wide and taller than wide, and phone_layout not false. Sheets in the
+ *     wrong place: --c3d-nav-h / --c3d-lyv-top on the element.
  *   - A button dimmed on a media player: it does not report that feature
  *     (el._src().caps, el._modes(el._src()), el._volInfo(el._src())).
  *   - Controls never appear: controls must not be off (el._ctlMode()), and on
@@ -495,6 +531,7 @@
     lyrics: true,
     extra_buttons: true,
     page_fullscreen: true,
+    phone_layout: true,
   };
   const LYRIC_TICK_MS = 250; // how often the lyric line is checked while playing
   const LYRIC_FLY_MS = 450;  // how long a lyric line takes to fly out / in
@@ -538,6 +575,12 @@
     group: '<path d="M10 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v14h10V5zm5 1.2a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6zm0 4.3a3.1 3.1 0 1 1 0 6.2 3.1 3.1 0 0 1 0-6.2zm0 2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2zM2 7a2 2 0 0 1 2-2h2v2H4v10h2v2H4a2 2 0 0 1-2-2z"/>',
     tv: '<path d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6zm4 13h8v2H8z"/>',
     browser: '<path d="M5 5h14a1 1 0 0 1 1 1v9H4V6a1 1 0 0 1 1-1zm1 2v6h12V7zM2 17h20v2H2z"/>',
+    // v11 phone layout: chevron down (close), three dots (more), Wi-Fi and AirPlay (how a device connects), check
+    chevDown: '<path d="M4.3 8.3a1 1 0 0 1 1.4 0L12 14.6l6.3-6.3a1 1 0 1 1 1.4 1.4l-7 7a1 1 0 0 1-1.4 0l-7-7a1 1 0 0 1 0-1.4z"/>',
+    more: '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>',
+    wifi: '<path d="M12 18.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 14a6 6 0 0 1 4.24 1.76l-1.42 1.42a4 4 0 0 0-5.64 0l-1.42-1.42A6 6 0 0 1 12 14zm0-4a10 10 0 0 1 7.07 2.93l-1.41 1.41a8 8 0 0 0-11.32 0l-1.41-1.41A10 10 0 0 1 12 10zm0-4a14 14 0 0 1 9.9 4.1l-1.42 1.41a12 12 0 0 0-16.96 0L2.1 10.1A14 14 0 0 1 12 6z"/>',
+    airplay: '<path d="M12 14l6 7H6zM4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1.5l-1.7-2H20V6H4v10h3.2l-1.7 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>',
+    check: '<path d="M9.5 16.2 4.8 11.5l-1.4 1.4 6.1 6.1L21 7.5l-1.4-1.4z"/>',
   };
 
   // Connect (v9): integrations whose media players only remote-control a TV or a browser tab and cannot play a
@@ -718,7 +761,7 @@
     const row = (q) => {
       const m = q.media_item || {};
       const artist = (m.artists || []).map((a) => a && a.name).filter(Boolean).join(', ');
-      return { title: m.name || q.name || '', artist: plainArtist(artist), art: m.image || (m.album && m.album.image) || '', key: 'ma:' + q.queue_item_id };
+      return { title: m.name || q.name || '', artist: plainArtist(artist), art: m.image || (m.album && m.album.image) || '', key: 'ma:' + q.queue_item_id, dur: +q.duration || +m.duration || 0 };
     };
     const next = items ? items.map(row) : d.next_item ? [row(d.next_item)] : [];
     return { name: d.name || '', next, sig: `${d.current_index}|${d.items}|${next.length}|${next[0] ? next[0].key : ''}` };
@@ -1801,7 +1844,12 @@
         qp: $('.qp.qu'), qhead: $('.qu .qh'), qx: $('.qu .qx'), qlist: $('.qu .ql'), qdim: $('.qdim'), tabs: [...this.shadowRoot.querySelectorAll('.qu .tab')],
         lyv: $('.lyv'), lyvScroll: $('.lyv .sc'), lyvLines: $('.lyv .lines'),
         // v9 Connect: the button, its panel, and the "Playing on …" line in the now-playing row
-        cbtn: $('.ext .cb'), tip: $('.tip'), cp: $('.cp'), chead: $('.cp .qh'), cx: $('.cp .qx'), clist: $('.cp .ql'), npDev: $('.np .dev') };
+        cbtn: $('.ext .cb'), tip: $('.tip'),
+        // v11 phone layout: top bar, menu, full-screen exit, queue header + mini player, Connect volume footer
+        np: $('.np'), top: $('.top'), tdn: $('.top .tdn'), t1: $('.top .t1'), t2: $('.top .t2'), more: $('.top .more'), menu: $('.menu'), fsx: $('.fsx'),
+        qdn: $('.qu .qdn'), qt1: $('.qu .qt1'), qt2: $('.qu .qt2'), qclr: $('.qu .qclr'),
+        qmini: $('.qmini'), mArt: $('.qmini .art img'), mTi: $('.qmini .ti'), mAr: $('.qmini .ar'), mPlay: $('.qmini .mpp'), mNext: $('.qmini .mnx'), mBar: $('.qmini .mbar'),
+        cvs: $('.cfoot .cvs'), pct: $('.cfoot .pct'), ctitle: $('.cp .ttl'), cp: $('.cp'), chead: $('.cp .qh'), cx: $('.cp .qx'), clist: $('.cp .ql'), npDev: $('.np .dev') };
       this._view = 'cassette'; // the view attribute is set on first connect (a constructor may not add attributes)
       this._qtab = 'queue'; this._fs = null; this._pos = null; this._progTimer = null;
       this._lyr = null; this._lyrKey = null; this._lyrPos = null; this._lyrTimer = null;
@@ -1811,6 +1859,7 @@
       this._bindControls();
       this._bindExtras();
       this._bindTips();
+      this._bindPhone();
     }
 
     // Builds the scene the first time, then keeps it running only while visible.
@@ -1985,6 +2034,7 @@
 
     // Matches the tape and labels to the player (checked every second and on iPod changes).
     _syncPlayer() {
+      if (this.hasAttribute('phone') && this._phoneBottom()) requestAnimationFrame(() => this._arrange()); // v11: M3 Control Strip came or went
       const src = this._src();
       // v9: song position for the progress bar, Recently played, and the queue panel when it is open
       this._pos = src && src.hasTrack ? { pos: src.pos, dur: src.dur, at: performance.now(), playing: src.playing } : null;
@@ -2228,6 +2278,7 @@
     // Hides the controls at once (never in always mode).
     _hideControls() {
       if (this._ctlMode() === 'always') return;
+      if (this._phoneFixed()) return; // v11: phone layout (not full screen) keeps its controls, like Spotify
       if ((this._view === 'queue' || this._view === 'connect') && !this.hasAttribute('narrow')) return; // v9: an open panel keeps them up
       clearTimeout(this._hideTimer);
       this._els.ctl.classList.remove('show');
@@ -2247,7 +2298,7 @@
     _armHide() {
       clearTimeout(this._hideTimer);
       const mode = this._ctlMode();
-      if (mode === 'always' || mode === 'off') return;
+      if (mode === 'always' || mode === 'off' || this._phoneFixed()) return;
       const ms = mode === 'auto' && this._input === 'mouse' ? HIDE_MOUSE_MS : HIDE_TOUCH_MS;
       this._hideTimer = setTimeout(() => {
         if (mode === 'auto' && !this._lastPlaying) return; // paused / nothing loaded: stay up
@@ -2283,6 +2334,7 @@
       const title = has ? src.title : 'Not playing', artist = has ? src.artist : '';
       this._setMq(E.npTitle, title);
       this._setMq(E.npArtist, artist);
+      this._paintPhone(src, art, title, artist, playing);
       // quality: Lossless (FLAC, green) or the MP3 bitrate (grey), read once per song
       const file = has ? fileOf(src) : '', url = has ? urlOf(src) : '';
       const flac = /\.flac(\?|$)/i.test(file) || /\.flac(\?|$)/i.test(url);
@@ -2426,6 +2478,10 @@
       E.bar.setAttribute('aria-valuemax', has ? Math.round(P.dur) : 0);
       E.bar.setAttribute('aria-valuenow', Math.round(pos));
       E.bar.setAttribute('aria-valuetext', `${cur} of ${tot}`);
+      // v11 phone: the queue's mini player bar and the Now playing card's times
+      if (E.mBar) E.mBar.style.setProperty('--f', has ? Math.max(0, Math.min(1, pos / P.dur)).toFixed(4) : 0);
+      const st = this._view === 'queue' && E.qlist.querySelector('.npc .tm');
+      if (st) { const t = has ? ` · ${cur} / ${tot}` : ''; if (st.textContent !== t) st.textContent = t; }
     }
 
     // Progress bar dragged / clicked / arrow keys (5 s per press): jumps the song there when released.
@@ -2497,10 +2553,12 @@
       if (src === undefined) src = this._src();
       const E = this._els, V = this._volInfo(src);
       E.vol.hidden = !V.can;
+      if (E.pct) E.pct.hidden = !V.can;
       if (!V.can) return;
       const v = level != null ? level : this._volDrag != null ? this._volDrag : V.level;
       E.vbar.style.setProperty('--f', Math.max(0, Math.min(1, v)).toFixed(3));
       E.vbar.setAttribute('aria-valuenow', Math.round(v * 100));
+      if (E.pct) E.pct.textContent = Math.round(v * 100) + '%';
       const icon = v <= 0 ? 'volOff' : v < 0.5 ? 'volLow' : 'volHigh';
       if (E.vbtn.dataset.ic !== icon) {
         E.vbtn.dataset.ic = icon; E.vbtn.innerHTML = svgIcon(icon);
@@ -2577,7 +2635,11 @@
       E.fs.innerHTML = svgIcon(this._fs ? 'fsOff' : 'fsOn');
       E.fs.setAttribute('aria-label', this._fs ? 'Exit full screen' : 'Full screen');
       E.fs.setAttribute('aria-pressed', this._fs ? 'true' : 'false');
+      const mi = E.menu && E.menu.querySelector('[data-act="fs"]');
+      if (mi) { mi.textContent = this._fs ? 'Exit full screen' : 'Full screen'; mi.hidden = E.fs.hidden; }
+      if (this.hasAttribute('phone')) { if (this._fs) this._armHide(); else this._showControls(this._input); }
       E.fs.hidden = !(this._fsApi() || this._fs || (this._panel && this._pageFsOk()));
+      if (mi) mi.hidden = E.fs.hidden;
       setTimeout(() => this._arrange(), 60);
     }
 
@@ -2615,6 +2677,7 @@
       if (v === 'lyrics' && was !== 'lyrics') { this._lyvKey = null; this._lyvUser = 0; this._renderLyrics(); }
       this._arrange();
       this._lyricTick();
+      this._paintTop();
     }
 
     // Places the cassette for the view and card size: beside the queue panel, small beside the lyrics, or (phone
@@ -2624,13 +2687,17 @@
       if (!w || !h) return;
       const narrow = w < NARROW_PX;
       this.toggleAttribute('narrow', narrow);
+      // v11: phone held upright (narrow and taller than wide): the Spotify-style phone layout
+      const phone = narrow && h > w * 1.1 && this._config.phone_layout !== false;
+      if (phone !== this.hasAttribute('phone')) this._setPhone(phone);
       const ctlH = this._els.ctl.offsetHeight || 0;
       const qw = Math.round(Math.min(380, Math.max(300, w * 0.3)));
       this.style.setProperty('--c3d-qw', qw + 'px');
       this.style.setProperty('--c3d-ctl-h', ctlH + 'px');
       if (!this._tape) return;
       let f = null;
-      if (narrow && this._view !== 'lyrics') {
+      if (phone) f = this._phoneFrame(w, h);
+      else if (narrow && this._view !== 'lyrics') {
         // phone held upright: the bottom is kept for the controls and the lyric line above them (their layout keeps
         // its size while hidden), and the cassette fits the space above, so nothing overlaps and it never jumps
         const lyrH = this._config.lyrics === false ? 0 : this._els.lyr.offsetHeight || 0;
@@ -2640,7 +2707,7 @@
       else if (!narrow && this._view === 'lyrics') f = { x: 0, y: 0, w: 0.38, h: Math.max(0.4, (h - ctlH * 0.7) / h) };
       this._tape.setFrame(f, !this._laidOut);
       this._laidOut = true;
-      this._tape.setTapeVisible(!(narrow && this._view === 'lyrics'));
+      this._tape.setTapeVisible(phone || !(narrow && this._view === 'lyrics'));
     }
 
     // Phone layout: drag a sheet's (queue or Connect) top edge down to close it.
@@ -2689,13 +2756,22 @@
       E.tabs.forEach((t) => { const on = t.dataset.tab === tab; t.classList.toggle('on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
       const data = tab === 'queue' ? this._queueData(src) : null;
       const R = recent.all();
-      const sig = tab === 'queue' ? `q|${data ? data.sig : 'none'}|${this._artUrl || ''}` : `r|${R.length}|${R[0] && R[0].title}|${R[0] && R[0].art}`;
+      const phone = this.hasAttribute('phone');
+      const sig = (phone ? 'p|' + (src && src.playing) + '|' + this._modes(src).shuffle + '|' : '') +
+        (tab === 'queue' ? `q|${data ? data.sig : 'none'}|${this._artUrl || ''}` : `r|${R.length}|${R[0] && R[0].title}|${R[0] && R[0].art}`);
       if (sig === this._qsig) return;
       this._qsig = sig;
       const keep = E.qlist.scrollTop;
       E.qlist.textContent = '';
       const head = (t) => { const h = document.createElement('h3'); h.textContent = t; E.qlist.appendChild(h); };
       const msg = (t) => { const m = document.createElement('p'); m.className = 'msg'; m.textContent = t; E.qlist.appendChild(m); };
+      if (phone) this._paintQueueHead(tab, data, src);
+      if (tab === 'queue' && phone) {
+        if (!data || !data.current) { msg(src ? 'Nothing is queued in this player.' : 'Play something to see its queue.'); return; }
+        this._phoneQueue(data, src);
+        E.qlist.scrollTop = keep;
+        return;
+      }
       if (tab === 'queue') {
         if (!data || !data.current) { msg(src ? 'Nothing is queued in this player.' : 'Play something to see its queue.'); return; }
         head('Now playing');
@@ -2722,6 +2798,7 @@
       const ti = document.createElement('div'); ti.className = 'ti'; ti.textContent = it.title || 'Untitled';
       const ar = document.createElement('div'); ar.className = 'ar'; ar.textContent = it.artist || '';
       tx.append(ti, ar); row.append(art, tx);
+      if (it.dur > 0) { const du = document.createElement('div'); du.className = 'du'; du.textContent = fmtTime(it.dur); row.appendChild(du); } // v11: length (phone)
       list.appendChild(row);
       // cover: known already (song or album), else read from the file once the row is on the page
       const qa = window.__m3NowPlaying && window.__m3NowPlaying.queueArt;
@@ -2821,6 +2898,222 @@
       E.rep.dataset.tip = M.repeat === 'off' ? 'Enable repeat' : M.repeat === 'all' && M.one ? 'Enable repeat one' : 'Disable repeat';
       const icon = M.repeat === 'one' ? 'repeatOne' : 'repeat';
       if (E.rep.dataset.ic !== icon) { E.rep.dataset.ic = icon; E.rep.innerHTML = svgIcon(icon); }
+    }
+
+    // ---------- v11: phone layout (Spotify-style now playing, phone held upright) ----------
+
+    // Whether the phone layout keeps its controls up (it does, except in full screen, where they fade as elsewhere).
+    _phoneFixed() { return this.hasAttribute('phone') && !this._fs && this._ctlMode() !== 'off'; }
+
+    // Switches the phone layout on or off: the volume moves into the Connect sheet (and back), the panels redraw.
+    _setPhone(on) {
+      const E = this._els;
+      this.toggleAttribute('phone', on);
+      if (on) E.cvs.appendChild(E.vol); else E.ext.insertBefore(E.vol, E.fs);
+      this._qsig = null; this._csig = null; this._lyvKey = null;
+      this._closeMenu();
+      if (on && !this._fs) this._showControls(this._input);
+      this._paintTop();
+    }
+
+    // Room to leave at the bottom on the phone for something pinned over the card's bottom edge (M3 RetroBoot's
+    // Control Strip): sets --c3d-bot in px and redraws the layout when it changes. 0 elsewhere and in full screen.
+    _phoneBottom() {
+      let bot = 0;
+      const hr = this._huiRoot(), strip = hr && hr.shadowRoot && hr.shadowRoot.querySelector('.m3cs');
+      if (strip && !this._fs) {
+        const r = strip.getBoundingClientRect(), C = this._els.card.getBoundingClientRect();
+        if (r.height && r.top < C.bottom && r.bottom > C.top + C.height / 2 && r.right > C.left && r.left < C.right) bot = Math.round(C.bottom - r.top);
+      }
+      if (bot === this._bot) return false;
+      this._bot = bot;
+      this.style.setProperty('--c3d-bot', bot + 'px');
+      return true;
+    }
+
+    // Where the cassette goes on the phone: between the top bar (or the full-screen button) and the song row; in the
+    // lyrics view small at the top, with the lyrics under it (--c3d-lyv-top). Also sets --c3d-nav-h (bottom buttons).
+    _phoneFrame(w, h) {
+      this._phoneBottom();
+      const E = this._els, C = E.card.getBoundingClientRect();
+      const nav = E.ext.getBoundingClientRect();
+      this.style.setProperty('--c3d-nav-h', (this._fs || !nav.height ? 0 : Math.max(0, Math.round(C.bottom - nav.top))) + 'px');
+      const topEl = this._fs ? E.fsx : E.top, tb = topEl.getBoundingClientRect();
+      const top = Math.max(0, (tb.height ? tb.bottom - C.top : 0) + 4);
+      if (this._view === 'lyrics') {
+        const ch = Math.min(h * 0.25, w * 0.5);
+        this.style.setProperty('--c3d-lyv-top', Math.round(top + ch + 6) + 'px');
+        return { x: 0.1, y: top / h, w: 0.8, h: ch / h, m: 0.32 };
+      }
+      const npTop = E.np.getBoundingClientRect().top - C.top;
+      const avail = Math.max(h * 0.25, npTop - top - 10);
+      return { x: 0, y: top / h, w: 1, h: Math.min(1 - top / h, avail / h), m: 0.5 };
+    }
+
+    // The phone top bar: "Now playing from" + where (cassette view), "Lyrics · title" (lyrics view).
+    _paintTop(src) {
+      if (!this.hasAttribute('phone') || !this._els) return;
+      const E = this._els;
+      if (src === undefined) src = this._src();
+      const has = !!(src && src.hasTrack);
+      let t1 = 'Now playing from', t2 = '', one = false;
+      if (this._view === 'lyrics') { t1 = 'Lyrics'; t2 = has ? src.title : ''; one = true; }
+      else if (src) t2 = src.key === 'entity' ? niceName(src.name) : src.key === 'ipod' ? 'iPod' : src.key === 'webamp' ? 'Winamp' : '';
+      if (!t2 && !one) t1 = 'Now playing';
+      E.top.classList.toggle('one', one && !!t2);
+      if (E.t1.textContent !== t1) E.t1.textContent = t1;
+      if (E.t2.textContent !== t2) E.t2.textContent = t2;
+      // the chevron closes an open view; on the cassette it goes back a page (hidden when there is none)
+      E.tdn.style.visibility = this._view !== 'cassette' || history.length > 1 ? '' : 'hidden';
+      E.tdn.setAttribute('aria-label', this._view !== 'cassette' ? 'Close' : 'Back');
+    }
+
+    // The phone extras that follow the song: top bar and the queue sheet's mini player.
+    _paintPhone(src, art, title, artist, playing) {
+      if (!this.hasAttribute('phone')) return;
+      const E = this._els;
+      this._paintTop(src);
+      if (E.mArt.dataset.src !== art) { E.mArt.dataset.src = art; if (art) E.mArt.src = art; else E.mArt.removeAttribute('src'); }
+      E.mArt.hidden = !art;
+      if (E.mTi.textContent !== title) E.mTi.textContent = title;
+      if (E.mAr.textContent !== artist) E.mAr.textContent = artist;
+      E.mPlay.classList.toggle('on', playing);
+      E.mPlay.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+      E.mPlay.disabled = !src; E.mNext.disabled = !src || (src.caps && src.caps.next === false);
+    }
+
+    // Wires the phone extras: back chevron, the ⋯ menu, full-screen exit, the queue header, mini player, Clear all.
+    _bindPhone() {
+      const E = this._els;
+      const on = (el, fn) => el.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
+      on(E.tdn, () => {
+        if (this._view !== 'cassette') this._setView('cassette');
+        else if (this._fs) this._exitFs();
+        else if (history.length > 1) history.back();
+      });
+      on(E.more, () => { if (E.menu.hidden) this._openMenu(); else this._closeMenu(); });
+      on(E.menu, (e) => {
+        const act = e.target.closest('[data-act]');
+        if (!act) return;
+        this._closeMenu();
+        if (act.dataset.act === 'recent') { this._qtab = 'recent'; this._qsig = null; if (this._view === 'queue') this._renderQueue(); else this._setView('queue'); }
+        if (act.dataset.act === 'fs') this._toggleFs();
+      });
+      E.card.addEventListener('pointerdown', (e) => { if (!E.menu.hidden && !e.composedPath().some((n) => n === E.menu || n === E.more)) this._closeMenu(); });
+      on(E.fsx, () => this._exitFs());
+      on(E.qdn, () => this._setView('cassette'));
+      on(E.mPlay, () => this._control('play'));
+      on(E.mNext, () => this._control('next'));
+      on(E.qclr, () => this._clearQueue());
+      // the queue button opens the Queue tab on the phone (Recently played is in the ⋯ menu); runs before the toggle
+      E.qbtn.addEventListener('click', () => { if (this.hasAttribute('phone') && this._view !== 'queue') this._qtab = 'queue'; }, true);
+      E.qlist.addEventListener('click', (e) => { if (e.target.closest('.nxs')) { e.stopPropagation(); this._toggleShuffle(); setTimeout(() => { this._qsig = null; this._renderQueue(); }, 400); } }, true);
+    }
+
+    // Opens the ⋯ menu (Recently played, Full screen) under its button.
+    _openMenu() {
+      const E = this._els;
+      E.menu.hidden = false;
+      E.more.setAttribute('aria-expanded', 'true');
+      const first = E.menu.querySelector('button:not([hidden])');
+      if (first) first.focus({ preventScroll: true });
+    }
+
+    // Closes the ⋯ menu.
+    _closeMenu() {
+      const E = this._els;
+      if (!E || !E.menu) return;
+      E.menu.hidden = true;
+      E.more.setAttribute('aria-expanded', 'false');
+    }
+
+    // Clears what Music Assistant plays next (asks first): media_player.clear_playlist on its queue player.
+    _clearQueue() {
+      const src = this._src(), ma = src && src.key === 'entity' ? maQueuePlayer(this._hass, src.entity) : null;
+      if (!ma) return;
+      if (!window.confirm('Clear the queue? The song playing now keeps playing.')) return;
+      this._call('clear_playlist', {}, ma);
+      this._maq = null;
+      setTimeout(() => { this._qsig = null; this._renderQueue(); }, 800);
+    }
+
+    // The queue sheet's header on the phone: "Queue" + where it plays from (or "Recently played"); Clear all for
+    // Music Assistant queues with songs after this one.
+    _paintQueueHead(tab, data, src) {
+      const E = this._els;
+      E.qt1.textContent = tab === 'queue' ? 'Queue' : 'Recently played';
+      E.qt2.textContent = tab === 'queue' && data && data.context ? 'Now Playing From ' + data.context : '';
+      E.qclr.hidden = !(tab === 'queue' && data && data.next.length && src && src.key === 'entity' && maQueuePlayer(this._hass, src.entity));
+    }
+
+    // The phone queue: a Now playing card (little cassette, title, artist, Playing · time), then "Next up (n tracks)"
+    // with a Shuffle switch, then the songs with their length.
+    _phoneQueue(data, src) {
+      const E = this._els, L = E.qlist, playing = !!(src && src.playing);
+      const card = document.createElement('div'); card.className = 'npc';
+      const art = document.createElement('div'); art.className = 'art';
+      const tx = document.createElement('div'); tx.className = 'tx';
+      const k = document.createElement('div'); k.className = 'k'; k.textContent = 'Now playing';
+      const ti = document.createElement('div'); ti.className = 'ti'; ti.textContent = data.current.title || 'Untitled';
+      const ar = document.createElement('div'); ar.className = 'ar'; ar.textContent = data.current.artist || '';
+      const st = document.createElement('div'); st.className = 'st' + (playing ? ' on' : '');
+      st.innerHTML = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+      st.append(playing ? 'Playing' : 'Paused');
+      const tm = document.createElement('span'); tm.className = 'tm'; st.appendChild(tm);
+      tx.append(k, ti, ar, st); card.append(art, tx); L.appendChild(card);
+      const url = this._artUrl || data.current.art;
+      if (url) this._setRowArt(art, url);
+      const M = this._modes(src);
+      const hd = document.createElement('div'); hd.className = 'nxh';
+      const h = document.createElement('h3'); h.textContent = 'Next up';
+      if (data.next.length) { const n = document.createElement('span'); n.textContent = ` (${data.next.length} track${data.next.length === 1 ? '' : 's'})`; h.appendChild(n); }
+      hd.appendChild(h);
+      if (M.canShuffle != null ? M.canShuffle : M.can) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'nxs' + (M.shuffle ? ' on' : '');
+        b.setAttribute('aria-pressed', M.shuffle ? 'true' : 'false'); b.innerHTML = svgIcon('shuffle') + '<span>Shuffle</span>';
+        hd.appendChild(b);
+      }
+      L.appendChild(hd);
+      if (data.next.length) data.next.forEach((it) => this._row(L, it));
+      else { const m = document.createElement('p'); m.className = 'msg'; m.textContent = data.none || 'Nothing after this song.'; L.appendChild(m); }
+      this._paintProgress();
+    }
+
+    // The phone Connect sheet: "Currently playing on" (green, with a live bars icon and a check), then
+    // "Select a device" with how each one connects (Wi-Fi or AirPlay), then the volume (footer).
+    _phoneConnect(L, S, cur, others, locked, got, playing, msg) {
+      const head = (t) => { const h = document.createElement('h4'); h.textContent = t; L.appendChild(h); };
+      const sub = (row, t) => { const a = row.querySelector('.ar'); if (a) a.textContent = t; };
+      const via = (d) => (d.via ? d.via + ' • ' : '');
+      if (cur) {
+        head('Currently playing on');
+        const r = this._deviceRow(cur, 'cur');
+        sub(r, cur.kind === 'browser' ? 'Internal speaker' : via(cur) + 'Connected');
+        const end = document.createElement('div'); end.className = 'end';
+        end.innerHTML = `<span class="eq${playing ? ' on' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${svgIcon('check')}`;
+        r.appendChild(end); L.appendChild(r);
+      }
+      if (locked) msg(locked, 'note');
+      if (!others.length) msg('No speakers found.');
+      else {
+        head(got.title === 'Select a player' ? 'Select a player' : 'Select a device');
+        others.forEach((x) => {
+          const r = this._deviceRow(x, locked ? 'gone' : '');
+          sub(r, x.kind === 'browser' ? 'Internal speaker' : via(x) + 'Available');
+          if (x.kind !== 'browser') {
+            const end = document.createElement('div'); end.className = 'end';
+            end.innerHTML = svgIcon(/airplay|apple/i.test(x.via || '') ? 'airplay' : 'wifi');
+            r.appendChild(end);
+          }
+          if (!locked) {
+            r.dataset.target = x.id; r.setAttribute('role', 'button'); r.tabIndex = 0;
+            r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._connectTo(x.id); } });
+          }
+          L.appendChild(r);
+        });
+      }
+      msg(got.tip || S.tip || 'Speakers come from your media integrations in Home Assistant. New ones show up here on their own.', 'tip');
+      this._paintVolume();
     }
 
     // ---------- v10: hover captions (desktop) ----------
@@ -2948,12 +3241,15 @@
       const src = this._src(), E = this._els, S = this._connectSource(src);
       const cur = safe(() => S.device(this, src));
       const got = safe(() => S.devices(this, cur)) || {}, others = got.list || [], locked = got.locked || '';
-      const sig = JSON.stringify([S.key, cur, locked, others.map((x) => x.id + x.name)]);
+      const phone = this.hasAttribute('phone'), playing = !!(src && src.playing);
+      const sig = JSON.stringify([S.key, cur, locked, others.map((x) => x.id + x.name), phone, phone && playing]);
       if (sig === this._csig) return;
       this._csig = sig;
       const L = E.clist;
       L.textContent = '';
       const msg = (t, cls) => { const m = document.createElement('p'); m.className = 'msg' + (cls ? ' ' + cls : ''); m.textContent = t; L.appendChild(m); };
+      E.ctitle.textContent = phone ? 'Connect to a device' : 'Connect';
+      if (phone) { this._phoneConnect(L, S, cur, others, locked, got, playing, msg); return; }
       if (cur) {
         const box = document.createElement('div'); box.className = 'now';
         box.appendChild(this._deviceRow(cur, 'cur'));
@@ -3011,6 +3307,7 @@
       this._lyvKey = key; this._lyvIdx = -2;
       E.lyvLines.textContent = '';
       E.lyv.classList.toggle('plain', !!(L && L.status === 'plain'));
+      E.lyv.classList.toggle('synced', !!(L && L.status === 'synced')); // v11 phone: "Lyrics synced to song" tag
       const note = (t) => { const d = document.createElement('p'); d.className = 'note'; d.textContent = t; E.lyvLines.appendChild(d); };
       if (!this._lyrKey) { note('Play a song to see its lyrics.'); return; }
       if (!L) { note('Loading lyrics…'); return; }
@@ -3377,12 +3674,215 @@ ha-card {
 @media (prefers-reduced-motion: reduce) { .tip { transition: none; transform: none; } }
 .lyr .ln.out { transform: translateY(-140%); opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .lyr .ln, .lyr .ln.out { transition: opacity .2s ease; transform: translateY(-50%); } }
+
+/* ---------- v11: phone layout (narrow card held upright), Spotify style ----------
+   Top bar (chevron, "Now playing from …", ⋯ menu), the cassette, the song row (cover, title, artist, Playing on …),
+   the progress bar with times under it, big controls, and a row of buttons at the bottom. The controls stay up
+   (they fade only in full screen). Queue: a sheet from the top with a Now playing card and the songs as little
+   cassettes. Connect: a sheet from the bottom with the volume. Lyrics: the cassette small at the top. */
+.top, .fsx, .qtop, .qmini, .cfoot, .cic { display: none; }
+.menu[hidden] { display: none !important; }
+:host([phone]) .top {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; position: absolute; z-index: 3; left: 0; right: 0; top: 0;
+  padding: calc(8px + var(--c3d-safe-top, 0px)) 10px 4px; color: #fff; pointer-events: none;
+}
+:host([phone][fs]) .top { display: none; }
+.top button, .fsx, .qtop button { pointer-events: auto; display: grid; place-items: center; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.top button { width: 48px; height: 48px; border-radius: 50%; }
+.top button svg { width: 28px; height: 28px; fill: currentColor; }
+.top .more svg { width: 26px; height: 26px; }
+.top .tt { min-width: 0; text-align: center; }
+.top .t1, .top .t2 { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; letter-spacing: .06em; }
+.top .t1 { color: rgba(255, 255, 255, .7); font: 500 13px/1.45 var(--t); }
+.top .t2 { color: #fff; font: 700 14px/1.45 var(--t); }
+.top.one .tt { display: flex; justify-content: center; gap: .5em; }
+.top.one .t1 { flex: none; } .top.one .t1::after { content: " ·"; }
+.top.one .t2 { min-width: 0; }
+.menu {
+  position: absolute; z-index: 12; top: calc(58px + var(--c3d-safe-top, 0px)); right: 14px; min-width: 200px; padding: 6px; border-radius: 12px;
+  background: rgba(40, 40, 40, .96); box-shadow: 0 12px 32px rgba(0, 0, 0, .5); display: flex; flex-direction: column;
+}
+.menu button { padding: 12px 14px; border: 0; border-radius: 8px; background: none; color: #fff; font: 500 16px/1.2 var(--t); text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: rgba(255, 255, 255, .1); outline: none; }
+:host([phone]) .lyr { display: none; }
+/* the controls: a column at the bottom (song row, progress, buttons, bottom row), no gradient */
+:host([phone]) .ctl {
+  display: flex; flex-direction: column; align-items: stretch; gap: 0; background: none; transform: none;
+  padding: 0 22px calc(10px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px));
+}
+:host([phone]) .np { order: 1; justify-self: auto; width: 100%; gap: 16px; margin-bottom: 18px; }
+:host([phone]) .np .art { width: 84px; height: 84px; border-radius: 6px; }
+:host([phone]) .np .ti { font: 700 25px/1.25 var(--t); }
+:host([phone]) .np .ar { font: 500 19px/1.35 var(--t); }
+:host([phone]) .np .q { display: none; }
+:host([phone]) .np .dev { display: flex; align-items: center; gap: 6px; margin-top: 3px; font: 600 16px/1.35 var(--t); }
+:host([phone]) .np .dev[hidden] { display: none; }
+:host([phone]) .np .dev::before { content: ""; flex: none; width: 15px; height: 17px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 11a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 11a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+:host([phone]) .mid { order: 2; flex-direction: column-reverse; gap: 16px; width: 100%; }
+:host([phone]) .prog { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "bar bar" "cur tot"; row-gap: 2px; }
+:host([phone]) .prog .bar { grid-area: bar; height: 24px; }
+:host([phone]) .prog .cur { grid-area: cur; text-align: left; }
+:host([phone]) .prog .tot { grid-area: tot; text-align: right; }
+:host([phone]) .prog .tc { min-width: 0; font-size: 15px; color: rgba(255, 255, 255, .7); }
+:host([phone]) .bar::before, :host([phone]) .bar .fill { height: 5px; margin-top: -2.5px; border-radius: 3px; }
+:host([phone]) .bar .fill { background: #fff; }
+:host([phone]) .bar .knob { width: 18px; height: 18px; margin: -9px 0 0 -9px; opacity: 1; }
+:host([phone]) .btns { width: 100%; justify-content: space-between; gap: 0; margin-bottom: 6px; }
+:host([phone]) .ctl .pp { width: 86px; height: 86px; }
+:host([phone]) .ctl .pp svg { width: 36px; height: 36px; }
+:host([phone]) .ctl .pv, :host([phone]) .ctl .nx { width: 56px; height: 56px; opacity: 1; }
+:host([phone]) .ctl .pv svg, :host([phone]) .ctl .nx svg { width: 38px; height: 38px; }
+:host([phone]) .ctl .sh, :host([phone]) .ctl .rp { width: 48px; height: 48px; margin: 0 -6px; color: rgba(255, 255, 255, .85); }
+:host([phone]) .ctl .sh svg, :host([phone]) .ctl .rp svg { width: 30px; height: 30px; }
+:host([phone]) .ext { order: 3; justify-self: auto; justify-content: space-between; width: 100%; margin-top: 18px; padding: 0 4px; }
+:host([phone]) .ctl .ext button { width: 52px; height: 52px; color: rgba(255, 255, 255, .85); }
+:host([phone]) .ctl .ext button svg { width: 30px; height: 30px; }
+:host([phone]) .ctl .ext button.on::after { display: none; }
+:host([phone]) .ctl .ext button.on, :host([phone]) .ctl .ext button.cb.away { color: #1ed760; }
+/* full screen on the phone: no top bar or bottom row, a small exit button, a bigger song title, a glassy play button */
+:host([phone][fs]) .fsx {
+  display: grid; position: absolute; z-index: 3; top: calc(16px + var(--c3d-safe-top, 0px)); right: 18px; width: 54px; height: 54px; border-radius: 14px;
+  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .14); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  transition: opacity .25s ease, visibility 0s;
+}
+:host([phone][fs]:not([ctl])) .fsx { opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s; }
+.fsx svg { width: 26px; height: 26px; fill: #fff; }
+:host([phone][fs]) .ext { display: none; }
+:host([phone][fs]) .ctl { padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px)); }
+:host([phone][fs]) .np .art { display: none; }
+:host([phone][fs]) .np .ti { font-size: 30px; }
+:host([phone][fs]) .np .ar { font-size: 22px; margin-top: 4px; }
+:host([phone][fs]) .np .dev { width: max-content; max-width: 100%; margin-top: 10px; padding: 5px 10px; border-radius: 8px; background: rgba(30, 215, 96, .13); }
+:host([phone][fs]) .ctl .pp { background: rgba(255, 255, 255, .13); color: #fff; border: 1px solid rgba(255, 255, 255, .22); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* sheets on the phone: the bottom buttons stay usable (the controls sit above the sheets; the song row and the
+   progress / play buttons hide while a sheet is open) */
+:host([phone][view="queue"]) .ctl, :host([phone][view="connect"]) .ctl { z-index: 6; }
+:host([phone][view="queue"]) .np, :host([phone][view="queue"]) .mid, :host([phone][view="connect"]) .np, :host([phone][view="connect"]) .mid { visibility: hidden; }
+:host([phone]) .qdim { bottom: var(--c3d-nav-h, 0px); }
+:host([phone]) .qp { left: 0; right: 0; border-radius: 24px 24px 0 0; border: 0; border-top: 1px solid rgba(255, 255, 255, .1); }
+:host([phone]) .qp.qu { top: calc(8px + var(--c3d-safe-top, 0px)); bottom: var(--c3d-nav-h, 0px); height: auto; background: rgba(22, 22, 22, .96); }
+:host([phone]) .qp.cp { bottom: var(--c3d-nav-h, 0px); height: min(68%, calc(100% - var(--c3d-nav-h, 0px) - 40px)); background: rgba(30, 30, 30, .96); }
+:host([phone]) .qu .tabs, :host([phone]) .qu .qx { display: none; }
+:host([phone]) .qu .qh { padding: 20px 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+:host([phone]) .qtop { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; align-items: center; flex: 1; }
+.qtop .qdn { width: 48px; height: 48px; }
+.qtop .qdn svg { width: 28px; height: 28px; fill: #fff; }
+.qtop .qtt { text-align: center; min-width: 0; }
+.qtop .qt1 { display: block; color: #fff; font: 700 16px/1.4 var(--t); text-transform: uppercase; letter-spacing: .08em; }
+.qtop .qt2 { display: block; color: rgba(255, 255, 255, .65); font: 500 14px/1.4 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qtop .qclr { justify-self: end; padding: 8px 6px; color: rgba(255, 255, 255, .78); font: 600 15px/1.2 var(--t); }
+.qtop .qclr[hidden] { display: none; }
+/* queue songs as little cassettes: the cover is the label */
+:host([phone]) .ql .row .art, .npc .art {
+  position: relative; width: 66px; height: 42px; border-radius: 5px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .28);
+  background: linear-gradient(#e9e1c9, #e9e1c9) 7% 10% / 86% 32% no-repeat, linear-gradient(160deg, #3b3b3b, #121212);
+}
+:host([phone]) .ql .row .art img, .npc .art img { position: absolute; left: 7%; top: 10%; width: 86%; height: 32%; object-fit: cover; border-radius: 2px; }
+:host([phone]) .ql .row .art::before, :host([phone]) .ql .row .art::after, .npc .art::before, .npc .art::after {
+  content: ""; position: absolute; top: 48%; width: 26%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, rgba(15, 15, 15, .95) 0 28%, #e6e6e6 31% 58%, rgba(0, 0, 0, .35) 61% 100%);
+}
+:host([phone]) .ql .row .art::before, .npc .art::before { left: 14%; }
+:host([phone]) .ql .row .art::after, .npc .art::after { right: 14%; }
+:host([phone]) .ql { padding: 4px 0 12px; }
+:host([phone]) .ql .row { gap: 16px; padding: 9px 20px; border-radius: 0; }
+:host([phone]) .ql .row:first-of-type { background: rgba(255, 255, 255, .06); }
+:host([phone]) .ql .row .tx { flex: 1; }
+:host([phone]) .ql .row .ti { font-size: 18px; }
+:host([phone]) .ql .row .ar { font-size: 15px; }
+.ql .row .du { flex: none; color: rgba(255, 255, 255, .65); font: 500 15px/1 var(--t); font-variant-numeric: tabular-nums; }
+.npc { display: flex; align-items: center; gap: 18px; margin: 16px 16px 6px; padding: 16px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .05); }
+.npc .art { flex: none; width: 140px; height: 90px; border-radius: 8px; }
+.npc .tx { min-width: 0; }
+.npc .k { color: rgba(255, 255, 255, .65); font: 600 13px/1.4 var(--t); text-transform: uppercase; letter-spacing: .06em; }
+.npc .ti { color: #fff; font: 700 24px/1.25 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.npc .ar { color: rgba(255, 255, 255, .7); font: 500 18px/1.35 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.npc .st { display: flex; align-items: center; gap: 6px; margin-top: 12px; color: rgba(255, 255, 255, .65); font: 500 15px/1.3 var(--t); }
+.npc .st.on { color: #1ed760; }
+.npc .st .tm { color: rgba(255, 255, 255, .65); }
+.nxh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 20px 8px; }
+.nxh h3 { margin: 0; color: #fff; font: 700 16px/1.3 var(--t); text-transform: uppercase; letter-spacing: .04em; }
+.nxh h3 span { color: rgba(255, 255, 255, .6); font-weight: 500; text-transform: none; letter-spacing: 0; }
+.nxs { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border: 0; background: none; color: rgba(255, 255, 255, .75); font: 500 16px/1 var(--t); cursor: pointer; }
+.nxs svg { width: 20px; height: 20px; fill: currentColor; }
+.nxs.on { color: #1ed760; }
+/* little live bars (Playing): move while the music plays */
+.eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.eq i { width: 2.5px; height: 40%; border-radius: 1px; background: currentColor; }
+.eq.on i { animation: c3d-eq .9s ease-in-out infinite alternate; }
+.eq i:nth-child(2) { animation-delay: -.3s; } .eq i:nth-child(3) { animation-delay: -.6s; } .eq i:nth-child(4) { animation-delay: -.15s; }
+@keyframes c3d-eq { from { height: 25%; } to { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { .eq.on i { animation: none; height: 70%; } }
+/* the queue sheet's mini player */
+:host([phone]) .qmini { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; position: relative; flex: none;
+  padding: 12px 18px 16px; border-top: 1px solid rgba(255, 255, 255, .1); background: rgba(18, 18, 18, .98); }
+.qmini .art { width: 60px; height: 60px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .1); }
+.qmini .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.qmini .ti { color: #fff; font: 600 18px/1.3 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qmini .ar { color: rgba(255, 255, 255, .65); font: 500 15px/1.3 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qmini button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+.qmini button svg { width: 26px; height: 26px; fill: currentColor; }
+.qmini .mpp { background: #fff; color: #000; width: 42px; height: 42px; }
+.qmini .mpp svg { width: 20px; height: 20px; }
+.qmini .mpp .ic-pause { display: none; } .qmini .mpp.on .ic-play { display: none; } .qmini .mpp.on .ic-pause { display: block; }
+.qmini button[disabled] { opacity: .35; }
+.qmini .mbar { position: absolute; left: 92px; right: 18px; bottom: 8px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .25); --f: 0; }
+.qmini .mbar i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--f) * 100%); border-radius: 2px; background: #fff; }
+/* Connect sheet on the phone */
+:host([phone]) .cp .qh { padding: 24px 14px 6px 22px; }
+:host([phone]) .cp .cic { display: grid; place-items: center; width: 34px; height: 34px; color: #fff; }
+:host([phone]) .cp .cic svg { width: 32px; height: 32px; fill: currentColor; }
+:host([phone]) .cp .ttl { font-size: 26px; }
+:host([phone]) .cp .qx { width: 48px; height: 48px; background: rgba(255, 255, 255, .1); color: #fff; }
+:host([phone]) .cp .ql h4 { margin: 20px 22px 10px; color: rgba(255, 255, 255, .6); font: 600 14px/1.3 var(--t); text-transform: uppercase; letter-spacing: .06em; }
+:host([phone]) .cp .row.dev { gap: 18px; padding: 12px 22px; }
+:host([phone]) .cp .row.dev .tx { flex: 1; }
+:host([phone]) .cp .row.dev .ti { font-size: 20px; }
+:host([phone]) .cp .row.dev .ar { font-size: 16px; }
+:host([phone]) .cp .row.dev.cur .ar { font-size: 15px; }
+:host([phone]) .cp .row.dev.cur { margin: 0 12px; padding: 14px 18px; border-radius: 14px; background: rgba(30, 215, 96, .16); }
+:host([phone]) .cp .row.dev.cur .ic, :host([phone]) .cp .row.dev.cur .ar, :host([phone]) .cp .row.dev.cur .end { color: #1ed760; }
+:host([phone]) .cp .row.dev.cur .ti { color: #fff; }
+:host([phone]) .cp .row.dev.cur .ic { width: 44px; height: 44px; border-radius: 10px; background: rgba(30, 215, 96, .18); }
+.cp .row.dev .end { flex: none; display: flex; align-items: center; gap: 12px; color: rgba(255, 255, 255, .6); }
+.cp .row.dev .end svg { width: 24px; height: 24px; fill: currentColor; }
+.cp .row.dev .end .eq { height: 20px; }
+.cp .row.dev .end .eq i { width: 3px; }
+:host([phone]) .cfoot { display: flex; align-items: center; gap: 14px; flex: none; padding: 14px 22px 18px; border-top: 1px solid rgba(255, 255, 255, .1); }
+.cfoot .cvs { flex: 1; min-width: 0; }
+.cfoot .vol { gap: 12px; }
+.cfoot .vol .vb { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.cfoot .vol .vb svg { width: 26px; height: 26px; fill: currentColor; }
+.cfoot .vol .vbar { flex: 1; width: auto; }
+.cfoot .vol .vbar .fill { background: #1ed760; }
+.cfoot .vol .vbar .knob { opacity: 1; width: 22px; height: 22px; margin: -11px 0 0 -11px; }
+.cfoot .pct { flex: none; min-width: 44px; color: rgba(255, 255, 255, .75); font: 500 16px/1 var(--t); font-variant-numeric: tabular-nums; text-align: right; }
+.cfoot .pct[hidden] { display: none; }
+/* lyrics on the phone: the cassette small at the top, the lyrics between it and the song row */
+:host([phone]) .lyv { left: 0; top: var(--c3d-lyv-top, 30%); }
+:host([phone]) .lyv .sc { padding: 6px 26px calc(var(--c3d-ctl-h, 300px) + 30px);
+  --fade: linear-gradient(transparent, #000 6%, #000 calc(100% - var(--c3d-ctl-h, 300px) - 70px), transparent calc(100% - var(--c3d-ctl-h, 300px) - 14px)); }
+:host([phone]) .lyv .ln { font-size: 27px; line-height: 1.3; margin-bottom: .35em; }
+:host([phone]) .lyv .ln.past { color: rgba(255, 255, 255, .55); }
+:host([phone]) .lyv .ln.cur { color: #fff; text-shadow: 0 0 18px rgba(255, 255, 255, .25); }
+:host([phone]) .lyv.synced::before { content: "Lyrics synced to song"; position: absolute; z-index: 1; top: -4px; right: 22px; color: rgba(255, 255, 255, .55); font: 500 12px/1 var(--t); }
+:host([phone][view="lyrics"]) .np .art { width: 64px; height: 64px; }
+:host([phone][view="lyrics"]) .np .ti { font-size: 21px; }
+:host([phone][view="lyrics"]) .np .ar { font-size: 17px; }
+:host([phone][view="lyrics"]) .np { margin-bottom: 12px; }
+:host([phone][view="lyrics"]) .ctl .pp { width: 72px; height: 72px; }
+:host([phone][view="lyrics"]) .ext { margin-top: 12px; }
 `;
 
   const CARD_HTML = `
     <style>${CARD_CSS}</style>
     <ha-card>
       <canvas id="tape" tabindex="0" role="img"></canvas>
+      <header class="top"><button class="tdn" type="button" aria-label="Back">${svgIcon('chevDown')}</button><div class="tt"><span class="t1"></span><span class="t2"></span></div><button class="more" type="button" aria-label="More" aria-haspopup="menu">${svgIcon('more')}</button></header>
+      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="recent">Recently played</button><button type="button" role="menuitem" data-act="fs">Full screen</button></div>
+      <button class="fsx" type="button" aria-label="Exit full screen">${svgIcon('fsOff')}</button>
       <div class="ctl" role="toolbar" aria-label="Playback controls">
         <div class="np"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti">Not playing</div><div class="ar"></div><div class="q" hidden>Lossless</div><div class="dev" hidden></div></div></div>
         <div class="mid">
@@ -3408,10 +3908,12 @@ ha-card {
       <aside class="qp cp" aria-label="Connect to a device">
         <div class="qh">
           <div class="grip" aria-hidden="true"></div>
+          <span class="cic" aria-hidden="true">${svgIcon('connect')}</span>
           <h2 class="ttl">Connect</h2>
           <button class="qx" type="button" aria-label="Close Connect">${svgIcon('close')}</button>
         </div>
         <div class="ql"></div>
+        <div class="cfoot"><div class="cvs"></div><span class="pct"></span></div>
       </aside>
       <aside class="qp qu" aria-label="Queue">
         <div class="qh">
@@ -3421,8 +3923,13 @@ ha-card {
             <button class="tab" type="button" role="tab" data-tab="recent" aria-selected="false">Recently played</button>
           </div>
           <button class="qx" type="button" aria-label="Close queue">${svgIcon('close')}</button>
+          <div class="qtop"><button class="qdn" type="button" aria-label="Close queue">${svgIcon('chevDown')}</button><div class="qtt"><span class="qt1">Queue</span><span class="qt2"></span></div><button class="qclr" type="button" hidden>Clear all</button></div>
         </div>
         <div class="ql"></div>
+        <div class="qmini"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti"></div><div class="ar"></div></div>
+          <button class="mpp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+          <button class="mnx" type="button" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM5 5.5v13a.5.5 0 0 0 .78.42l8.72-6.5a.5.5 0 0 0 0-.84L5.78 5.08A.5.5 0 0 0 5 5.5z"/></svg></button>
+          <div class="mbar"><i></i></div></div>
       </aside>
       <div class="lyr" aria-hidden="true"></div>
       <main class="stage">
@@ -3451,6 +3958,7 @@ ha-card {
     color_from_art: ['Colours from the cover', ''],
     label_from_track: ['Song on the label', ''],
     page_fullscreen: ['Full screen on iPhone', 'Hides the Home Assistant header'],
+    phone_layout: ['Phone layout', 'Spotify-style screen on a phone held upright'],
     source: ['Source', ''],
     height: ['Height', 'Outside panel views, e.g. 460px'],
     label_a: ['Label side A', 'Shown when nothing plays'],
@@ -3460,7 +3968,7 @@ ha-card {
     cover_desktop: ['Cover the M3 desktop icons', 'M3 RetroBoot panel views'],
   };
   // The true / false options the editor shows (default on).
-  const EDITOR_TOGGLES = ['extra_buttons', 'lyrics', 'color_from_art', 'label_from_track', 'page_fullscreen'];
+  const EDITOR_TOGGLES = ['extra_buttons', 'lyrics', 'color_from_art', 'label_from_track', 'page_fullscreen', 'phone_layout'];
 
   // The ha-form layout: player, controls, toggles, then an Advanced fold (source, sizes, labels, Connect lists).
   // ipod / webamp sources and the desktop option appear only when M3's add-on is loaded.

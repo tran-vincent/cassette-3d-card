@@ -20,7 +20,7 @@ Around it sit Spotify-style controls: a progress bar, shuffle and repeat, volume
 - **Queue**: Now playing and, for Music Assistant players, the songs coming up next. A *Recently played* tab remembers songs played in this browser.
 - **Connect**: pick which player the card shows. While Music Assistant plays, picking a speaker moves the music there.
 - **Full screen**: the browser's own full screen, or on iPhone, hides Home Assistant's header.
-- **Phone layout**: the queue becomes a sheet that slides up, and lyrics replace the cassette.
+- **Phone layout**, Spotify style: big controls, a queue sheet with the songs as little cassettes, a Connect sheet with the volume, and lyrics under a small cassette.
 - **Visual editor** with a media player picker. No YAML needed.
 
 ## Install
@@ -64,6 +64,7 @@ All options are optional and can be set in the visual editor.
 | `label_from_track` | `true` | Label shows the song; `false` keeps `label_a` / `label_b` |
 | `label_a`, `label_b` | `Your mixtape (Side A/B)` | Label text when nothing plays |
 | `page_fullscreen` | `true` | On iPhone, full screen hides Home Assistant's header |
+| `phone_layout` | `true` | Spotify-style layout on a phone held upright; `false` keeps the simpler one |
 | `source` | `auto` | `auto`, `entity`, or `always` (the tape always spins, no player) |
 | `height` | `460px` | Card height outside panel views |
 | `connect_include` | none | Players to always list in Connect |
