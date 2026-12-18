@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.17, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.18, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -632,6 +632,8 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.18) .................. desktop turntable stays above the controls with a panel open (_placeTn);
+ *                              ⋯ (.dmore) and its menu move left of the queue / Connect panel
  *   (v11.17) .................. _src() holds the last song through a short idle (TRACK_HOLD_MS, _srcHold, _holdT)
  *   (v11.16, Turntable) ...... TN, TN_FINISH_KEY, TN_RPM_KEY, tnAngle(), tnFrac(), tnX(), tnY(), tnBoxStyle(), tnDots(),
  *                              tnArmSvg(), TN_HTML; card _tnFinish(), _setFinish(), _tnRpm(), _tnStill(), _setTn(),
@@ -4626,7 +4628,9 @@
       let x = 0, y = 0, rw = w, rh = h;
       // whole card (desktop player): above the controls and the lyric line
       const lyrH = this._config.lyrics === false ? 0 : E.lyr.offsetHeight || 0;
-      if (f) { x = f.x * w; y = f.y * h; rw = f.w * w; rh = f.h * h; } else rh = Math.max(h * 0.5, h - (E.ctl.offsetHeight || 0) * 0.85 - lyrH);
+      const above = Math.max(h * 0.5, h - (E.ctl.offsetHeight || 0) * 0.85 - lyrH); // v11.18: room above the controls
+      if (f) { x = f.x * w; y = f.y * h; rw = f.w * w; rh = f.h * h; } else rh = above;
+      if (!small) rh = Math.min(rh, above - y); // v11.18: desktop panels (queue, Connect, lyrics) keep it above the controls too
       const pad = Math.min(rw, rh) * (small ? 0.035 : 0.07);
       const aw = rw - 2 * pad, ah = (rh - 2 * pad) / (small ? 1 : 0.94);
       const bw = Math.max(60, Math.min(aw, ah * TN.W / TN.H)), bh = bw * TN.H / TN.W;
@@ -6305,6 +6309,9 @@ ha-card {
 .dmore svg { width: 24px; height: 24px; fill: currentColor; }
 .dmore:focus-visible { outline: 2px solid #fff; outline-offset: 2px; opacity: 1; visibility: visible; }
 :host(:not([phone]):not([land])) .menu { top: calc(66px + var(--c3d-safe-top, 0px)); right: 16px; }
+/* v11.18: with the queue or Connect panel open, the ⋯ button and its menu sit left of the panel (not over its ✕) */
+:host(:not([phone]):not([land])[view="queue"]) .dmore, :host(:not([phone]):not([land])[view="connect"]) .dmore,
+:host(:not([phone]):not([land])[view="queue"]) .menu, :host(:not([phone]):not([land])[view="connect"]) .menu { right: calc(var(--c3d-qw, 340px) + 28px); }
 @media (prefers-reduced-motion: reduce) { .tn-bub, .tn-dots { transition: none; } }
 `;
 
