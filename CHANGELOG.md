@@ -7,6 +7,8 @@
 - Sideways on a phone the card now covers the empty strips Home Assistant leaves beside the notch, and everything gets a size smaller on short screens so nothing is squeezed.
 - Lyrics on a phone show one line at a time under the cassette. The expand button (or a tap on the line) opens full-screen lyrics in the cover's colour, with the progress bar, play / pause and Share.
 - Tape Recorder theme for phones (⋯ menu, or `theme: tape_recorder`): the cassette in a deck window, VU meters, LED level meters, a tape counter, a STEREO lamp and piano keys. RECORD turns shuffle on or off, REW / FF skip songs on a tap and wind through the song while held, PLAY / PAUSE / STOP control the player, and EJECT opens Connect.
+- On short phone screens the lyric line shrinks to fit instead of being cut off, and the cassette above it gets smaller.
+- Queue cassettes: the cover now sits exactly on the cassette's label.
 - Clear all in the queue for Music Assistant.
 - iPhone full screen covers the whole screen (no strip of the header colour at the top), with the exit button at the top.
 

@@ -511,6 +511,7 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.6) .................. _fitOne() (the phone's lyric line fits its box)
  *   (v11.4, lyrics sheet) .... _flyText(), _paintOne(), _lyfColour(), _bindLyf(), _openLyf(), _closeLyf(), _renderLyf(),
  *                              _tickLyf(), _paintLyf(), _paintLyfProg(); ICONS expand
  *   (v11.2, sideways) ........ COARSE(), _setLand(), _landFrame(), _landSides() (v11.3), _share(); ICONS share
@@ -2388,8 +2389,18 @@
       ln.className = 'ln in' + (cls ? ' ' + cls : '');
       ln.textContent = text;
       box.appendChild(ln);
+      if (box === this._els.lyOne && !cls) this._fitOne(ln); // v11.6
       void ln.offsetHeight; // start from below, then let the transition run
       ln.classList.remove('in');
+    }
+
+    // v11.6: shrinks the phone's one lyric line (30px down to 18px) until it fits its box, so it never gets cut off.
+    _fitOne(ln) {
+      const H = this._els.lyOne.clientHeight;
+      if (!H) return;
+      let size = 30;
+      ln.style.fontSize = size + 'px';
+      while (ln.scrollHeight > H && size > 18) { size -= 2; ln.style.fontSize = size + 'px'; }
     }
 
     // Fixes the lyric line just above where the controls sit (their layout keeps its size while hidden).
@@ -3231,9 +3242,12 @@
       const topEl = this._fs ? E.fsx : E.top, tb = topEl.getBoundingClientRect();
       const top = Math.max(0, (tb.height ? tb.bottom - C.top : 0) + 4);
       if (this._view === 'lyrics') {
-        const ch = Math.min(h * 0.3, w * 0.6); // v11.4: bigger, now the lyrics are one line
+        // v11.4: bigger, now the lyrics are one line; v11.6: but always leaves the line ~120px (short cards)
+        const ctlH = E.ctl.offsetHeight || 300;
+        const ch = Math.max(90, Math.min(h * 0.3, w * 0.6, h - ctlH - top - 6 - 40 - 10 - 120));
         this.style.setProperty('--c3d-lyv-top', Math.round(top + ch + 6) + 'px');
-        return { x: 0.1, y: top / h, w: 0.8, h: ch / h, m: 0.32 };
+        const fw = Math.min(0.8, (ch * 4 / 3) / w); // v11.6: a smaller frame keeps its 4:3 shape, so the cassette shrinks too
+        return { x: (1 - fw) / 2, y: top / h, w: fw, h: ch / h, m: 0.32 };
       }
       const npTop = E.np.getBoundingClientRect().top - C.top;
       const avail = Math.max(h * 0.25, npTop - top - 10);
@@ -4467,7 +4481,8 @@ ha-card {
 /* queue songs as little cassettes: the cover is the label */
 :host([phone]) .ql .row .art, .npc .art {
   position: relative; width: 66px; height: 42px; border-radius: 5px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .28);
-  background: linear-gradient(#e9e1c9, #e9e1c9) 7% 10% / 86% 32% no-repeat, linear-gradient(160deg, #3b3b3b, #121212);
+  /* v11.6: 50% 14.706% = the cover's 7% / 10% (background % positions count from the box minus the label) */
+  background: linear-gradient(#e9e1c9, #e9e1c9) 50% 14.706% / 86% 32% no-repeat, linear-gradient(160deg, #3b3b3b, #121212);
 }
 :host([phone]) .ql .row .art img, .npc .art img { position: absolute; left: 7%; top: 10%; width: 86%; height: 32%; object-fit: cover; border-radius: 2px; }
 :host([phone]) .ql .row .art::before, :host([phone]) .ql .row .art::after, .npc .art::before, .npc .art::after {
@@ -4689,8 +4704,7 @@ ha-card {
 :host([phone]) .lyv .one:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 6px; }
 :host([phone]) .lyv .one .ln {
   position: absolute; left: 0; right: 0; top: 50%; margin: 0; color: #fff; font: 700 30px/1.25 var(--t); letter-spacing: -.015em;
-  text-shadow: 0 0 18px rgba(255, 255, 255, .18); text-wrap: balance; cursor: pointer;
-  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+  text-shadow: 0 0 18px rgba(255, 255, 255, .18); text-wrap: balance; cursor: pointer; max-height: 100%; overflow: hidden;
   transform: translateY(-50%); opacity: 1; transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .45s ease;
 }
 :host([phone]) .lyv .one .ln.in { transform: translateY(15%); opacity: 0; transition: none; }
