@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.4, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -102,7 +102,8 @@
  *     (green, live bars, check), "Select a device" with Wi-Fi / AirPlay icons,
  *     and the volume in the footer (.cfoot; _setPhone moves .vol there).
  *   - Lyrics: the cassette small at the top (_phoneFrame, --c3d-lyv-top), the
- *     lyrics under it, then the song row and controls.
+ *     line being sung under it (v11.4: one line only, .one, see FULL-SCREEN
+ *     LYRICS), then the song row and controls.
  *   The cassette fits between the top bar and the song row (_phoneFrame).
  *   --c3d-nav-h is the bottom row's height (sheets stop above it). --c3d-bot
  *   lifts the controls above M3's Control Strip when it covers the card's
@@ -124,6 +125,24 @@
  *   notch on both sides (_landSides: negative margins, --c3d-padl /
  *   --c3d-padr keep the content clear), and a short card (M3's menu bar and
  *   Control Strip, @container max-height 420px) uses smaller sizes.
+ *
+ * FULL-SCREEN LYRICS (v11.4)
+ *   Phone lyrics view: only the line being sung shows, big, under the
+ *   cassette (.lyv .one, _paintOne from _lyricTick, with the same fly-in as
+ *   the line under the cassette: _flyText). Notes (loading, none, plain
+ *   lyrics) show there in small grey. The round expand button (.lyx, phone and
+ *   sideways) or a tap on the line opens the sheet (_openLyf; host attribute
+ *   "lyf", section .lyf over the whole card, z-index 14): the song and artist
+ *   at the top with a chevron to close (_closeLyf; Esc too), every line
+ *   (_renderLyf; sung white, current bright white, upcoming dark; tap a synced
+ *   line to jump there; _tickLyf follows the song unless you scrolled in the
+ *   last LYRIC_USER_MS), a progress bar with the time left (_paintLyfProg, its
+ *   own PROGRESS_MS timer while open), play / pause and Share (_paintLyf from
+ *   _syncPlayer). The colour comes from the cover (_lyfColour from _syncArt:
+ *   the cover's hue at 44% lightness, --c3d-lyf-bg; upcoming lines in a dark
+ *   shade of it, --c3d-lyf-up; violet without a cover). In iPhone page full
+ *   screen the status bar takes the sheet's colour (_themeColor). Leaving the
+ *   lyrics view or the phone layouts closes the sheet. Desktop is unchanged.
  *
  * VISUAL EDITOR AND CARD PICKER (v10, phase 4)
  *   getConfigElement() returns <cassette-3d-card-editor>, which shows Home
@@ -453,6 +472,8 @@
  *   4. The card .............. class Cassette3dCard (DOM, config, life cycle, player sync, panel fill, desktop cover, button glow)
  *   5. Styles + markup ....... CARD_CSS, CARD_HTML
  *   (v11.1) .................. _pageTop(), _themeColor()
+ *   (v11.4, lyrics sheet) .... _flyText(), _paintOne(), _lyfColour(), _bindLyf(), _openLyf(), _closeLyf(), _renderLyf(),
+ *                              _tickLyf(), _paintLyf(), _paintLyfProg(); ICONS expand
  *   (v11.2, sideways) ........ COARSE(), _setLand(), _landFrame(), _landSides() (v11.3), _share(); ICONS share
  *   (v11, phone) ............. _phoneFixed(), _setPhone(), _phoneBottom(), _phoneFrame(), _paintTop(), _paintPhone(), _bindPhone(),
  *                              _openMenu(), _closeMenu(), _clearQueue(), _paintQueueHead(), _phoneQueue(),
@@ -513,6 +534,9 @@
  *     player; LRCLIB timings can differ a little between releases of a song.
  *   - (v9) Views: el._view is cassette | lyrics | queue; el._setView('queue') opens
  *     the queue. el.hasAttribute('narrow') = phone layout (card under 600 px).
+ *   - (v11.4) Full-screen lyrics: el._openLyf() / el._closeLyf(); el.hasAttribute('lyf')
+ *     says if it is open; the colour is el.style.getPropertyValue('--c3d-lyf-bg').
+ *     The phone's one line is el._els.lyOne (dataset.t = what it shows).
  *   - Cassette in the wrong place: el._tape.setFrame(null) puts it back in the
  *     middle; el._arrange() recomputes it for the open view.
  *   - Queue empty: el._queueData(el._src()) shows what the card read; Recently
@@ -588,6 +612,7 @@
     volLow: '<path d="M3 9.5v5a1 1 0 0 0 1 1h3l4.2 3.6a.5.5 0 0 0 .8-.4V5.3a.5.5 0 0 0-.8-.4L7 8.5H4a1 1 0 0 0-1 1zM15.5 8.2a5 5 0 0 1 0 7.6l-1.3-1.5a3 3 0 0 0 0-4.6z"/>',
     volOff: '<path d="M3 9.5v5a1 1 0 0 0 1 1h3l4.2 3.6a.5.5 0 0 0 .8-.4V5.3a.5.5 0 0 0-.8-.4L7 8.5H4a1 1 0 0 0-1 1zM15.3 9.3l1.4-1.4 2.3 2.3 2.3-2.3 1.4 1.4-2.3 2.3 2.3 2.3-1.4 1.4-2.3-2.3-2.3 2.3-1.4-1.4 2.3-2.3z"/>',
     fsOn: '<path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/>',
+    expand: '<path d="M14 3h7v7h-2V6.41l-5.29 5.3-1.42-1.42L17.59 5H14zM3 14h2v3.59l5.29-5.3 1.42 1.42L6.41 19H10v2H3z"/>',
     fsOff: '<path d="M8 4h2v6H4V8h4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z"/>',
     close: '<path d="M5.3 6.7l1.4-1.4L12 10.6l5.3-5.3 1.4 1.4L13.4 12l5.3 5.3-1.4 1.4L12 13.4l-5.3 5.3-1.4-1.4L10.6 12z"/>',
     // v9: shuffle (two crossing arrows) and repeat (a loop; repeatOne adds a small 1 inside)
@@ -1876,7 +1901,11 @@
         np: $('.np'), shr: $('.np .shr'), micTxt: $('.ext .mic .plt'), cbTxt: $('.ext .cb .cbt'), top: $('.top'), tdn: $('.top .tdn'), t1: $('.top .t1'), t2: $('.top .t2'), more: $('.top .more'), menu: $('.menu'), fsx: $('.fsx'),
         qdn: $('.qu .qdn'), qt1: $('.qu .qt1'), qt2: $('.qu .qt2'), qclr: $('.qu .qclr'),
         qmini: $('.qmini'), mArt: $('.qmini .art img'), mTi: $('.qmini .ti'), mAr: $('.qmini .ar'), mPlay: $('.qmini .mpp'), mNext: $('.qmini .mnx'), mBar: $('.qmini .mbar'),
-        cvs: $('.cfoot .cvs'), pct: $('.cfoot .pct'), ctitle: $('.cp .ttl'), cp: $('.cp'), chead: $('.cp .qh'), cx: $('.cp .qx'), clist: $('.cp .ql'), npDev: $('.np .dev') };
+        cvs: $('.cfoot .cvs'), pct: $('.cfoot .pct'), ctitle: $('.cp .ttl'), cp: $('.cp'), chead: $('.cp .qh'), cx: $('.cp .qx'), clist: $('.cp .ql'), npDev: $('.np .dev'),
+        // v11.4: one-line phone lyrics, the expand button, and the full-screen lyrics sheet
+        lyOne: $('.lyv .one'), lyx: $('.lyv .lyx'), lyf: $('.lyf'), lfdn: $('.lyf .lfdn'), lft1: $('.lyf .lft b'), lft2: $('.lyf .lft span'),
+        lfsc: $('.lyf .lfsc'), lfl: $('.lyf .lfl'), lfp: $('.lyf .lfp'), lfbar: $('.lyf .lfp .bar'), lfcur: $('.lyf .lfp .cur'), lfrem: $('.lyf .lfp .tot'),
+        lfpp: $('.lyf .lfpp'), lfshr: $('.lyf .lfshr') };
       this._view = 'cassette'; // the view attribute is set on first connect (a constructor may not add attributes)
       this._qtab = 'queue'; this._fs = null; this._pos = null; this._progTimer = null;
       this._lyr = null; this._lyrKey = null; this._lyrPos = null; this._lyrTimer = null;
@@ -1927,6 +1956,7 @@
       if (this._ctlMode() !== 'always') this._els.ctl.classList.remove('show');
       if (this._lyrTimer) clearInterval(this._lyrTimer);
       this._lyrTimer = null;
+      if (this.hasAttribute('lyf')) this._closeLyf(); // v11.4
       document.removeEventListener('keydown', this._onKey);
       document.removeEventListener('fullscreenchange', this._onFsChange);
       document.removeEventListener('webkitfullscreenchange', this._onFsChange);
@@ -2047,9 +2077,10 @@
       if (url === this._artUrl) return;
       this._artUrl = url;
       const C = engine();
-      if (!url) { this._tape.setGlow(null, null); return; }
+      if (!url) { this._tape.setGlow(null, null); this._lyfColour(null); return; }
       C.paletteFrom(url).then((pal) => {
         if (this._artUrl !== url || !this._tape) return;
+        this._lyfColour(pal && pal.hi); // v11.4: the full-screen lyrics colour
         if (!pal) { this._tape.setGlow(null, null); return; }
         const [h, sat] = rgbToHsl(pal.hi);
         // the pen's violet is about 76% saturated at 53% lightness on a 7% ground; keep that, in the cover's hue.
@@ -2072,6 +2103,7 @@
       if (this._view === 'queue') this._renderQueue();
       if (this._view === 'connect') this._renderConnect();
       this._paintDevice(src);
+      if (this.hasAttribute('lyf')) this._paintLyf(src);
       const labels = this._labels(src);
       const key = labels.join('\n');
       if (key !== this._labelKey) {
@@ -2189,6 +2221,7 @@
         if (this._lyrTimer) { clearInterval(this._lyrTimer); this._lyrTimer = null; }
         this._setLyric('');
         this._renderLyrics();
+        this._renderLyf();
         return;
       }
       this._lyrPos = { pos: src.pos, at: performance.now(), playing: src.playing };
@@ -2202,6 +2235,7 @@
       if (run && !this._lyrTimer) this._lyrTimer = setInterval(() => this._lyricTick(), LYRIC_TICK_MS);
       if (!run && this._lyrTimer) { clearInterval(this._lyrTimer); this._lyrTimer = null; }
       this._renderLyrics();
+      this._renderLyf();
       this._lyricTick();
     }
 
@@ -2215,6 +2249,8 @@
         i = C.lyricIndex(L, pos);
       }
       if (this._view === 'lyrics') this._tickLyricsView(i);
+      if (this._view === 'lyrics' && this.hasAttribute('phone')) this._paintOne(i); // v11.4: one line on the phone
+      if (this.hasAttribute('lyf')) this._tickLyf(i);
       if (this._view !== 'cassette' || !L || !p || !C) { this._setLyric(''); return; }
       if (L.status === 'instrumental') { this._setLyric('♪ Instrumental'); return; }
       if (L.status !== 'synced' || p.pos == null) { this._setLyric(''); return; }
@@ -2226,15 +2262,22 @@
     _setLyric(text) {
       const box = this._els.lyr;
       if (this._els.micTxt && text !== box.dataset.t) this._els.micTxt.textContent = text;
-      if (box.dataset.t === text) return;
-      box.dataset.t = text;
+      this._flyText(box, text);
+    }
+
+    // v11.4: puts `text` in a one-line lyric box (the line under the cassette, or the phone lyrics view): the old
+    // line flies up and fades, the new one rises in. `cls` is added to the line (note: a smaller grey message).
+    _flyText(box, text, cls) {
+      const key = (cls || '') + '|' + text;
+      if (box.dataset.t === key) return;
+      box.dataset.t = key;
       box.querySelectorAll('.ln:not(.out)').forEach((old) => {
         old.classList.add('out');
         setTimeout(() => old.remove(), LYRIC_FLY_MS + 50);
       });
       if (!text) return;
       const ln = document.createElement('div');
-      ln.className = 'ln in';
+      ln.className = 'ln in' + (cls ? ' ' + cls : '');
       ln.textContent = text;
       box.appendChild(ln);
       void ln.offsetHeight; // start from below, then let the transition run
@@ -2447,10 +2490,12 @@
       // a tap anywhere else shows or hides the controls (the lyrics cover the cassette's tap area)
       ['wheel', 'touchmove', 'pointerdown'].forEach((n) => E.lyvScroll.addEventListener(n, () => { this._lyvUser = performance.now(); }, { passive: true }));
       E.lyv.addEventListener('click', (e) => {
+        if (e.target.closest('.one, .lyx')) { e.stopPropagation(); this._openLyf(); return; } // v11.4
         const ln = e.target.closest('.ln[data-t]');
         if (ln) { this._seekSeconds(+ln.dataset.t); this._lyvUser = 0; return; }
         this._toggleControls();
       });
+      this._bindLyf(); // v11.4: full-screen lyrics
       // the browser's own full screen ended (Esc, swipe, back button)
       this._onFsChange = () => { const el = document.fullscreenElement || document.webkitFullscreenElement; if (this._fs === 'api' && el !== this) this._exitFs(); };
       this._onKey = (e) => this._key(e);
@@ -2509,6 +2554,7 @@
       E.bar.setAttribute('aria-valuetext', `${cur} of ${tot}`);
       // v11 phone: the queue's mini player bar and the Now playing card's times
       if (E.mBar) E.mBar.style.setProperty('--f', has ? Math.max(0, Math.min(1, pos / P.dur)).toFixed(4) : 0);
+      if (this.hasAttribute('lyf')) this._paintLyfProg(); // v11.4
       const st = this._view === 'queue' && E.qlist.querySelector('.npc .tm');
       if (st) { const t = has ? ` · ${cur} / ${tot}` : ''; if (st.textContent !== t) st.textContent = t; }
     }
@@ -2678,7 +2724,7 @@
       if (on) {
         if (this._tcWas == null) this._tcWas = m.getAttribute('content') || '';
         // (called again as the cover colour fades, so the bar follows it)
-        m.setAttribute('content', this._els.card.style.background || 'rgb(18,16,22)');
+        m.setAttribute('content', (this.hasAttribute('lyf') && this._lyfBg) || this._els.card.style.background || 'rgb(18,16,22)'); // v11.4: the lyrics sheet's colour
       } else if (this._tcWas != null) { m.setAttribute('content', this._tcWas); this._tcWas = null; }
     }
 
@@ -2717,6 +2763,7 @@
       else if ((k === 'l' || k === 'L') && this._config.lyrics !== false && this._config.extra_buttons !== false) this._setView(this._view === 'lyrics' ? 'cassette' : 'lyrics');
       else if ((k === 'q' || k === 'Q') && this._config.extra_buttons !== false) this._setView(this._view === 'queue' ? 'cassette' : 'queue');
       else if (k === ' ') { if (t && t.tagName === 'BUTTON') return; this._control('play'); }
+      else if (k === 'Escape' && this.hasAttribute('lyf')) this._closeLyf(); // v11.4
       else if (k === 'Escape') { if (this._view !== 'cassette') this._setView('cassette'); else if (this._fs === 'page') this._exitFs(); else return; }
       else return;
       e.preventDefault();
@@ -2727,6 +2774,7 @@
     _setView(v) {
       if (v === 'lyrics' && this._config.lyrics === false) v = 'cassette';
       const was = this._view;
+      if (v !== 'lyrics' && this.hasAttribute('lyf')) this._closeLyf(); // v11.4
       this._view = v;
       this.setAttribute('view', v);
       const E = this._els;
@@ -2736,7 +2784,7 @@
       if (v === 'connect') { this._csig = null; this._renderConnect(); this._showControls(this._input); }
       E.lyv.inert = v !== 'lyrics'; E.lyv.setAttribute('aria-hidden', v !== 'lyrics');
       if (v === 'queue') { this._qsig = null; this._renderQueue(); this._showControls(this._input); }
-      if (v === 'lyrics' && was !== 'lyrics') { this._lyvKey = null; this._lyvUser = 0; this._renderLyrics(); }
+      if (v === 'lyrics' && was !== 'lyrics') { this._lyvKey = null; this._lyvUser = 0; delete this._els.lyOne.dataset.t; this._renderLyrics(); }
       this._arrange();
       this._lyricTick();
       this._paintTop();
@@ -2755,6 +2803,7 @@
       // v11.2: a phone held sideways (touch screen, short and wide card): cassette left, song and controls right
       const land = !phone && h < 560 && w > h * 1.3 && this._config.phone_layout !== false && COARSE();
       if (land !== this.hasAttribute('land')) this._setLand(land);
+      if (!phone && !land && this.hasAttribute('lyf')) this._closeLyf(); // v11.4: the sheet is for phones only
       const ctlH = this._els.ctl.offsetHeight || 0;
       const qw = Math.round(Math.min(380, Math.max(300, w * 0.3)));
       this.style.setProperty('--c3d-qw', qw + 'px');
@@ -3064,7 +3113,7 @@
       const topEl = this._fs ? E.fsx : E.top, tb = topEl.getBoundingClientRect();
       const top = Math.max(0, (tb.height ? tb.bottom - C.top : 0) + 4);
       if (this._view === 'lyrics') {
-        const ch = Math.min(h * 0.25, w * 0.5);
+        const ch = Math.min(h * 0.3, w * 0.6); // v11.4: bigger, now the lyrics are one line
         this.style.setProperty('--c3d-lyv-top', Math.round(top + ch + 6) + 'px');
         return { x: 0.1, y: top / h, w: 0.8, h: ch / h, m: 0.32 };
       }
@@ -3463,6 +3512,138 @@
       const top = el.offsetTop - sc.clientHeight * 0.33 + el.offsetHeight / 2;
       const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       sc.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+    }
+
+    // ---------- v11.4: one-line lyrics on the phone, full-screen lyrics sheet ----------
+
+    // Phone lyrics view: shows only the line being sung (or a short note) in the box under the cassette.
+    _paintOne(i) {
+      const L = this._lyr, box = this._els.lyOne;
+      if (!this._lyrKey) return this._flyText(box, 'Play a song to see its lyrics.', 'note');
+      if (!L) return this._flyText(box, 'Loading lyrics…', 'note');
+      if (L.status === 'instrumental') return this._flyText(box, '♪ Instrumental', 'note');
+      if (L.status === 'plain') return this._flyText(box, "These lyrics aren't synced to the song. Tap to read them.", 'note');
+      if (L.status !== 'synced') return this._flyText(box, L.status === 'error' ? "Couldn't load lyrics right now." : "Couldn't find lyrics for this song.", 'note');
+      const t = i >= 0 ? String(L.lines[i].text || '').trim() : '';
+      this._flyText(box, t || '♪');
+    }
+
+    // Sets the full-screen lyrics colours from the cover's main colour (Spotify style: a strong mid colour, upcoming
+    // lines in a dark shade of it); null gives the card's violet. Sets --c3d-lyf-bg and --c3d-lyf-up.
+    _lyfColour(rgb) {
+      const [h, sat] = rgb ? rgbToHsl(rgb) : [270, 1];
+      const strength = Math.min(1, sat / 0.25); // a grey cover stays grey
+      const bg = hslToRgb(h, 0.06 + 0.66 * strength, strength > 0.3 ? 0.44 : 0.34);
+      const up = mixRgb(bg, [0, 0, 0], 0.72);
+      this._lyfBg = `rgb(${bg.join(',')})`;
+      this.style.setProperty('--c3d-lyf-bg', this._lyfBg);
+      this.style.setProperty('--c3d-lyf-up', `rgb(${up.join(',')})`);
+      if (this.hasAttribute('lyf') && this._fs === 'page') this._themeColor(true);
+    }
+
+    // Wires the full-screen lyrics sheet: close, play / pause, share, the progress bar, scrolling and line taps.
+    _bindLyf() {
+      const E = this._els;
+      const on = (el, fn) => el.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
+      E.lyOne.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._openLyf(); } });
+      on(E.lfdn, () => this._closeLyf());
+      on(E.lfpp, () => { this._control('play'); });
+      on(E.lfshr, () => this._share());
+      this._bindBar(E.lfbar, (f, done, step) => this._seekTo(f, done, step));
+      ['wheel', 'touchmove', 'pointerdown'].forEach((n) => E.lfsc.addEventListener(n, () => { this._lyfUser = performance.now(); }, { passive: true }));
+      on(E.lfl, (e) => { const ln = e.target.closest('.ln[data-t]'); if (ln) { this._seekSeconds(+ln.dataset.t); this._lyfUser = 0; } });
+      E.lyf.addEventListener('click', (e) => e.stopPropagation());
+    }
+
+    // Opens the full-screen lyrics sheet over the card (phone, upright or sideways).
+    _openLyf() {
+      if (!(this.hasAttribute('phone') || this.hasAttribute('land')) || this.hasAttribute('lyf')) return;
+      const E = this._els;
+      this.toggleAttribute('lyf', true);
+      E.lyf.inert = false; E.lyf.setAttribute('aria-hidden', 'false');
+      this._lyfKey = null; this._lyfIdx = -2; this._lyfUser = 0;
+      this._renderLyf();
+      this._paintLyf();
+      this._paintLyfProg();
+      if (!this._lyfTimer) this._lyfTimer = setInterval(() => this._paintLyfProg(), PROGRESS_MS);
+      if (this._fs === 'page') this._themeColor(true);
+      this._lyricTick();
+    }
+
+    // Closes the full-screen lyrics sheet (back to the lyrics view).
+    _closeLyf() {
+      const E = this._els;
+      this.removeAttribute('lyf');
+      E.lyf.inert = true; E.lyf.setAttribute('aria-hidden', 'true');
+      if (this._lyfTimer) { clearInterval(this._lyfTimer); this._lyfTimer = null; }
+      if (this._fs === 'page') this._themeColor(true);
+    }
+
+    // Draws every line of the song in the sheet (synced lines can be tapped), plain text, or a short note.
+    _renderLyf() {
+      if (!this.hasAttribute('lyf')) return;
+      const L = this._lyr, E = this._els;
+      const key = `${this._lyrKey || ''}|${L ? L.status : 'loading'}`;
+      if (key === this._lyfKey) return;
+      this._lyfKey = key; this._lyfIdx = -2;
+      E.lfl.textContent = '';
+      E.lfl.classList.toggle('plain', !!(L && L.status === 'plain'));
+      const note = (t) => { const d = document.createElement('p'); d.className = 'note'; d.textContent = t; E.lfl.appendChild(d); };
+      if (!this._lyrKey) { note('Play a song to see its lyrics.'); return; }
+      if (!L) { note('Loading lyrics…'); return; }
+      if (L.status === 'instrumental') { note('♪ Instrumental'); return; }
+      if (L.status !== 'synced' && L.status !== 'plain') { note(L.status === 'error' ? "Couldn't load lyrics right now." : "Couldn't find lyrics for this song."); return; }
+      if (L.status === 'plain') note("These lyrics aren't synced to the song.");
+      L.lines.forEach((ln) => {
+        const d = document.createElement('div'); d.className = 'ln';
+        d.textContent = String(ln.text || '').trim() || '♪';
+        if (L.status === 'synced') d.dataset.t = ln.t;
+        E.lfl.appendChild(d);
+      });
+      E.lfsc.scrollTop = 0;
+    }
+
+    // Sheet: sung lines white, the current line bright white, upcoming lines dark; keeps the current line about a
+    // third of the way down unless you scrolled yourself a moment ago.
+    _tickLyf(i) {
+      if (i === this._lyfIdx) return;
+      this._lyfIdx = i;
+      const lines = this._els.lfl.querySelectorAll('.ln[data-t]');
+      lines.forEach((el, k) => { el.classList.toggle('cur', k === i); el.classList.toggle('past', k < i); });
+      if (i < 0 || performance.now() - (this._lyfUser || 0) < LYRIC_USER_MS) return;
+      const el = lines[i], sc = this._els.lfsc;
+      if (!el) return;
+      const top = el.offsetTop - sc.clientHeight * 0.3 + el.offsetHeight / 2;
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      sc.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+    }
+
+    // Sheet header (title, artist), play / pause and Share follow the song.
+    _paintLyf(src) {
+      const E = this._els;
+      if (src === undefined) src = this._src();
+      const has = !!(src && src.hasTrack), playing = !!(src && src.playing);
+      const t = has ? src.title : 'Not playing', a = has ? src.artist || '' : '';
+      if (E.lft1.textContent !== t) E.lft1.textContent = t;
+      if (E.lft2.textContent !== a) E.lft2.textContent = a;
+      E.lfpp.classList.toggle('on', playing);
+      E.lfpp.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+      E.lfpp.disabled = !src || (src.caps && src.caps.play === false);
+      E.lfshr.hidden = !(navigator.share && has);
+    }
+
+    // Sheet progress bar: elapsed time on the left, time left ("-2:42") on the right.
+    _paintLyfProg() {
+      const E = this._els, P = this._posNow(), has = !!(P && P.dur > 0);
+      E.lfp.classList.toggle('off', !has);
+      const pos = this._dragSeek != null ? this._dragSeek : has ? P.pos : 0;
+      E.lfbar.style.setProperty('--f', has ? Math.max(0, Math.min(1, pos / P.dur)).toFixed(4) : 0);
+      const cur = has ? fmtTime(pos) : '-:--', rem = has ? '-' + fmtTime(Math.max(0, P.dur - pos)) : '-:--';
+      if (E.lfcur.textContent !== cur) E.lfcur.textContent = cur;
+      if (E.lfrem.textContent !== rem) E.lfrem.textContent = rem;
+      E.lfbar.setAttribute('aria-valuemax', has ? Math.round(P.dur) : 0);
+      E.lfbar.setAttribute('aria-valuenow', Math.round(pos));
+      E.lfbar.setAttribute('aria-valuetext', has ? `${cur} of ${fmtTime(P.dur)}` : '');
     }
 
     // The glass button lights up as the pointer comes near, as in the pen.
@@ -4115,6 +4296,93 @@ ha-card {
   :host([land]) .top .t1 { font-size: 11px; } :host([land]) .top .t2 { font-size: 12px; }
   :host([land]) .top button { width: 40px; height: 40px; }
 }
+/* ---------- v11.4: one-line lyrics on the phone, and the full-screen lyrics sheet ----------
+   Phone lyrics view: only the line being sung, big, between the cassette and the song row (.one, filled by
+   _paintOne with the same fly-in as the line under the cassette). The expand button (.lyx) or a tap on the line
+   opens .lyf: the cover's colour (--c3d-lyf-bg), every line (sung white, upcoming dark --c3d-lyf-up), the
+   progress bar with the time left, play / pause and Share. */
+.lyv .one, .lyv .lyx { display: none; }
+:host([phone]) .lyv .sc { display: none; }
+:host([phone]) .lyv .one {
+  display: block; position: absolute; left: 26px; right: 26px; top: 40px; bottom: calc(var(--c3d-ctl-h, 300px) + 10px);
+  overflow: hidden; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
+}
+:host([phone]) .lyv .one:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 6px; }
+:host([phone]) .lyv .one .ln {
+  position: absolute; left: 0; right: 0; top: 50%; margin: 0; color: #fff; font: 700 30px/1.25 var(--t); letter-spacing: -.015em;
+  text-shadow: 0 0 18px rgba(255, 255, 255, .18); text-wrap: balance; cursor: pointer;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+  transform: translateY(-50%); opacity: 1; transition: transform .45s cubic-bezier(.2, .8, .2, 1), opacity .45s ease;
+}
+:host([phone]) .lyv .one .ln.in { transform: translateY(15%); opacity: 0; transition: none; }
+:host([phone]) .lyv .one .ln.out { transform: translateY(-120%); opacity: 0; }
+:host([phone]) .lyv .one .ln.note { font: 600 18px/1.4 var(--t); color: rgba(255, 255, 255, .7); text-shadow: none; }
+:host([phone]) .lyv .lyx, :host([land]) .lyv .lyx {
+  display: grid; place-items: center; position: absolute; z-index: 2; top: -6px; right: 18px; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+:host([land]) .lyv .lyx { top: 4px; right: 0; }
+:host([land]) .lyv .sc { padding-right: 48px; }
+.lyv .lyx svg { width: 20px; height: 20px; fill: currentColor; }
+.lyv .lyx:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:host([phone]) .lyv.synced::before { top: 8px; right: 70px; }
+
+.lyf { display: none; }
+:host([phone]) .lyf, :host([land]) .lyf {
+  display: flex; flex-direction: column; position: absolute; inset: 0; z-index: 14; overflow: hidden;
+  background: var(--c3d-lyf-bg, rgb(122, 60, 200)); color: #fff;
+  transform: translateY(100%); visibility: hidden;
+  transition: background-color .6s ease, transform .35s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .35s;
+}
+:host([lyf]) .lyf { transform: none; visibility: visible; transition: background-color .6s ease, transform .35s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+.lfh { flex: none; display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 8px; padding: calc(10px + var(--c3d-safe-top, 0px)) 14px 4px; }
+.lyf button { display: grid; place-items: center; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.lyf button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.lfh button { width: 48px; height: 48px; border-radius: 50%; }
+.lfh button svg { width: 28px; height: 28px; fill: currentColor; }
+.lft { min-width: 0; text-align: center; }
+.lft b, .lft span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lft b { font: 700 16px/1.3 var(--t); }
+.lft span { font: 500 15px/1.3 var(--t); color: rgba(255, 255, 255, .9); }
+.lfsc {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 28px 28px 45cqh;
+  --fade: linear-gradient(transparent, #000 6%, #000 90%, transparent); -webkit-mask-image: var(--fade); mask-image: var(--fade);
+}
+.lfsc::-webkit-scrollbar { display: none; }
+.lfl .ln { margin: 0 0 .55em; color: var(--c3d-lyf-up, rgba(0, 0, 0, .8)); font: 700 30px/1.22 var(--t); letter-spacing: -.015em; text-wrap: pretty; transition: color .3s ease; }
+.lfl .ln[data-t] { cursor: pointer; }
+.lfl .ln.past { color: rgba(255, 255, 255, .8); }
+.lfl .ln.cur { color: #fff; }
+.lfl.plain .ln { color: #fff; }
+.lfl .note { margin: 0 0 1em; color: rgba(255, 255, 255, .85); font: 600 18px/1.4 var(--t); }
+.lff { flex: none; padding: 4px 28px calc(max(16px, env(safe-area-inset-bottom, 0px)) + var(--c3d-bot, 0px)); }
+.lff .prog .tc { color: rgba(255, 255, 255, .8); }
+.lff .bar::before { background: rgba(255, 255, 255, .35); }
+.lff .bar .fill, .lff .bar:hover .fill, .lff .bar.drag .fill, .lff .bar:focus-visible .fill { background: #fff; }
+.lff .bar .knob { opacity: 1; }
+.lff .prog.off .bar .knob { opacity: 0; }
+.lfb { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; margin-top: 6px; }
+.lfb .lfpp { grid-column: 2; justify-self: center; width: 72px; height: 72px; border-radius: 50%; background: #fff; color: #000; transition: transform .1s ease; }
+.lfb .lfpp:active { transform: scale(.95); }
+.lfb .lfpp svg { width: 30px; height: 30px; fill: currentColor; }
+.lfb .lfpp .ic-pause { display: none; }
+.lfb .lfpp.on .ic-play { display: none; }
+.lfb .lfpp.on .ic-pause { display: block; }
+.lfb .lfpp[disabled] { opacity: .5; cursor: default; }
+.lfb .lfshr { grid-column: 3; justify-self: end; width: 48px; height: 48px; }
+.lfb .lfshr svg { width: 28px; height: 28px; fill: currentColor; }
+/* sideways: clear of the notch strips (--c3d-padl / --c3d-padr), smaller lines and button */
+:host([land]) .lfh { padding: 6px calc(14px + var(--c3d-padr, 0px)) 0 calc(14px + var(--c3d-padl, 0px)); }
+:host([land]) .lfsc { padding: 14px calc(28px + var(--c3d-padr, 0px)) 40cqh calc(28px + var(--c3d-padl, 0px)); }
+:host([land]) .lff { padding: 0 calc(28px + var(--c3d-padr, 0px)) calc(10px + var(--c3d-bot, 0px)) calc(28px + var(--c3d-padl, 0px)); }
+:host([land]) .lfl .ln { font-size: 24px; }
+:host([land]) .lfb { margin-top: 0; }
+:host([land]) .lfb .lfpp { width: 52px; height: 52px; }
+:host([land]) .lfb .lfpp svg { width: 24px; height: 24px; }
+@media (prefers-reduced-motion: reduce) {
+  :host([phone]) .lyf, :host([land]) .lyf, :host([lyf]) .lyf { transform: none; transition: visibility 0s, background-color 0s; }
+  :host([phone]) .lyv .one .ln, .lfl .ln { transition: none; }
+}
 `;
 
   const CARD_HTML = `
@@ -4144,7 +4412,7 @@ ha-card {
           <button class="fsb" type="button" aria-label="Full screen" aria-pressed="false">${svgIcon('fsOn')}</button>
         </div>
       </div>
-      <section class="lyv" aria-label="Lyrics"><div class="sc"><div class="lines"></div></div></section>
+      <section class="lyv" aria-label="Lyrics"><div class="sc"><div class="lines"></div></div><div class="one" role="button" tabindex="0" aria-label="Open full-screen lyrics" aria-live="off"></div><button class="lyx" type="button" aria-label="Full-screen lyrics">${svgIcon('expand')}</button></section>
       <div class="qdim"></div>
       <aside class="qp cp" aria-label="Connect to a device">
         <div class="qh">
@@ -4173,6 +4441,14 @@ ha-card {
           <div class="mbar"><i></i></div></div>
       </aside>
       <div class="lyr" aria-hidden="true"></div>
+      <section class="lyf" aria-label="Lyrics, full screen" aria-hidden="true" inert>
+        <header class="lfh"><button class="lfdn" type="button" aria-label="Close lyrics">${svgIcon('chevDown')}</button><div class="lft"><b></b><span></span></div><span></span></header>
+        <div class="lfsc"><div class="lfl"></div></div>
+        <footer class="lff">
+          <div class="prog lfp off"><span class="tc cur">-:--</span><div class="bar" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0"><div class="fill"></div><div class="knob"></div></div><span class="tc tot">-:--</span></div>
+          <div class="lfb"><button class="lfpp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button><button class="lfshr" type="button" aria-label="Share" hidden>${svgIcon('share')}</button></div>
+        </footer>
+      </section>
       <main class="stage">
         <div class="cta">
           <a class="g main" id="make" href="${DEFAULTS.button_url}" target="_blank" rel="noopener">
