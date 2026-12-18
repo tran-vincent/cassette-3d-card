@@ -148,7 +148,7 @@
  *   lyrics view or the phone layouts closes the sheet. Desktop is unchanged.
  *
  * TAPE RECORDER THEME (v11.5)
- *   theme: tape_recorder (or "Tape Recorder theme" in the phone ⋯ menu, kept per
+ *   theme: tape_recorder (or "Tape Recorder" in the phone ⋯ menu, kept per
  *   browser in localStorage c3d-theme, which wins over the option: _themeName,
  *   _setTheme) turns the phone layouts (upright and sideways) into a cassette
  *   deck: host attribute "deck" (_arrange → _setDeck). Desktop is unchanged.
@@ -5012,7 +5012,7 @@ ha-card {
       <div class="dkb" aria-hidden="true"><div class="dk-win"></div></div>
       <canvas id="tape" tabindex="0" role="img"></canvas>
       <header class="top"><button class="tdn" type="button" aria-label="Back">${svgIcon('chevDown')}</button><div class="tt"><span class="t1"></span><span class="t2"></span></div><button class="more" type="button" aria-label="More" aria-haspopup="menu">${svgIcon('more')}</button></header>
-      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="recent">Recently played</button><button type="button" role="menuitem" data-act="fs">Full screen</button><button type="button" role="menuitemcheckbox" aria-checked="false" data-act="theme">Tape Recorder theme</button></div>
+      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="recent">Recently played</button><button type="button" role="menuitem" data-act="fs">Full screen</button><button type="button" role="menuitemcheckbox" aria-checked="false" data-act="theme">Tape Recorder</button></div>
       <button class="fsx" type="button" aria-label="Exit full screen">${svgIcon('fsOff')}</button>
       <div class="ctl" role="toolbar" aria-label="Playback controls">
         <div class="np"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti">Not playing</div><div class="ar"></div><div class="q" hidden>Lossless</div><div class="dev" hidden></div></div><button class="shr" type="button" aria-label="Share" hidden>${svgIcon('share')}</button></div>
