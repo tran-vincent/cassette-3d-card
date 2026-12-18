@@ -14,6 +14,7 @@
 - While you drag a progress bar, a bubble above it shows the time you'll land on.
 - Home screen on phones and computers when nothing is playing (needs Music Assistant): songs you played recently, your playlists and albums, and radio. Tap one to play it on the speaker shown at the top. `home: false` turns it off.
 - Phones with Music Assistant: a Home button (top left of the player) opens the home screen any time; while a song plays, a mini player at its bottom plays / pauses and takes you back.
+- Like button (heart) next to the song: saves it to your Music Assistant favourites (uses the player's "Favorite current song" button). Home Assistant can't remove a favourite, so do that in Music Assistant.
 - Clear all in the queue for Music Assistant.
 - iPhone full screen covers the whole screen (no strip of the header colour at the top), with the exit button at the top.
 

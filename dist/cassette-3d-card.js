@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.11, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.12, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -170,6 +170,16 @@
  *   home screen at any time (_homeManual). With a song on, a mini player sticks
  *   to its bottom (_paintHomeMini: cover, title, play / pause); a tap on it goes
  *   back (_homeLeave). Starting a tile also goes back once it plays.
+ *
+ * LIKE (v11.12)
+ *   A heart next to the song (.np .lk) when a Music Assistant queue plays it
+ *   and that player has Music Assistant's "Favorite current song" button (same
+ *   device, translation_key favorite_now_playing): _likeTarget. A tap presses
+ *   it (button.press: Music Assistant adds the song to its favourites), the
+ *   heart fills green and a toast says so (_like, _toast). Whether a song is
+ *   already a favourite comes from get_queue's current item (media_item.favorite)
+ *   once per song (_paintLike). Home Assistant cannot unlike, so a liked heart
+ *   only says to remove it in Music Assistant.
  *
  * PAGE UNDER THE PHONE PLAYER (v11.7)
  *   On the phone (upright, player view, not the Tape Recorder theme or full
@@ -557,6 +567,7 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.12, like) ........... _likeTarget(), _paintLike(), _like(), _toast(); ICONS heart / heartOn
  *   (v11.11, Home button) .... _homeAvail(), _paintHomeMini(), _homeLeave()
  *   (v11.9, home) ............ _homeWanted(), _bindHome(), _paintHome(), _setHome(), _homeTarget(), _homeLoad(),
  *                              _homeDraw(), _homePlay(); HOME_KEY, HOME_TTL
@@ -712,6 +723,9 @@
 
   // Flat icons for the right-hand buttons (24 x 24, filled with the button's colour).
   const ICONS = {
+    // v11.12: the like button (outline, and filled once the song is in the favourites)
+    heart: '<path d="M12 20.3l-1.2-1.1C6 14.9 3 12.2 3 8.9 3 6.2 5.1 4 7.8 4c1.5 0 3 .7 4.2 1.9C13.2 4.7 14.7 4 16.2 4 18.9 4 21 6.2 21 8.9c0 3.3-3 6-7.8 10.3zM7.8 6C6.2 6 5 7.3 5 8.9c0 2.4 2.5 4.7 7 8.7 4.5-4 7-6.3 7-8.7C19 7.3 17.8 6 16.2 6c-1.2 0-2.4.8-2.9 1.9h-2.6C10.2 6.8 9 6 7.8 6z"/>',
+    heartOn: '<path d="M12 20.3l-1.2-1.1C6 14.9 3 12.2 3 8.9 3 6.2 5.1 4 7.8 4c1.5 0 3 .7 4.2 1.9C13.2 4.7 14.7 4 16.2 4 18.9 4 21 6.2 21 8.9c0 3.3-3 6-7.8 10.3z"/>',
     // v11.11: a house (the phone's Home button)
     home: '<path d="M12 3.2 3 10.4V21h6.5v-6h5v6H21V10.4zm7 15.8h-2.5v-6h-9v6H5v-7.6l7-5.6 7 5.6z"/>',
     // an upright microphone (capsule, yoke, stand) in the same 2 px line as the other icons
@@ -2068,6 +2082,7 @@
         pg: $('.pg'), pgs: $('.pg .pgs'), pgl: $('.pgl'), pglb: $('.pgl .pglb'), pgll: $('.pgl .pgll'), pgq: $('.pgq'), pgql: $('.pgq .pgql'),
         pgd: $('.pgd'), pgdN: $('.pgd .pgdt b'), pgdS: $('.pgd .pgdt span'),
         // v11.9: the phone home screen (Music Assistant)
+        lk: $('.np .lk'), toast: $('.toast'), // v11.12: like button and the little message under it
         home: $('.home'), hmG: $('.home .hmg'), hmP: $('.home .hmp'), hmPT: $('.home .hmp span'), hmB: $('.home .hmb'),
         hmM: $('.hmmini'), hmMI: $('.hmmini img'), hmMT: $('.hmmini .hmmt b'), hmMA: $('.hmmini .hmmt span'), hmMP: $('.hmmini .hmmpp'),
         // v11.5: the Tape Recorder deck (front layer .dk, window .dkb .dk-win)
@@ -2092,6 +2107,7 @@
       this._bindDeck(); // v11.5: Tape Recorder deck
       this._bindPg(); // v11.7: the page under the phone player
       this._bindHome(); // v11.9: the phone home screen
+      this._els.lk.addEventListener('click', (e) => { e.stopPropagation(); this._like(); }); // v11.12
     }
 
     // Builds the scene the first time, then keeps it running only while visible.
@@ -2287,6 +2303,7 @@
       if (this.hasAttribute('deck')) this._paintDeck(src); // v11.5
       if (this._pgOn()) { this._renderPgLyr(); this._paintPg(src); } // v11.7: the cards under the player
       this._paintHome(src); // v11.9: the home screen when nothing plays (phone, Music Assistant)
+      this._paintLike(src); // v11.12: the heart next to the song
       const labels = this._labels(src);
       const key = labels.join('\n');
       if (key !== this._labelKey) {
@@ -3880,6 +3897,74 @@
       E.lfbar.setAttribute('aria-valuemax', has ? Math.round(P.dur) : 0);
       E.lfbar.setAttribute('aria-valuenow', Math.round(pos));
       E.lfbar.setAttribute('aria-valuetext', has ? `${cur} of ${fmtTime(P.dur)}` : '');
+    }
+
+    // ---------- v11.12: like (Music Assistant favourites) ----------
+
+    // The like button for the followed song: [Music Assistant player, its "Favorite current song" button] when a
+    // Music Assistant queue plays it and the player has that button (same device); else null.
+    _likeTarget(src) {
+      const h = this._hass;
+      if (!h || !src || !src.hasTrack || src.key !== 'entity') return null;
+      const ma = maQueuePlayer(h, src.entity), E = h.entities || {};
+      const dev = ma && E[ma] && E[ma].device_id;
+      if (!dev) return null;
+      const btn = Object.keys(E).find((id) => id.startsWith('button.') && E[id].device_id === dev && E[id].platform === 'music_assistant' &&
+        (E[id].translation_key === 'favorite_now_playing' || /favorite_current_song/.test(id)));
+      return btn && h.states[btn] && h.states[btn].state !== 'unavailable' ? [ma, btn] : null;
+    }
+
+    // Shows the heart (outline, or filled green once liked) and, once per song, asks Music Assistant whether the
+    // song is already a favourite (the queue's current item).
+    _paintLike(src) {
+      const E = this._els, T = this._likeTarget(src);
+      E.lk.hidden = !T;
+      if (!T) return;
+      const key = `${T[0]}|${src.title}|${src.artist}`;
+      this._liked = this._liked || new Map();
+      if (key !== this._likeKey) {
+        this._likeKey = key;
+        if (!this._liked.has(key)) {
+          callWithResponse(this._hass, 'music_assistant', 'get_queue', {}, T[0]).then((d) => {
+            const mi = d && d.current_item && d.current_item.media_item;
+            if (mi && mi.favorite === true && !this._liked.has(key)) { this._liked.set(key, true); this._paintLike(this._src()); }
+          }, () => {});
+        }
+      }
+      const on = this._liked.get(key) === true;
+      const ic = on ? 'heartOn' : 'heart';
+      if (E.lk.dataset.ic !== ic) { E.lk.dataset.ic = ic; E.lk.innerHTML = svgIcon(ic); }
+      E.lk.classList.toggle('on', on);
+      const t = on ? 'In your favourites' : 'Save to your favourites';
+      E.lk.setAttribute('aria-label', t); E.lk.dataset.tip = t; E.lk.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+
+    // Heart tapped: presses the player's "Favorite current song" button (Music Assistant adds the song to its
+    // favourites). Home Assistant has no way to take it out again, so a liked song only says where to do that.
+    _like() {
+      const src = this._src(), T = this._likeTarget(src);
+      if (!T) return;
+      const key = `${T[0]}|${src.title}|${src.artist}`;
+      this._liked = this._liked || new Map();
+      if (this._liked.get(key)) { this._toast('In your favourites. Remove it in Music Assistant.'); return; }
+      this._liked.set(key, true);
+      this._paintLike(src);
+      this._els.lk.classList.add('pop'); setTimeout(() => this._els.lk.classList.remove('pop'), 400);
+      Promise.resolve(this._hass.callService('button', 'press', { entity_id: T[1] }))
+        .then(() => this._toast('Added to your favourites'), (e) => {
+          this._liked.delete(key); this._paintLike(this._src());
+          this._toast("Couldn't save it to your favourites");
+          console.warn('[cassette-3d-card] like failed', e);
+        });
+    }
+
+    // A short message near the bottom of the card (2.5 s), like Spotify's.
+    _toast(text) {
+      const t = this._els.toast;
+      t.textContent = text;
+      t.classList.add('on');
+      clearTimeout(this._toastT);
+      this._toastT = setTimeout(() => t.classList.remove('on'), 2500);
     }
 
     // ---------- v11.9: the phone home screen (Music Assistant) ----------
@@ -5499,6 +5584,28 @@ ha-card {
 .hmq.busy .hma::after, .hmc.busy .hma::after { content: ""; position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; border: 3px solid rgba(255, 255, 255, .3); border-top-color: #1ed760; border-radius: 50%; animation: c3dspin .8s linear infinite; }
 @keyframes c3dspin { to { transform: rotate(360deg); } }
 .hmpl { display: none; }
+/* v11.12: the like button next to the song (Music Assistant favourites) and the toast */
+.np .lk { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: none; color: rgba(255, 255, 255, .8); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s ease, color .15s ease; }
+.np .lk[hidden] { display: none; }
+.np .lk svg { width: 26px; height: 26px; fill: currentColor; }
+.np .lk:hover { color: #fff; transform: scale(1.06); }
+.np .lk.on { color: #1ed760; }
+.np .lk.pop { transform: scale(1.25); }
+.np .lk:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:host([phone]) .np .lk { width: 48px; height: 48px; margin-right: -8px; }
+:host([phone]) .np .lk svg { width: 30px; height: 30px; }
+:host([land]) .np .lk + .shr { margin-left: 0; }
+/* the phone: the toast sits just above the song row (clear of the play button); "Playing on …" ends in … next to the heart */
+:host([phone]) .toast { bottom: calc(var(--c3d-ctl-h, 300px) + 14px); }
+:host([phone]) .np .dev:not([hidden]) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:host([phone]) .np .dev::before { display: inline-block; vertical-align: -2px; margin-right: 6px; }
+.toast {
+  position: absolute; left: 50%; bottom: calc(var(--c3d-nav-h, 0px) + 24px + var(--c3d-bot, 0px)); z-index: 20; max-width: calc(100% - 40px); transform: translate(-50%, 12px);
+  padding: 10px 16px; border-radius: 8px; background: #fff; color: #121212; font: 600 14px/1.3 var(--t); text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s;
+}
+.toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .2s ease, transform .2s ease, visibility 0s; }
+@media (prefers-reduced-motion: reduce) { .np .lk, .toast { transition: none; } }
 /* v11.11: the mini player on a home screen opened with the Home button (sticks to the bottom while it scrolls) */
 .hmmini { display: none; }
 :host([home][phone]) .hmmini.on {
@@ -5588,7 +5695,7 @@ ha-card {
       <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="recent">Recently played</button><button type="button" role="menuitem" data-act="fs">Full screen</button><button type="button" role="menuitemcheckbox" aria-checked="false" data-act="theme">Tape Recorder</button></div>
       <button class="fsx" type="button" aria-label="Exit full screen">${svgIcon('fsOff')}</button>
       <div class="ctl" role="toolbar" aria-label="Playback controls">
-        <div class="np"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti">Not playing</div><div class="ar"></div><div class="q" hidden>Lossless</div><div class="dev" hidden></div></div><button class="shr" type="button" aria-label="Share" hidden>${svgIcon('share')}</button></div>
+        <div class="np"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti">Not playing</div><div class="ar"></div><div class="q" hidden>Lossless</div><div class="dev" hidden></div></div><button class="lk" type="button" aria-label="Save to your favourites" data-tip="Save to your favourites" hidden>${svgIcon('heart')}</button><button class="shr" type="button" aria-label="Share" hidden>${svgIcon('share')}</button></div>
         <div class="mid">
         <div class="btns">
         <button class="sh" type="button" aria-label="Shuffle" aria-pressed="false">${svgIcon('shuffle')}</button>
@@ -5607,6 +5714,7 @@ ha-card {
           <button class="fsb" type="button" aria-label="Full screen" aria-pressed="false">${svgIcon('fsOn')}</button>
         </div>
       </div>
+      <div class="toast" role="status" aria-live="polite"></div>
       <div class="pg"><div class="pgs"></div><div class="pgc">
         <section class="pgl" role="button" tabindex="0" aria-label="Lyrics: open full screen" hidden><div class="pgh"><h3>Lyrics</h3><button class="pglx" type="button" aria-label="Full-screen lyrics">${svgIcon('expand')}</button></div><div class="pglb"><div class="pgll"></div></div></section>
         <section class="pgq" aria-label="Next in queue" hidden><div class="pgh"><h3>Next in queue</h3><button class="pgqo" type="button">Open queue</button></div><div class="ql pgql"></div></section>
