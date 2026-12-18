@@ -4,6 +4,7 @@
 
 - Phone layout: a Spotify-style screen on a phone held upright (top bar, big controls, bottom buttons), a queue sheet with a Now playing card and songs as little cassettes, a Connect sheet with the volume, and lyrics under a small cassette. `phone_layout: false` keeps the old one.
 - Clear all in the queue for Music Assistant.
+- iPhone full screen covers the whole screen (no strip of the header colour at the top), with the exit button at the top.
 
 ## 1.0.0
 

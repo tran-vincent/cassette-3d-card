@@ -88,6 +88,11 @@
  *     buttons, then the bottom row (lyrics, queue, Connect, full screen). They
  *     stay up (_phoneFixed); only full screen lets them fade.
  *   - Full screen: no top bar or bottom row; a small exit button (.fsx).
+ *     (v11.1) iPhone page full screen pins the card over the whole screen
+ *     (attribute pagefs, position: fixed) and _pageTop sets --c3d-safe-top to
+ *     the status bar room still needed (env(safe-area-inset-top) minus how far
+ *     the card already starts below the top). _themeColor sets meta
+ *     theme-color to the card colour meanwhile and puts it back after.
  *   - Queue: a sheet from the top (_phoneQueue): header (.qtop: close, "Queue /
  *     Now Playing From …", Clear all for Music Assistant queues =
  *     media_player.clear_playlist after a confirm), a Now playing card, "Next
@@ -431,6 +436,7 @@
  *   3. The scene ............. buildTape(THREE, canvas, opts)  (the original pen)
  *   4. The card .............. class Cassette3dCard (DOM, config, life cycle, player sync, panel fill, desktop cover, button glow)
  *   5. Styles + markup ....... CARD_CSS, CARD_HTML
+ *   (v11.1) .................. _pageTop(), _themeColor()
  *   (v11, phone) ............. _phoneFixed(), _setPhone(), _phoneBottom(), _phoneFrame(), _paintTop(), _paintPhone(), _bindPhone(),
  *                              _openMenu(), _closeMenu(), _clearQueue(), _paintQueueHead(), _phoneQueue(),
  *                              _phoneConnect(); ICONS chevDown, more, wifi, airplay, check
@@ -2114,6 +2120,7 @@
     // Sets the panel height to the window space below the card's top edge.
     _fit() {
       if (!this._panel || !this.isConnected) return;
+      if (this.hasAttribute('pagefs')) { this.style.setProperty('--c3d-fill-h', window.innerHeight + 'px'); return; }
       const top = this.getBoundingClientRect().top + window.scrollY;
       this.style.setProperty('--c3d-fill-h', Math.max(0, Math.floor(window.innerHeight - top)) + 'px');
     }
@@ -2131,7 +2138,7 @@
           this._labelKey = labels.join('\n');
           this._lastPlaying = isPlaying(this._config.source, src);
           this._tape = buildTape(THREE, this._els.canvas, { labelA: labels[0], labelB: labels[1], playing: this._lastPlaying, track: this._trackInfo(src),
-            onColor: (c) => { this._els.card.style.background = `rgb(${c.join(',')})`; } });
+            onColor: (c) => { this._els.card.style.background = `rgb(${c.join(',')})`; if (this._fs === 'page') this._themeColor(true); } });
           this._artUrl = undefined;
           this._syncArt(src);
           this._els.card.style.background = 'rgb(18,16,22)'; // the pen's ground, so a framed-aside cassette shows no seam
@@ -2611,13 +2618,46 @@
         if (!sr.adoptedStyleSheets.includes(sheet)) sr.adoptedStyleSheets = [...sr.adoptedStyleSheets, sheet];
         root.classList.add('c3d-fs');
         this._fsRoot = root; this._fs = 'page';
+        this.setAttribute('pagefs', ''); // v11.1: the card is pinned over the whole screen (see _pageTop)
+        this._themeColor(true);
+        requestAnimationFrame(() => this._pageTop());
+        setTimeout(() => this._pageTop(), 400);
       } else if (this._fsRoot) {
         this._fsRoot.classList.remove('c3d-fs');
         this._fsRoot = null;
+        this.removeAttribute('pagefs');
+        this.style.removeProperty('--c3d-safe-top');
+        this._themeColor(false);
       }
       // the card's top edge moves, so refit its height now and once the page has settled
       requestAnimationFrame(() => this._fit());
       setTimeout(() => { this._fit(); this._arrange(); }, 350);
+    }
+
+    // Page full screen: how much room to leave at the top for the iPhone's status bar. The card is pinned to the
+    // screen's top edge; if it really starts there, that is the safe area; if something still sits above it (Home
+    // Assistant already keeps the page below the status bar, as in the companion app), only what is left of it.
+    _pageTop() {
+      if (this._fs !== 'page') return;
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px)';
+      document.body.appendChild(probe);
+      const env = parseFloat(getComputedStyle(probe).paddingTop) || 0;
+      probe.remove();
+      const top = Math.max(0, this.getBoundingClientRect().top);
+      this.style.setProperty('--c3d-safe-top', Math.max(0, Math.round(env - top)) + 'px');
+      this._fit(); this._arrange();
+    }
+
+    // While page full screen is on, the browser's top bar colour (meta theme-color) matches the card; put back after.
+    _themeColor(on) {
+      const m = document.querySelector('meta[name="theme-color"]');
+      if (!m) return;
+      if (on) {
+        if (this._tcWas == null) this._tcWas = m.getAttribute('content') || '';
+        // (called again as the cover colour fades, so the bar follows it)
+        m.setAttribute('content', this._els.card.style.background || 'rgb(18,16,22)');
+      } else if (this._tcWas != null) { m.setAttribute('content', this._tcWas); this._tcWas = null; }
     }
 
     // Home Assistant's hui-root above this card (through the shadow roots), or null.
@@ -3552,6 +3592,9 @@ ha-card {
 /* full screen: the browser's own (the card is the whole screen), or page full screen on iPhone (see _pagFs) */
 :host(:fullscreen) ha-card { height: 100vh !important; border-radius: 0; }
 :host([fs="page"]) { --c3d-safe-top: env(safe-area-inset-top, 0px); }
+/* v11.1: iPhone full screen pins the card over the whole screen, so no bar of Home Assistant's colour shows above it */
+:host([pagefs]) { position: fixed !important; inset: 0; z-index: 8; }
+:host([pagefs]) ha-card { height: 100% !important; border-radius: 0; }
 :host([fs]:not([ctl])) ha-card, :host([fs]:not([ctl])) #tape { cursor: none; }
 
 /* one-line lyric: only in the cassette view */
