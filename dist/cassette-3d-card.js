@@ -2710,7 +2710,7 @@
       if (this.hasAttribute('lyf')) this._paintLyfProg(); // v11.4
       if (this.hasAttribute('deck')) this._paintDeckTime(); // v11.5
       const st = this._view === 'queue' && E.qlist.querySelector('.npc .tm');
-      if (st) { const t = has ? ` · ${cur} / ${tot}` : ''; if (st.textContent !== t) st.textContent = t; }
+      if (st) { const t = has ? `${cur} / ${tot}` : ''; if (st.textContent !== t) st.textContent = t; } // v11.7b: own line
     }
 
     // Progress bar dragged / clicked / arrow keys (5 s per press): jumps the song there when released.
@@ -4604,6 +4604,10 @@ ha-card {
 /* sheets on the phone: the bottom buttons stay usable (the controls sit above the sheets; the song row and the
    progress / play buttons hide while a sheet is open) */
 :host([phone][view="queue"]) .ctl, :host([phone][view="connect"]) .ctl { z-index: 6; }
+/* v11.7b: only the bottom buttons take taps there; the rest of the (empty) controls box lets them through to the sheet
+   (the queue's mini player sits under it) */
+:host([phone][view="queue"]) .ctl.show, :host([phone][view="connect"]) .ctl.show { pointer-events: none; }
+:host([phone][view="queue"]) .ctl .ext, :host([phone][view="connect"]) .ctl .ext { pointer-events: auto; }
 :host([phone][view="queue"]) .np, :host([phone][view="queue"]) .mid, :host([phone][view="connect"]) .np, :host([phone][view="connect"]) .mid { visibility: hidden; }
 :host([phone]) .qdim { bottom: var(--c3d-nav-h, 0px); }
 :host([phone]) .qp { left: 0; right: 0; border-radius: 24px 24px 0 0; border: 0; border-top: 1px solid rgba(255, 255, 255, .1); }
@@ -4647,7 +4651,9 @@ ha-card {
 .npc .ar { color: rgba(255, 255, 255, .7); font: 500 18px/1.35 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .npc .st { display: flex; align-items: center; gap: 6px; margin-top: 12px; color: rgba(255, 255, 255, .65); font: 500 15px/1.3 var(--t); }
 .npc .st.on { color: #1ed760; }
-.npc .st .tm { color: rgba(255, 255, 255, .65); }
+.npc .st { flex-wrap: wrap; }
+.npc .st .tm { flex-basis: 100%; margin-top: 2px; color: rgba(255, 255, 255, .65); font-variant-numeric: tabular-nums; } /* v11.7b: the time on its own line */
+.npc .st .tm:empty { display: none; }
 .nxh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 20px 8px; }
 .nxh h3 { margin: 0; color: #fff; font: 700 16px/1.3 var(--t); text-transform: uppercase; letter-spacing: .04em; }
 .nxh h3 span { color: rgba(255, 255, 255, .6); font-weight: 500; text-transform: none; letter-spacing: 0; }
