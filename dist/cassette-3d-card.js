@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.9, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.10, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -147,8 +147,10 @@
  *   screen the status bar takes the sheet's colour (_themeColor). Leaving the
  *   lyrics view or the phone layouts closes the sheet. Desktop is unchanged.
  *
- * HOME SCREEN (v11.9)
- *   On the phone (upright, player view, not the Tape Recorder or full screen),
+ * HOME SCREEN (v11.9; wide screens v11.10)
+ *   On the phone (upright, not the Tape Recorder or full screen) and on wide
+ *   screens (the whole card: 8 grid tiles, rows that wrap, a play button on
+ *   hover), in the player view (it stays under the Queue / Connect panels),
  *   when Music Assistant is installed (hass.config.components) and the followed
  *   player has had no song for 3 s, a Spotify-like home screen covers the
  *   player (host attribute "home"; `home: false` turns it off; without Music
@@ -3867,11 +3869,12 @@
 
     // ---------- v11.9: the phone home screen (Music Assistant) ----------
 
-    // Shown on the phone (upright, not the Tape Recorder) in the player view when the followed player has no song
-    // for a few seconds, Music Assistant is installed, and `home` is not false. Otherwise the empty cassette stays.
+    // Shown on the phone (upright, not the Tape Recorder or full screen) and on wide screens (v11.10) when the
+    // followed player has no song for a few seconds, Music Assistant is installed, and `home` is not false; it stays
+    // under the Queue / Connect panels (not the lyrics). Otherwise the empty cassette stays (and sideways on a phone).
     _homeWanted(src) {
-      const h = this._hass;
-      if (this._config.home === false || !this.hasAttribute('phone') || this.hasAttribute('deck') || this._view !== 'cassette' || this._fs) return false;
+      const h = this._hass, phone = this.hasAttribute('phone');
+      if (this._config.home === false || this.hasAttribute('land') || this.hasAttribute('deck') || this._view === 'lyrics' || (phone && this._fs)) return false;
       if (!(h && h.config && (h.config.components || []).indexOf('music_assistant') >= 0)) return false;
       return !(src && src.hasTrack);
     }
@@ -3967,7 +3970,8 @@
     // Draws the home screen: songs played here (2-column tiles), then rows of playlists, albums and radio.
     _homeDraw() {
       const H = this._home, E = this._els;
-      const R = recent.all().filter((r) => r.title).slice(0, 6);
+      const many = this.hasAttribute('phone') ? 6 : 8; // v11.10: 8 on wide screens
+      const R = recent.all().filter((r) => r.title).slice(0, many);
       const sig = H ? `${H.at}|${R.map((r) => r.title + r.art).join('|')}` : 'loading';
       if (sig === this._homeSig) return;
       this._homeSig = sig;
@@ -3985,6 +3989,7 @@
         t.dataset.i = items.push(it) - 1;
         t.setAttribute('aria-label', 'Play ' + it.name + (it.sub ? ', ' + it.sub : ''));
         const a = document.createElement('div'); a.className = 'hma'; img(a, it.image);
+        const pb = document.createElement('span'); pb.className = 'hmpl'; pb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg>'; a.appendChild(pb); // v11.10: hover play (wide screens)
         const tx = document.createElement('div'); tx.className = 'hmt';
         const b = document.createElement('b'); b.textContent = it.name; tx.appendChild(b);
         if (it.sub && cls !== 'hmq') { const s = document.createElement('span'); s.textContent = it.sub; tx.appendChild(s); }
@@ -3993,7 +3998,7 @@
       };
       // recent songs played in this browser (as Spotify's top grid); the playlists fill it when there are few
       const grid = R.map((r) => ({ kind: 'track', name: r.title, sub: r.artist, artist: r.artist, image: r.art }));
-      if (grid.length < 4 && H) (H.playlists || []).slice(0, 6 - grid.length).forEach((x) => grid.push({ kind: 'playlist', name: x.name, uri: x.uri, image: x.image }));
+      if (grid.length < many - 2 && H) (H.playlists || []).slice(0, many - grid.length).forEach((x) => grid.push({ kind: 'playlist', name: x.name, uri: x.uri, image: x.image }));
       if (grid.length) {
         const g = document.createElement('div'); g.className = 'hmgrid';
         grid.forEach((it) => g.appendChild(tile(it, 'hmq')));
@@ -5438,6 +5443,37 @@ ha-card {
 .hmq.busy, .hmc.busy { opacity: .55; }
 .hmq.busy .hma::after, .hmc.busy .hma::after { content: ""; position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; border: 3px solid rgba(255, 255, 255, .3); border-top-color: #1ed760; border-radius: 50%; animation: c3dspin .8s linear infinite; }
 @keyframes c3dspin { to { transform: rotate(360deg); } }
+.hmpl { display: none; }
+/* v11.10: wide screens (computer): the whole card, a wider grid, rows that wrap, a green play button on hover */
+:host([home]:not([phone])) .home { top: 0; bottom: 0; z-index: 4; padding: clamp(18px, 4cqh, 32px) clamp(18px, 3cqw, 36px) 28px; background: linear-gradient(#24202c, #121212 45%); }
+:host([home]:not([phone])) .hmh { padding: 0 0 18px; }
+:host([home]:not([phone])) .hmg { font-size: 32px; }
+:host([home]:not([phone])) .hmp { max-width: 40%; font-size: 15px; padding: 9px 14px; }
+:host([home]:not([phone])) .hmb h3 { margin: 28px 0 12px; font-size: 24px; }
+:host([home]:not([phone])) .hmgrid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; padding: 0; }
+:host([home]:not([phone])) .hmq { height: 64px; transition: background-color .15s ease; }
+:host([home]:not([phone])) .hmq:hover { background: rgba(255, 255, 255, .18); }
+:host([home]:not([phone])) .hmq .hma { width: 64px; height: 64px; }
+:host([home]:not([phone])) .hmq b { font-size: 15px; }
+:host([home]:not([phone])) .hmrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; overflow: visible; padding: 0; scroll-snap-type: none; }
+:host([home]:not([phone])) .hmc { width: auto; padding: 10px; border-radius: 8px; transition: background-color .15s ease; }
+:host([home]:not([phone])) .hmc:hover { background: rgba(255, 255, 255, .08); }
+:host([home]:not([phone])) .hmc .hma { width: 100%; height: auto; aspect-ratio: 1; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+:host([home]:not([phone])) .hmc b { font-size: 15px; }
+:host([home]:not([phone])) .hmc span { font-size: 14px; }
+:host([home]:not([phone])) .hmq:active, :host([home]:not([phone])) .hmc:active { opacity: .8; }
+:host([home]:not([phone])) .hmpl {
+  display: grid; place-items: center; position: absolute; right: 8px; bottom: 8px; width: 44px; height: 44px; border-radius: 50%; background: #1ed760; color: #000;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, .45); opacity: 0; transform: translateY(6px); transition: opacity .15s ease, transform .15s ease;
+}
+:host([home]:not([phone])) .hmq .hmpl { display: none; } /* the grid tiles use ::after for their play button */
+:host([home]:not([phone])) .hmq { position: relative; }
+:host([home]:not([phone])) .hmq::after { content: ""; position: absolute; right: 10px; top: 50%; width: 34px; height: 34px; margin-top: -17px; border-radius: 50%; opacity: 0; transition: opacity .15s ease;
+  background: #1ed760 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z'/%3E%3C/svg%3E") center / 18px no-repeat; box-shadow: 0 4px 10px rgba(0, 0, 0, .4); }
+:host([home]:not([phone])) .hmq:hover::after, :host([home]:not([phone])) .hmq:focus-visible::after { opacity: 1; }
+:host([home]:not([phone])) .hmq .hmt { padding-right: 52px; }
+.hmpl svg { width: 22px; height: 22px; fill: currentColor; }
+:host([home]:not([phone])) .hmc:hover .hmpl, :host([home]:not([phone])) .hmc:focus-visible .hmpl { opacity: 1; transform: none; }
 `;
 
   // v11.5: the Tape Recorder deck's keys: [key, label, icon path, what it does (aria-label)].

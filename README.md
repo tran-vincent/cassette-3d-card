@@ -69,7 +69,7 @@ All options are optional and can be set in the visual editor.
 | `label_a`, `label_b` | `Your mixtape (Side A/B)` | Label text when nothing plays |
 | `page_fullscreen` | `true` | On iPhone, full screen hides Home Assistant's header |
 | `phone_layout` | `true` | Spotify-style layout on a phone held upright; `false` keeps the simpler one |
-| `home` | `true` | Phones: a home screen with your Music Assistant playlists, albums and recent songs when nothing is playing (needs Music Assistant) |
+| `home` | `true` | Phones and computers: a home screen with your Music Assistant playlists, albums and recent songs when nothing is playing (needs Music Assistant) |
 | `theme` | `default` | `tape_recorder` turns phones into a cassette deck (VU meters, tape counter, piano keys). Each phone can also switch it in the ⋯ menu |
 | `source` | `auto` | `auto`, `entity`, or `always` (the tape always spins, no player) |
 | `height` | `460px` | Card height outside panel views |
