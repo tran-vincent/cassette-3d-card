@@ -9,6 +9,7 @@
 - Tape Recorder theme for phones (⋯ menu, or `theme: tape_recorder`): the cassette in a deck window, VU meters, LED level meters, a tape counter, a STEREO lamp and piano keys. RECORD turns shuffle on or off, REW / FF skip songs on a tap and wind through the song while held, PLAY / PAUSE / STOP control the player, and EJECT opens Connect.
 - On short phone screens the lyric line shrinks to fit instead of being cut off, and the cassette above it gets smaller.
 - Queue cassettes: the cover now sits exactly on the cassette's label.
+- Scroll up under the phone player, like Spotify: a lyrics card in the cover's colour (tap for full screen), the next three songs in the queue, and the device it's playing on.
 - Clear all in the queue for Music Assistant.
 - iPhone full screen covers the whole screen (no strip of the header colour at the top), with the exit button at the top.
 

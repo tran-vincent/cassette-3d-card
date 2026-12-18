@@ -24,7 +24,7 @@ Around it sit Spotify-style controls: a progress bar, shuffle and repeat, volume
 - **Queue**: Now playing and, for Music Assistant players, the songs coming up next. A *Recently played* tab remembers songs played in this browser.
 - **Connect**: pick which player the card shows. While Music Assistant plays, picking a speaker moves the music there.
 - **Full screen**: the browser's own full screen, or on iPhone, hides Home Assistant's header.
-- **Phone layout**, Spotify style: big controls, a queue sheet with the songs as little cassettes, a Connect sheet with the volume, and lyrics one line at a time under a small cassette, with a full-screen lyrics view in the cover's colour. A **Tape Recorder theme** (from the ⋯ menu) turns the phone into a cassette deck with VU meters, a tape counter and piano keys. Held sideways, the cassette sits on the left and the controls on the right.
+- **Phone layout**, Spotify style: big controls, a queue sheet with the songs as little cassettes, a Connect sheet with the volume, and lyrics one line at a time under a small cassette, with a full-screen lyrics view in the cover's colour. Scroll up under the player for a lyrics card, the next songs in the queue and the device it's playing on. A **Tape Recorder theme** (from the ⋯ menu) turns the phone into a cassette deck with VU meters, a tape counter and piano keys. Held sideways, the cassette sits on the left and the controls on the right.
 - **Visual editor** with a media player picker. No YAML needed.
 
 ## Install

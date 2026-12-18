@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.5, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.7, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -146,6 +146,23 @@
  *   shade of it, --c3d-lyf-up; violet without a cover). In iPhone page full
  *   screen the status bar takes the sheet's colour (_themeColor). Leaving the
  *   lyrics view or the phone layouts closes the sheet. Desktop is unchanged.
+ *
+ * PAGE UNDER THE PHONE PLAYER (v11.7)
+ *   On the phone (upright, player view, not the Tape Recorder theme or full
+ *   screen) the player scrolls up like Spotify's: .pg covers the card and
+ *   scrolls; its first part .pgs (one card tall) holds the controls (_setPhone
+ *   moves .ctl in and back out); the cards follow in .pgc. The cassette moves
+ *   up with the page (_phoneFrame adds the scroll; _onPgScroll re-arranges)
+ *   and the top bar takes the background colour (--c3d-bgc, host attribute
+ *   "pgdown"). .pg passes touches to the cassette (pointer-events: none) except
+ *   on the controls and cards, so swiping up on the controls scrolls it.
+ *   - Lyrics card (_renderPgLyr, _tickPgLyr from _lyricTick): every line in
+ *     the cover's colour, the current one near the top; a tap opens the
+ *     full-screen lyrics. Hidden when the song has none.
+ *   - Next in queue (_paintPg from _syncPlayer): the next three songs as little
+ *     cassettes (tap to play) and Open queue (Music Assistant: get_queue, cached a minute).
+ *   - Playing on: the device (Connect's device()) and a Devices button.
+ *   Leaving the player view or the phone layout scrolls back to the top.
  *
  * TAPE RECORDER THEME (v11.5)
  *   theme: tape_recorder (or "Tape Recorder" in the phone ⋯ menu, kept per
@@ -511,6 +528,7 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.7, page) ............ _pgOk(), _pgOn(), _bindPg(), _onPgScroll(), _paintPg(), _renderPgLyr(), _tickPgLyr()
  *   (v11.6) .................. _fitOne() (the phone's lyric line fits its box)
  *   (v11.4, lyrics sheet) .... _flyText(), _paintOne(), _lyfColour(), _bindLyf(), _openLyf(), _closeLyf(), _renderLyf(),
  *                              _tickLyf(), _paintLyf(), _paintLyfProg(); ICONS expand
@@ -574,6 +592,8 @@
  *     player; LRCLIB timings can differ a little between releases of a song.
  *   - (v9) Views: el._view is cassette | lyrics | queue; el._setView('queue') opens
  *     the queue. el.hasAttribute('narrow') = phone layout (card under 600 px).
+ *   - (v11.7) Page under the player: el._els.pg.scrollTop; el.hasAttribute('pgdown') once scrolled.
+ *     If the cassette does not follow, check el._pgOk() (phone, player view, no deck, no full screen).
  *   - (v11.5) Tape Recorder: el._setTheme('tape_recorder' | 'default'); el.hasAttribute('deck')
  *     says if it shows; localStorage.removeItem('c3d-theme') goes back to the card's option.
  *     Window in the wrong place: el.style.getPropertyValue('--dk-y') etc., el._arrange().
@@ -1999,6 +2019,9 @@
         lyOne: $('.lyv .one'), lyx: $('.lyv .lyx'), lyf: $('.lyf'), lfdn: $('.lyf .lfdn'), lft1: $('.lyf .lft b'), lft2: $('.lyf .lft span'),
         lfsc: $('.lyf .lfsc'), lfl: $('.lyf .lfl'), lfp: $('.lyf .lfp'), lfbar: $('.lyf .lfp .bar'), lfcur: $('.lyf .lfp .cur'), lfrem: $('.lyf .lfp .tot'),
         lfpp: $('.lyf .lfpp'), lfshr: $('.lyf .lfshr'),
+        // v11.7: the page under the phone player (scrolls up): lyrics, next in queue, playing on
+        pg: $('.pg'), pgs: $('.pg .pgs'), pgl: $('.pgl'), pglb: $('.pgl .pglb'), pgll: $('.pgl .pgll'), pgq: $('.pgq'), pgql: $('.pgq .pgql'),
+        pgd: $('.pgd'), pgdN: $('.pgd .pgdt b'), pgdS: $('.pgd .pgdt span'),
         // v11.5: the Tape Recorder deck (front layer .dk, window .dkb .dk-win)
         dk: $('.dk'), dkWin: $('.dkb .dk-win'), dkSlot: $('.dk-slot'), dkMore: $('.dk-more'), dkExit: $('.dk-exit'), dkDev: $('.dk-top .dk-dev'), dkDevT: $('.dk-top .dk-devt'),
         dkNdl: [...this.shadowRoot.querySelectorAll('.dk-vu .ndl')], dkRows: [...this.shadowRoot.querySelectorAll('.dk-row')].map((r) => [...r.children]),
@@ -2019,6 +2042,7 @@
       this._bindTips();
       this._bindPhone();
       this._bindDeck(); // v11.5: Tape Recorder deck
+      this._bindPg(); // v11.7: the page under the phone player
     }
 
     // Builds the scene the first time, then keeps it running only while visible.
@@ -2212,6 +2236,7 @@
       this._paintDevice(src);
       if (this.hasAttribute('lyf')) this._paintLyf(src);
       if (this.hasAttribute('deck')) this._paintDeck(src); // v11.5
+      if (this._pgOn()) { this._renderPgLyr(); this._paintPg(src); } // v11.7: the cards under the player
       const labels = this._labels(src);
       const key = labels.join('\n');
       if (key !== this._labelKey) {
@@ -2299,7 +2324,7 @@
           this._labelKey = labels.join('\n');
           this._lastPlaying = isPlaying(this._config.source, src);
           this._tape = buildTape(THREE, this._els.canvas, { labelA: labels[0], labelB: labels[1], playing: this._lastPlaying, track: this._trackInfo(src),
-            onColor: (c) => { this._els.card.style.background = `rgb(${c.join(',')})`; if (this._fs === 'page') this._themeColor(true); } });
+            onColor: (c) => { this._els.card.style.background = `rgb(${c.join(',')})`; this.style.setProperty('--c3d-bgc', `rgb(${c.join(',')})`); if (this._fs === 'page') this._themeColor(true); } });
           this._artUrl = undefined;
           this._syncArt(src);
           this._els.card.style.background = 'rgb(18,16,22)'; // the pen's ground, so a framed-aside cassette shows no seam
@@ -2331,6 +2356,7 @@
         this._setLyric('');
         this._renderLyrics();
         this._renderLyf();
+        this._renderPgLyr();
         return;
       }
       this._lyrPos = { pos: src.pos, at: performance.now(), playing: src.playing };
@@ -2345,6 +2371,7 @@
       if (!run && this._lyrTimer) { clearInterval(this._lyrTimer); this._lyrTimer = null; }
       this._renderLyrics();
       this._renderLyf();
+      this._renderPgLyr();
       this._lyricTick();
     }
 
@@ -2360,6 +2387,7 @@
       if (this._view === 'lyrics') this._tickLyricsView(i);
       if (this._view === 'lyrics' && this.hasAttribute('phone')) this._paintOne(i); // v11.4: one line on the phone
       if (this.hasAttribute('lyf')) this._tickLyf(i);
+      if (this.hasAttribute('pgdown')) this._tickPgLyr(i); // v11.7
       if (this._view !== 'cassette' || !L || !p || !C) { this._setLyric(''); return; }
       if (L.status === 'instrumental') { this._setLyric('♪ Instrumental'); return; }
       if (L.status !== 'synced' || p.pos == null) { this._setLyric(''); return; }
@@ -2899,6 +2927,7 @@
     _setView(v) {
       if (v === 'lyrics' && this._config.lyrics === false) v = 'cassette';
       const was = this._view;
+      if (v !== 'cassette' && this._els.pg.scrollTop) this._els.pg.scrollTop = 0; // v11.7
       if (v !== 'lyrics' && this.hasAttribute('lyf')) this._closeLyf(); // v11.4
       this._view = v;
       this.setAttribute('view', v);
@@ -2932,6 +2961,7 @@
       // v11.5: the Tape Recorder theme (phone layouts only)
       const deck = (phone || land) && this._themeName() === 'tape_recorder';
       if (deck !== this.hasAttribute('deck')) this._setDeck(deck);
+      if (this._els.pg.scrollTop && !this._pgOk()) { this._els.pg.scrollTop = 0; this.removeAttribute('pgdown'); } // v11.7
       const ctlH = this._els.ctl.offsetHeight || 0;
       const qw = Math.round(Math.min(380, Math.max(300, w * 0.3)));
       this.style.setProperty('--c3d-qw', qw + 'px');
@@ -3154,6 +3184,8 @@
       const E = this._els;
       this.toggleAttribute('phone', on);
       if (on) E.cvs.appendChild(E.vol); else E.ext.insertBefore(E.vol, E.fs);
+      // v11.7: on the phone the controls live in the page that scrolls up (.pg .pgs); elsewhere back in the card
+      if (on) E.pgs.appendChild(E.ctl); else { E.pg.scrollTop = 0; E.pg.parentNode.insertBefore(E.ctl, E.pg); }
       this._qsig = null; this._csig = null; this._lyvKey = null;
       this._closeMenu();
       if (on && !this._fs) this._showControls(this._input);
@@ -3249,9 +3281,10 @@
         const fw = Math.min(0.8, (ch * 4 / 3) / w); // v11.6: a smaller frame keeps its 4:3 shape, so the cassette shrinks too
         return { x: (1 - fw) / 2, y: top / h, w: fw, h: ch / h, m: 0.32 };
       }
-      const npTop = E.np.getBoundingClientRect().top - C.top;
+      const sy = this._pgOk() ? E.pg.scrollTop : 0; // v11.7: the cassette scrolls up with the page
+      const npTop = E.np.getBoundingClientRect().top - C.top + sy;
       const avail = Math.max(h * 0.25, npTop - top - 10);
-      return { x: 0, y: top / h, w: 1, h: Math.min(1 - top / h, avail / h), m: 0.5 };
+      return { x: 0, y: (top - sy) / h, w: 1, h: Math.min(1 - top / h, avail / h), m: 0.5 };
     }
 
     // The phone top bar: "Now playing from" + where (cassette view), "Lyrics · title" (lyrics view).
@@ -3539,6 +3572,7 @@
         .then((q) => {
           if (!this._maq || this._maq.key !== key) return;
           this._maq = q; this._qsig = null; this._renderQueue();
+          if (this._pgOn()) { this._pgqSig = null; this._paintPg(); } // v11.7
         });
       return this._maq;
     }
@@ -3780,6 +3814,98 @@
       E.lfbar.setAttribute('aria-valuemax', has ? Math.round(P.dur) : 0);
       E.lfbar.setAttribute('aria-valuenow', Math.round(pos));
       E.lfbar.setAttribute('aria-valuetext', has ? `${cur} of ${fmtTime(P.dur)}` : '');
+    }
+
+    // ---------- v11.7: the page under the phone player (Spotify style: scroll up for more) ----------
+
+    // The page scrolls only in the phone's player view (not in the Tape Recorder theme or full screen).
+    _pgOk() {
+      return this.hasAttribute('phone') && !this.hasAttribute('deck') && this._view === 'cassette' && !this._fs;
+    }
+
+    // The cards under the player are drawn in the phone's player view (Tape Recorder has none).
+    _pgOn() {
+      return this.hasAttribute('phone') && !this.hasAttribute('deck') && this._view === 'cassette';
+    }
+
+    // Wires the page: scrolling moves the cassette with it; the cards open lyrics, the queue, a song, Connect.
+    _bindPg() {
+      const E = this._els;
+      E.pg.addEventListener('scroll', () => {
+        if (this._pgRaf) return;
+        this._pgRaf = requestAnimationFrame(() => { this._pgRaf = 0; this._onPgScroll(); });
+      }, { passive: true });
+      const on = (el, fn) => el.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
+      on(E.pgl, () => this._openLyf());
+      E.pgl.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._openLyf(); } });
+      on(E.pgq.querySelector('.pgqo'), () => this._setView('queue'));
+      on(E.pgql, (e) => { const row = e.target.closest('.row[data-kind]'); if (row) this._playFromRow(row); });
+      on(E.pgd.querySelector('.pgdo'), () => this._setView('connect'));
+    }
+
+    // While the page scrolls: moves the cassette with it, darkens the top bar, fills the cards once they show.
+    _onPgScroll() {
+      const y = this._pgOk() ? this._els.pg.scrollTop : 0;
+      const down = y > 8;
+      if (down !== this.hasAttribute('pgdown')) {
+        this.toggleAttribute('pgdown', down);
+        if (down) { this._pgLyrIdx = -2; this._lyricTick(); }
+      }
+      this._arrange();
+    }
+
+    // Fills the "Next in queue" and "Playing on" cards (phone player view; Music Assistant's queue is fetched at
+    // most once a minute, as for the queue sheet).
+    _paintPg(src) {
+      const E = this._els;
+      if (src === undefined) src = this._src();
+      // next in queue: the next three songs, each a little cassette you can tap to play
+      const data = src ? this._queueData(src) : null;
+      const sig = data ? data.sig + '|' + (data.next || []).length : src ? 'none' : 'off';
+      if (sig !== this._pgqSig) {
+        this._pgqSig = sig;
+        E.pgq.hidden = !src;
+        E.pgql.textContent = '';
+        const next = (data && data.next) || [];
+        if (next.length) next.slice(0, 3).forEach((it) => this._row(E.pgql, it));
+        else { const m = document.createElement('p'); m.className = 'msg'; m.textContent = (data && data.none) || (data ? 'Nothing after this song.' : 'Nothing is queued in this player.'); E.pgql.appendChild(m); }
+      }
+      // playing on: the device the music plays on now, with a button to Connect
+      const S = src && this._connectSource(src), cur = S && safe(() => S.device(this, src));
+      E.pgd.hidden = !cur;
+      if (cur) {
+        const n = cur.name || 'This device', sub = cur.kind === 'browser' ? 'This browser' : (cur.via ? cur.via + ' • ' : '') + 'Connected';
+        if (E.pgdN.textContent !== n) E.pgdN.textContent = n;
+        if (E.pgdS.textContent !== sub) E.pgdS.textContent = sub;
+      }
+    }
+
+    // Draws the lyrics card: every line (synced ones follow the song), or plain text; hidden when the song has none.
+    _renderPgLyr() {
+      if (!this._pgOn()) return;
+      const L = this._lyr, E = this._els;
+      const key = `${this._lyrKey || ''}|${L ? L.status : 'loading'}`;
+      if (key === this._pgLyrKey) return;
+      this._pgLyrKey = key; this._pgLyrIdx = -2;
+      const ok = !!(L && (L.status === 'synced' || L.status === 'plain') && L.lines.length);
+      E.pgl.hidden = !ok;
+      E.pgll.textContent = '';
+      if (!ok) return;
+      E.pgll.classList.toggle('plain', L.status === 'plain');
+      L.lines.forEach((ln) => { const d = document.createElement('div'); d.className = 'ln'; d.textContent = String(ln.text || '').trim() || '♪'; E.pgll.appendChild(d); });
+      E.pglb.scrollTop = 0;
+    }
+
+    // Lyrics card: sung lines white, the current one bright, the next ones dark; the current line stays near the top.
+    _tickPgLyr(i) {
+      if (i === this._pgLyrIdx || !this._lyr || this._lyr.status !== 'synced') return;
+      this._pgLyrIdx = i;
+      const lines = this._els.pgll.children;
+      [...lines].forEach((el, k) => { el.classList.toggle('cur', k === i); el.classList.toggle('past', k < i); });
+      const el = lines[Math.max(0, i)], box = this._els.pglb;
+      if (!el) return;
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      box.scrollTo({ top: Math.max(0, el.offsetTop - box.clientHeight * 0.18), behavior: smooth ? 'smooth' : 'auto' });
     }
 
     // ---------- v11.5: Tape Recorder theme (phone layouts) ----------
@@ -4986,8 +5112,52 @@ ha-card {
   :host([deck][land]) .dk-ext > button, :host([deck][land]) .dk-vol { height: 34px; }
 }
 @media (prefers-reduced-motion: reduce) { .dk-wh, .dk-key, .dk-row i, .dk-lamp { transition: none !important; } }
+/* ---------- v11.7: the page under the phone player ----------
+   .pg covers the card and scrolls (phone player view only); its first part (.pgs) is one card tall and holds the
+   controls, so the player looks as before; the cards (.pgc) follow below. .pg lets touches through to the
+   cassette (pointer-events: none) except on the controls and cards, so dragging the cassette still turns it and
+   swiping up on the controls scrolls the page. */
+.pg { display: none; }
+:host([phone]:not([deck])) .pg {
+  display: block; position: absolute; inset: 0; overflow: hidden; pointer-events: none; overscroll-behavior: contain; scrollbar-width: none;
+}
+:host([phone][view="cassette"]:not([deck]):not([fs])) .pg { overflow-y: auto; }
+.pg::-webkit-scrollbar { display: none; }
+.pgs { position: relative; height: 100%; }
+.pgc { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 16px; padding: 6px 16px calc(28px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px)); pointer-events: auto; }
+:host([fs]) .pgc, :host(:not([view="cassette"])) .pgc { visibility: hidden; }
+.pgc > section { border-radius: 14px; padding: 16px; color: #fff; background: rgba(255, 255, 255, .08); }
+.pgc > section[hidden] { display: none; }
+.pgh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.pgh h3 { margin: 0; color: #fff; font: 700 17px/1.3 var(--t); }
+.pgc button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pgc button:focus-visible, .pgl:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* lyrics card: the cover's colour, like the full-screen lyrics */
+.pgl { background: var(--c3d-lyf-bg, rgb(122, 60, 200)) !important; cursor: pointer; outline: none; transition: background-color .6s ease; }
+.pglx { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .2); color: #fff; }
+.pglx svg { width: 18px; height: 18px; fill: currentColor; }
+.pglb { height: 236px; overflow: hidden; --fade: linear-gradient(#000 78%, transparent); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+.pgll { padding-bottom: 200px; }
+.pgll .ln { margin: 0 0 .5em; color: var(--c3d-lyf-up, rgba(0, 0, 0, .8)); font: 700 24px/1.25 var(--t); letter-spacing: -.01em; transition: color .3s ease; }
+.pgll .ln.past { color: rgba(255, 255, 255, .8); }
+.pgll .ln.cur, .pgll.plain .ln { color: #fff; }
+/* next in queue: the queue's little cassettes */
+.pgqo, .pgdo { padding: 7px 14px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 999px; background: none; color: #fff; font: 600 14px/1 var(--t) !important; }
+.pgql.ql { flex: none; overflow: visible; padding: 0; }
+:host([phone]) .pgql .row { padding: 7px 0; background: none !important; }
+.pgql .msg { margin: 4px 0; color: rgba(255, 255, 255, .65); font: 500 15px/1.4 var(--t); }
+/* playing on */
+.pgdr { display: flex; align-items: center; gap: 14px; }
+.pgdi { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 10px; background: rgba(30, 215, 96, .15); color: #1ed760; }
+.pgdi svg { width: 26px; height: 26px; fill: currentColor; }
+.pgdt { flex: 1; min-width: 0; }
+.pgdt b, .pgdt span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pgdt b { font: 700 17px/1.3 var(--t); }
+.pgdt span { color: rgba(255, 255, 255, .65); font: 500 14px/1.3 var(--t); }
+/* scrolled: the top bar gets the background colour so the page slides under it */
+:host([phone][pgdown]) .top { z-index: 4; background: var(--c3d-bgc, rgb(18, 16, 22)); box-shadow: 0 1px 0 rgba(255, 255, 255, .06); }
+@media (prefers-reduced-motion: reduce) { .pgll .ln, .pgl { transition: none; } }
 `;
-
 
   // v11.5: the Tape Recorder deck's keys: [key, label, icon path, what it does (aria-label)].
   const DECK_KEYS = [
@@ -5048,6 +5218,11 @@ ha-card {
           <button class="fsb" type="button" aria-label="Full screen" aria-pressed="false">${svgIcon('fsOn')}</button>
         </div>
       </div>
+      <div class="pg"><div class="pgs"></div><div class="pgc">
+        <section class="pgl" role="button" tabindex="0" aria-label="Lyrics: open full screen" hidden><div class="pgh"><h3>Lyrics</h3><button class="pglx" type="button" aria-label="Full-screen lyrics">${svgIcon('expand')}</button></div><div class="pglb"><div class="pgll"></div></div></section>
+        <section class="pgq" aria-label="Next in queue" hidden><div class="pgh"><h3>Next in queue</h3><button class="pgqo" type="button">Open queue</button></div><div class="ql pgql"></div></section>
+        <section class="pgd" aria-label="Playing on" hidden><div class="pgh"><h3>Playing on</h3></div><div class="pgdr"><span class="pgdi">${svgIcon('connect')}</span><div class="pgdt"><b></b><span></span></div><button class="pgdo" type="button">Devices</button></div></section>
+      </div></div>
       <section class="lyv" aria-label="Lyrics"><div class="sc"><div class="lines"></div></div><div class="one" role="button" tabindex="0" aria-label="Open full-screen lyrics" aria-live="off"></div><button class="lyx" type="button" aria-label="Full-screen lyrics">${svgIcon('expand')}</button></section>
       <div class="qdim"></div>
       <aside class="qp cp" aria-label="Connect to a device">
