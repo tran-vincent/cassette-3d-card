@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.23, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.24, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -203,8 +203,13 @@
  *   default for starting music (home screen tiles) and the device the card
  *   shows when nothing plays anywhere and nothing is picked (_entityId,
  *   _thisBrowserTarget). A browser Browser Mod has not registered shows greyed
- *   "Register this browser in Browser Mod". Other browsers' players stay out of
- *   the list (CONNECT_SKIP browser_mod, and Music Assistant's _2 copies).
+ *   "Register this browser in Browser Mod". Other browsers' Browser Mod players
+ *   stay out of the list (CONNECT_SKIP browser_mod); their Music Assistant
+ *   copies show as speakers while that browser has Home Assistant open, so you
+ *   can send music to another device. (v11.24) This browser's own Music
+ *   Assistant copy is left out (it is the This Browser row). Its copy is found
+ *   by name, else by the Music Assistant player ID in the stream link Browser
+ *   Mod last played (maTwin), else <browser player>_ma / _2.
  *
  * LIKE (v11.12)
  *   A heart next to the song (.np .lk) when a Music Assistant queue plays it
@@ -747,6 +752,8 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.24) .................. maTwin() pairs a Browser Mod player with its Music Assistant copy by stream link or
+ *                              _ma / _2 when the names differ; devices() leaves This Browser's copy out of the list
  *   (v11.23) .................. _followStarted(), _unpick(), _autoRow(); el._started in _entityId(); connectTo clears it
  *   (v11.22) .................. ⋯ menu "Use card theme" (themereset, _setTheme(null)); _likeTarget caches the
  *                              favourite button per device (_likeBtn)
@@ -887,6 +894,9 @@
  *     196 / 176 units; it is measured again once the Reenie Beanie font loads.
  *   - (v11.14) Jump back in: JSON.parse(localStorage.getItem('c3d-last')) is what it offers;
  *     el._lastCache = undefined re-reads it; el._resumeAt is a jump still waiting for the song.
+ *   - (v11.24) Connect lists this computer twice / This Browser says "Browser Mod": maTwin(hass,
+ *     thisBrowser(hass).id) must find its Music Assistant copy (same name, the stream link once Music Assistant
+ *     has played to it, or <id>_ma). Giving the Browser Mod player the same name as its copy also works.
  *   - (v11.13) This Browser missing in Connect: window.browser_mod.browserID must match a
  *     media_player's browserID attribute (register the browser in Browser Mod). Greyed: its
  *     Music Assistant copy is unavailable (open Home Assistant in that browser).
@@ -1274,7 +1284,10 @@
 
   // The Music Assistant player for a device: the player itself, or the available Music Assistant player with the same
   // name (Music Assistant adds its own copy of each Cast / DLNA speaker, often ending in _2; some have two). When there
-  // are several, the one playing the same song wins, then one playing or paused, then the first. null if there is none.
+  // are several, the one playing the same song wins, then one playing or paused, then the first. v11.24: when no name
+  // matches (a Browser Mod player is named after its browser ID, its Music Assistant copy after the device), the
+  // copy named in the stream link Music Assistant last sent it (…/flow/<session>/<MA player id>/…, matched to the
+  // copy's active_queue), else <id>_ma or <id>_2. null if there is none.
   function maTwin(hass, id) {
     const S = hass && hass.states;
     if (!S || !S[id]) return null;
@@ -1283,6 +1296,12 @@
     const twins = playerIds(S).filter((x) => S[x] && isMA(hass, x) && S[x].state !== 'unavailable' &&
       String((S[x].attributes || {}).friendly_name || '').toLowerCase() === name);
     const busy = (x) => S[x].state === 'playing' || S[x].state === 'paused';
+    if (!twins.length) { // v11.24: no copy with the same name
+      const ok = (x) => !!(S[x] && isMA(hass, x) && S[x].state !== 'unavailable');
+      const flow = /\/flow\/[^/]+\/([^/?#]+)\//.exec(String(me.media_content_id || ''));
+      const byFlow = flow && playerIds(S).find((x) => ok(x) && (S[x].attributes || {}).active_queue === flow[1]);
+      return byFlow || [id + '_ma', id + '_2'].find(ok) || null;
+    }
     return twins.find((x) => busy(x) && me.media_title && S[x].attributes.media_title === me.media_title) || twins.find(busy) || twins[0] || null;
   }
 
@@ -1448,9 +1467,10 @@
     // While a Music Assistant queue plays, the note says the music moves to Music Assistant speakers.
     devices(card, cur) {
       const name = cur ? cur.name.toLowerCase() : null;
-      const list = card._speakers().filter((x) => !cur || (x.id !== cur.id && x.name.toLowerCase() !== name));
-      // v11.13: This Browser first (unless it is the device now)
       const tb = thisBrowser(card._hass);
+      // v11.24: this browser's own Music Assistant copy is the "This Browser" row, so it is not listed again by name
+      const list = card._speakers().filter((x) => (!cur || (x.id !== cur.id && x.name.toLowerCase() !== name)) && !(tb && tb.ma && x.id === tb.ma));
+      // v11.13: This Browser first (unless it is the device now)
       if (tb && !(cur && cur.kind === 'browser' && cur.name === 'This Browser')) {
         list.unshift({ id: tb.id, name: 'This Browser', kind: 'browser', via: tb.ma ? 'Music Assistant' : tb.id ? 'Browser Mod' : '', off: !tb.ok, note: tb.note });
       }
