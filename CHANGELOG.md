@@ -19,6 +19,7 @@
 - Connect leaves out other browsers' Music Assistant players too, so only real speakers and This Browser are listed (`connect_include` brings one back). With no player picked, the card doesn't follow them on its own either.
 - Starting music from the home screen or Jump back in no longer locks the card to that speaker: it's shown while it plays, then the card goes back to following your Connect pick, its `entity`, or whatever plays. Connect has an **Automatic** row to forget a speaker you picked.
 - Faster: the card repaints only what changed when the player reports, the scenes pause off screen and under sheets, and the like button no longer searches every entity each second.
+- Fixed: on a computer, the Full screen button didn't change to Exit and couldn't leave full screen (the card didn't recognise itself as the full-screen element inside Home Assistant).
 - Fixed: the turntable kept animating after you left the dashboard; the Tape Recorder meters kept redrawing with nothing playing.
 
 ## 1.1.0

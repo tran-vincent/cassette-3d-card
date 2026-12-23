@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.28, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.29, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -754,6 +754,8 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.29) .................. fsElement(): browser full screen is checked through shadow roots, so the button turns into
+ *                              Exit and leaves full screen (document.fullscreenElement is Home Assistant's outer element)
  *   (v11.28) .................. _paintDevice(): the same "Playing on / Paused on" line on a phone held sideways
  *   (v11.27) .................. _paintDevice(): the upright phone's song row always says "Playing on / Paused on
  *                              <player> · <source>", matching the home mini player
@@ -1513,6 +1515,16 @@
   // matches window.browser_mod.browserID). { id, ma (its Music Assistant player, if Music Assistant has it and can
   // reach it), ok (it can play now), note (why not) }, or null without Browser Mod. A browser Browser Mod has not
   // registered has no player: { id: '', ok: false, note }.
+  // v11.29: the element that is really in full screen. document.fullscreenElement only names the outermost element
+  // (Home Assistant's <home-assistant>), because the card sits inside shadow roots; each shadow root names the next one in.
+  function fsElement() {
+    let el = document.fullscreenElement || document.webkitFullscreenElement || null;
+    while (el && el.shadowRoot && (el.shadowRoot.fullscreenElement || el.shadowRoot.webkitFullscreenElement)) {
+      el = el.shadowRoot.fullscreenElement || el.shadowRoot.webkitFullscreenElement;
+    }
+    return el;
+  }
+
   function thisBrowser(h) {
     const bm = window.browser_mod, bid = bm && bm.browserID;
     if (!h || !h.states || !bid) return null;
@@ -3856,7 +3868,7 @@
       });
       this._bindLyf(); // v11.4: full-screen lyrics
       // the browser's own full screen ended (Esc, swipe, back button)
-      this._onFsChange = () => { const el = document.fullscreenElement || document.webkitFullscreenElement; if (this._fs === 'api' && el !== this) this._exitFs(); };
+      this._onFsChange = () => { if (this._fs === 'api' && fsElement() !== this) this._exitFs(); }; // v11.29: fsElement looks inside Home Assistant's shadow roots
       this._onKey = (e) => this._key(e);
     }
 
@@ -4132,7 +4144,7 @@
       const mode = this._fs;
       this._fs = null;
       if (mode === 'api') {
-        const el = document.fullscreenElement || document.webkitFullscreenElement;
+        const el = fsElement(); // v11.29: the card itself, not Home Assistant's outer element
         const exit = document.exitFullscreen || document.webkitExitFullscreen;
         if (el === this && exit) { try { const r = exit.call(document); if (r && r.catch) r.catch(() => {}); } catch (e) { /* ignore */ } }
       } else if (mode === 'page') this._pagFs(false);
