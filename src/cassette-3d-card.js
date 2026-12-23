@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.32, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.34, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -410,6 +410,38 @@
  *   (_appendQueueSummary). The phone sheet can be dragged to full height
  *   (_setPhoneQueueExpanded, _dragPhoneQueue).
  *
+ * DEFAULT THEME: COVER ART (v11.33)
+ *   theme: default (or Theme → Default in the ⋯ menu) is a big cover above the controls, Spotify style, in
+ *   every layout. The 3D cassette that used to be the default is now theme: cassette. Host attribute
+ *   "art-theme" (_arrange → _placeArt); the canvas is hidden and three.js is never loaded for this theme
+ *   (_tapeVisible stays false).
+ *   - Size (_placeArt, in the cassette's frame): upright phone 77.6% of the card's width (Spotify on a 375 pt
+ *     iPhone: 291 pt), as much of the room between the top bar and the song row as there is (8 px kept), centred
+ *     there; sideways the left half; desktop (v11.34, measured from Spotify's desktop full-screen view): 65% of
+ *     the height above the controls, its centre 53.7% of the way down, at most 80% of the width (in a side-panel
+ *     view: the old fit, 80% of the width / 86% of the height of the frame).
+ *     Corners 1.4% round, a soft drop shadow. On the upright phone the cover (.art-box) lives in the page that
+ *     scrolls (.pgs, like the controls) so it scrolls with it natively; elsewhere in section .art-player.
+ *   - (v11.34) Desktop: the song title top left (.art-title, Geist 700 16px, in line with the ⋯ button), shown
+ *     and hidden with the controls like ⋯; corners 2.2% round there (Spotify's desktop cover).
+ *   - The small cover in the song row is hidden (:host([art-theme]) .np-cover): the big one says the same.
+ *     So in this theme the desktop album sleeve is not opened from there.
+ *   - Cover (_paintArt): _artFor(src), else the saved song's cover dimmed for Jump back in. A new picture is
+ *     loaded off screen first (_artLoad), so the old one stays until it is ready; no picture: a note on grey.
+ *   - Touch (_bindArt): swipe right to left = next song, left to right = previous; the cover follows the
+ *     finger and ART_SWIPE_PX (or a quick flick) skips: it slides out and back in (_artSlide). Up / down
+ *     drags still scroll the page. Tap / click / Enter opens the viewer. The canvas that normally takes taps
+ *     is hidden, so a tap on empty space shows / hides the controls (where they can fade).
+ *   - Viewer (<dialog class="art-view">, showModal: the top layer, above Home Assistant's header and the
+ *     controls): black with a soft grey glow behind the cover, the cover 89.6% of the screen's width (capped by
+ *     its height), a thin ✕ (no circle, v11.34) centred 38 px from the top-left corner, Esc closes.
+ *     _openArtView / _closeArtView; zoom state el._az { s, tx, ty } drawn by _artApply.
+ *     Touch: two fingers pinch to zoom and, while they stay down, moving them moves the picture (the spot
+ *     under the fingers stays under them); lifting a finger springs it back, as Spotify does. A swipe down
+ *     with one finger closes. Mouse: click zooms to ART_ZOOM_CLICK at that spot, click again to go back; the
+ *     wheel (or a trackpad pinch) zooms 1 to ART_ZOOM_MAX; while zoomed the picture follows the mouse, so the
+ *     pointer's spot on the cover is the part shown (_artHoverPan). A click beside the cover closes.
+ *
  * THEME RESET (v11.22)
  *   While this browser has its own theme pick (localStorage c3d-theme), the ⋯
  *   menu shows "Use card theme (…)": _setTheme(null) forgets the pick so the
@@ -659,7 +691,7 @@
  *   localStorage "c3d-last" (v11.14): the last song played here (Jump back in).
  *   localStorage "c3d-home-player" (v11.9): the Music Assistant player the home
  *   screen last played on.
- *   localStorage "c3d-theme" (v11.5): default | tape_recorder | turntable (v11.16) |
+ *   localStorage "c3d-theme" (v11.5): default (cover art since v11.33) | cassette (v11.33) | tape_recorder | turntable (v11.16) |
  *   cd_player (v11.21), picked in the ⋯ menu; wins over the theme option on that
  *   browser until "Use card theme" in the ⋯ menu removes it (v11.22).
  *   localStorage "c3d-cd-finish" (v11.21): one of CD_FINISHES (CD Player finish).
@@ -704,7 +736,8 @@
  *   page_fullscreen: true    # v10: iPhone full screen may hide Home Assistant's header
  *   phone_layout: true       # v11: Spotify-style layout on a phone held upright
  *   home: true               # v11.9: phone home screen when nothing plays (needs Music Assistant)
- *   theme: default           # v11.5: tape_recorder = the Tape Recorder deck on phones (see TAPE RECORDER THEME)
+ *   theme: default           # v11.33: default = a big cover, Spotify style (see DEFAULT THEME); cassette = the 3D cassette
+ *                            # v11.5: tape_recorder = the Tape Recorder deck on phones (see TAPE RECORDER THEME)
  *                            # v11.16: turntable = a record player in every layout (see TURNTABLE THEME)
  *                            # v11.21: cd_player = a CD player in every layout (see CD PLAYER THEME)
  *   turntable_finish: black  # black, silver, or oak
@@ -762,6 +795,11 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.34) .................. _placeArt(): Spotify desktop size and place; .art-title (el._els.artTitle, _paintArt);
+ *                              the viewer's ✕ is a thin line icon (ICONS.xThin) with no circle; the viewer's glow
+ *   (v11.33, Default theme) .. ART_SWIPE_PX, ART_ZOOM_MAX, ART_ZOOM_CLICK; card _placeArt(), _paintArt(), _artLoad(),
+ *                              _artSlide(), _bindArt(), _openArtView(), _closeArtView(), _artApply(), _artRect(),
+ *                              _artHoverPan(), _bindArtView(); theme value cassette = the 3D cassette
  *   (v11.32) .................. CSS: the song row's source icon is green like its text (fill: currentColor)
  *   (v11.31) .................. _paintDevice(): phones show only the source (ICONS.source) in the song row; the deck's
  *                              "Playing on" comes from el._devLine. Replaces the v11.27 / v11.28 "Playing on / Paused on" line
@@ -920,6 +958,9 @@
  *   - (v11.17) "Jump back in" flashing between songs: Music Assistant's browser players go idle for ~1 s
  *     between songs. _src() keeps the same player's last song for TRACK_HOLD_MS (2.5 s, el._srcHold) and looks
  *     again when it runs out (el._holdT), so a real stop still shows Jump back in, 2.5 s later.
+ *   - (v11.33) Default (cover art) theme: el.hasAttribute('art-theme') says if it shows; placed by _placeArt
+ *     (el._els.artBox.style left / top / width; on the upright phone it sits in .pgs). Cover not changing:
+ *     el._artWant is the picture asked for. Viewer: el._els.artView.open, el._az its zoom; el._closeArtView().
  *   - (v11.16) Turntable: el._setTheme('turntable'); el.hasAttribute('tn') says if it shows;
  *     el._tnS is its state (spin angle, w = °/s, a = arm angle, lift, key = song, swap, drag).
  *     Frozen record: the loop only runs while el._visible; el._tnRun() restarts it. Wrong place:
@@ -938,7 +979,7 @@
  *     and that the followed player has no song (el._src()).
  *   - (v11.7) Page under the player: el._els.pg.scrollTop; el.hasAttribute('pgdown') once scrolled.
  *     If the cassette does not follow, check el._pgOk() (phone, player view, no deck, no full screen).
- *   - (v11.5) Tape Recorder: el._setTheme('tape_recorder' | 'default' | 'turntable'); el.hasAttribute('deck')
+ *   - (v11.5) Tape Recorder: el._setTheme('tape_recorder' | 'default' | 'cassette' | 'turntable'); el.hasAttribute('deck')
  *     says if it shows; localStorage.removeItem('c3d-theme') goes back to the card's option.
  *     Window in the wrong place: el.style.getPropertyValue('--dk-y') etc., el._arrange().
  *     Fonts: fonts/tiny5-*.woff2 in the Network tab (only when the deck shows).
@@ -989,7 +1030,7 @@
     page_fullscreen: true,
     phone_layout: true,
     home: true,                // v11.9: phone home screen (Music Assistant playlists, albums, recent songs) when nothing plays
-    theme: 'default',          // v11.5: 'tape_recorder' gives phones the Tape Recorder deck; v11.16: 'turntable' (all layouts). The ⋯ menu can change it per browser
+    theme: 'default',          // v11.33: 'default' = big cover art, 'cassette' = the 3D cassette; v11.5: 'tape_recorder' (phones); v11.16: 'turntable'; v11.21: 'cd_player'. The ⋯ menu can change it per browser
     turntable_finish: 'black', // The ⋯ menu can override the finish per browser.
     cd_finish: 'clear',
   };
@@ -1041,6 +1082,9 @@
   const CD_FINISHES = ['clear', 'black', 'white', 'neon_yellow', 'neo_blue'];
   const CD_CASE_HEIGHT = 7 / 6;
   const CD_COVER_HOLD_MS = 3000;
+  const ART_SWIPE_PX = 60;       // v11.33: Default theme: a sideways swipe this long on the cover skips a song
+  const ART_ZOOM_MAX = 6;        // v11.33: the cover viewer zooms up to 6x
+  const ART_ZOOM_CLICK = 2.5;    // v11.33: a mouse click in the viewer zooms this far
   const CD_DIGITS = {
     0: '111 101 101 101 111', 1: '010 110 010 010 111', 2: '111 001 111 100 111',
     3: '111 001 111 001 111', 4: '101 101 111 001 001', 5: '111 100 111 001 111',
@@ -1084,6 +1128,7 @@
     fsOn: '<path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/>',
     expand: '<path d="M14 3h7v7h-2V6.41l-5.29 5.3-1.42-1.42L17.59 5H14zM3 14h2v3.59l5.29-5.3 1.42 1.42L6.41 19H10v2H3z"/>',
     fsOff: '<path d="M8 4h2v6H4V8h4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z"/>',
+    xThin: '<path d="M5.5 5.5l13 13M18.5 5.5l-13 13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>', // v11.34: the cover viewer's ✕
     close: '<path d="M5.3 6.7l1.4-1.4L12 10.6l5.3-5.3 1.4 1.4L13.4 12l5.3 5.3-1.4 1.4L12 13.4l-5.3 5.3-1.4-1.4L10.6 12z"/>',
     // v9: shuffle (two crossing arrows) and repeat (a loop; repeatOne adds a small 1 inside)
     shuffle: '<path d="M16.5 3.5 20 7l-3.5 3.5V8h-1.2a3 3 0 0 0-2.5 1.3l-4.6 6.9A5 5 0 0 1 4 18.5H3v-2h1a3 3 0 0 0 2.5-1.3l4.6-6.9A5 5 0 0 1 15.3 6h1.2zM3 5.5h1a5 5 0 0 1 4.2 2.3l.8 1.2-1.2 1.8-1.3-1.9A3 3 0 0 0 4 7.5H3zm9.4 9.2 1.2-1.8 1.3 1.9a3 3 0 0 0 2.5 1.2h.1V13.5L21 17l-3.5 3.5V18h-.1a5 5 0 0 1-4.2-2.3z"/>',
@@ -2622,6 +2667,7 @@
         dmore: $('.dmore'), tn: $('.tn'), tnBox: $('.tn-box'), tnPlat: $('.tn-plat'), tnRec: $('.tn-rec'), tnSheen: $('.tn-sheen'), tnArm: $('.tn-arm'), tnArms: $('.tn-shadow-pose'),
         cd: $('.cd-player'), cdBox: $('.cd-box'), cdTitle: $('.cd-title'), cdArtist: $('.cd-artist'),
         cdNumber: $('.cd-number'), cdArt: $('.cd-art'),
+        artP: $('.art-player'), artBox: $('.art-box'), artImg: $('.art-box img'), artView: $('.art-view'), artBig: $('.art-view .art-big'), artX: $('.art-view .art-x'), artTitle: $('.art-title'), // v11.33; artTitle v11.34
         tnGrab: $('.tn-grab'), tnHit: $('.tn-hit'), tnLt: $('.tn-lt'), tnLa: $('.tn-la'), tnLs: $('.tn-ls'), tnPw: $('.tn-pw'), tnSs: $('.tn-ss'),
         tnSp: [...this.shadowRoot.querySelectorAll('.tn-sp')], tnFd: $('.tn-fd'), tnBub: $('.tn-bub') };
       this._view = 'cassette'; // the view attribute is set on first connect (a constructor may not add attributes)
@@ -2638,6 +2684,8 @@
       this._bindDeck(); // v11.5: Tape Recorder deck
       this._bindTn(); // v11.16: Turntable
       this._bindCd();
+      this._bindArt(); // v11.33: Default theme (cover art)
+      this._bindArtView();
       this._bindPg(); // v11.7: the page under the phone player
       this._bindHome(); // v11.9: the phone home screen
       this._bindDesktopArtistBio();
@@ -3010,9 +3058,11 @@
       if (this.hasAttribute('lyf')) { this._paintLyf(src); if (!this._controlsProgress()) this._paintLyfProg(); }
       if (this.hasAttribute('deck')) this._paintDeck(src); // v11.5
       const theme = this._themeName();
-      if ((theme === 'turntable') !== this.hasAttribute('tn') || (theme === 'cd_player') !== this.hasAttribute('cd-player')) this._arrange();
+      if ((theme === 'turntable') !== this.hasAttribute('tn') || (theme === 'cd_player') !== this.hasAttribute('cd-player') ||
+          (theme === 'default') !== this.hasAttribute('art-theme')) this._arrange();
       if (this.hasAttribute('tn')) this._paintTn(src); // v11.16
       if (this.hasAttribute('cd-player')) this._paintCd(src);
+      if (this.hasAttribute('art-theme')) this._paintArt(src); // v11.33
       if (this._pgOn()) { this._renderPgLyr(); this._paintPg(src); } // v11.7: the cards under the player
       this._paintHome(src); // v11.9: the home screen when nothing plays (phone, Music Assistant)
       this._paintLike(src); // v11.12: the heart next to the song
@@ -4267,7 +4317,7 @@
     // Keys while the card fills the page or is full screen: F full screen, L lyrics, Q queue, Space play / pause,
     // Esc closes the lyrics or queue (then leaves full screen).
     _key(e) {
-      if (!this.isConnected || !this._visible || this._els.sleeve.open) return;
+      if (!this.isConnected || !this._visible || this._els.sleeve.open || this._els.artView.open) return; // v11.33: the viewer has its own keys (Esc)
       if (e.key === 'Escape' && this.hasAttribute('artist-info') && !e.defaultPrevented) {
         this._closeDesktopArtistBio(true);
         e.preventDefault();
@@ -4394,10 +4444,16 @@
       const cdChanged = this.hasAttribute('cd-player') !== cd;
       this.toggleAttribute('cd-player', cd);
       if (cd) this._placeCd(f, w, h);
+      const art = theme === 'default'; // v11.33: the Default theme: a big cover in the cassette's frame
+      const artChanged = this.hasAttribute('art-theme') !== art;
+      this.toggleAttribute('art-theme', art);
+      if (art) this._placeArt(f, w, h, show);
+      if (artChanged && art) this._paintArt(this._src());
+      if (artChanged && !art) this._closeArtView();
       const scrolledOut = !!(phone && f && f.y + f.h <= 0);
       const scrollChanged = this._artScrolledOut !== scrolledOut;
       this._artScrolledOut = scrolledOut;
-      this._tapeVisible = show && !tn && !cd;
+      this._tapeVisible = show && !tn && !cd && !art;
       this._els.canvas.classList.toggle('no-tape', !this._tapeVisible || scrolledOut);
       if (this._tape && this._tapeVisible && !scrolledOut) {
         this._tape.setFrame(f, !this._laidOut || !this._tapeRunning);
@@ -4407,7 +4463,7 @@
         clearTimeout(this._cdCoverTimer);
         this._cdPlayingTrack = null;
       }
-      if (cdChanged || tnChanged || scrollChanged || (phoneChanged && this._view === 'queue')) this._run();
+      if (cdChanged || tnChanged || artChanged || scrollChanged || (phoneChanged && this._view === 'queue')) this._run();
       else if (this._tapeRunning || this._tapeVisible) this._runTape();
     }
 
@@ -5079,7 +5135,7 @@
       // v11.16: the theme in use is ticked; Tape Recorder is for phones only (desktop shows the cassette for it)
       const small = this.hasAttribute('phone') || this.hasAttribute('land');
       let th = this._themeName();
-      if (th === 'tape_recorder' && !small) th = 'default';
+      if (th === 'tape_recorder' && !small) th = 'cassette';
       E.menu.querySelectorAll('[data-act="theme"]').forEach((b) => {
         b.setAttribute('aria-checked', String(b.dataset.v === th));
         b.hidden = b.dataset.v === 'tape_recorder' && !small;
@@ -5099,7 +5155,7 @@
       let picked = null;
       try { picked = localStorage.getItem(THEME_KEY); } catch (e) { picked = this._themeNow || null; }
       const reset = E.menu.querySelector('[data-act="themereset"]');
-      const cardTheme = { default: 'Cassette', tape_recorder: 'Tape Recorder', turntable: 'Turntable', cd_player: 'CD Player' }[this._config.theme] || 'Cassette';
+      const cardTheme = { default: 'Default', cassette: 'Cassette', tape_recorder: 'Tape Recorder', turntable: 'Turntable', cd_player: 'CD Player' }[this._config.theme] || 'Default';
       reset.hidden = !picked;
       reset.textContent = `Use card theme (${cardTheme})`;
       const first = E.menu.querySelector('button:not([hidden])');
@@ -8304,13 +8360,281 @@
       });
     }
 
+    // ---------- v11.33: Default theme (a big cover, Spotify style) ----------
+
+    // Places the cover in the cassette's frame f (fractions of the card; null = the whole card above the controls).
+    // Upright phone: inside the page that scrolls (.pgs) so it moves with it; elsewhere in .art-player.
+    _placeArt(f, w, h, show) {
+      const E = this._els, phone = this.hasAttribute('phone'), small = phone || this.hasAttribute('land');
+      const inPage = phone && !this.hasAttribute('deck');
+      const parent = inPage ? E.pgs : E.artP;
+      if (E.artBox.parentNode !== parent) parent.appendChild(E.artBox);
+      const lyrH = this._config.lyrics === false ? 0 : E.lyr.offsetHeight || 0;
+      const above = Math.max(h * 0.5, h - (E.ctl.offsetHeight || 0) * 0.85 - lyrH);
+      let x = 0, y = 0, rw = w, rh = above;
+      if (f) { x = f.x * w; y = f.y * h; rw = f.w * w; rh = f.h * h; }
+      if (!small) rh = Math.min(rh, above - y);
+      // sizes measured from Spotify on an iPhone: 77.6% of the width upright
+      let size = Math.floor(Math.max(0, phone ? Math.min(rw * 0.776, rh - 8)
+        : small ? Math.min(rw * 0.92, rh * 0.94) : Math.min(rw * 0.8, rh * 0.86)));
+      let cy = y + rh / 2;
+      if (!small && !f) {
+        // v11.34: Spotify's desktop full-screen view: 65% of the height above the player bar, centred 53.7% down
+        const room = Math.max(1, h - (E.ctl.offsetHeight || 0) * 0.85);
+        size = Math.floor(Math.max(0, Math.min(room * 0.65, w * 0.8)));
+        cy = room * 0.537;
+      }
+      const left = Math.round(x + (rw - size) / 2);
+      const top = Math.round(cy - size / 2 + (inPage ? E.pg.scrollTop : 0));
+      const off = !show || size < 48;
+      E.artBox.classList.toggle('off', off);
+      E.artBox.tabIndex = off ? -1 : 0;
+      const s = E.artBox.style, px = (v) => v + 'px';
+      if (s.left !== px(left)) s.left = px(left);
+      if (s.top !== px(top)) s.top = px(top);
+      if (s.width !== px(size)) s.width = px(size);
+    }
+
+    // Shows the song's cover (with nothing on: the saved song's cover, dimmed, for Jump back in).
+    _paintArt(src) {
+      const E = this._els, has = !!src?.hasTrack;
+      let art = has ? this._artFor(src) || '' : '', dim = false;
+      if (has && !art) {
+        const last = this._lastSong(true);
+        if (last && last.t === src.title && (last.a || '') === (src.artist || '')) art = last.art || '';
+      } else if (!has) {
+        const last = this._lastSong();
+        if (last && last.art) { art = last.art; dim = true; }
+      }
+      E.artBox.classList.toggle('dim', dim);
+      const title = has ? src.title || '' : ''; // v11.34: desktop title top left
+      if (E.artTitle.textContent !== title) E.artTitle.textContent = title;
+      const label = has && src.title ? `Cover art: ${src.title}${src.artist ? ' – ' + src.artist : ''}. Open full screen` : 'Cover art';
+      if (E.artBox.getAttribute('aria-label') !== label) E.artBox.setAttribute('aria-label', label);
+      this._artLoad(art);
+    }
+
+    // Loads a new cover off screen and swaps it in once ready, so the old one stays until then.
+    _artLoad(art) {
+      const E = this._els;
+      if (art === this._artWant) return;
+      this._artWant = art;
+      const none = () => { E.artImg.hidden = true; E.artImg.removeAttribute('src'); E.artBox.classList.add('empty'); };
+      if (!art) { none(); return; }
+      const pre = new Image();
+      pre.decoding = 'async';
+      pre.onload = () => {
+        if (this._artWant !== art) return;
+        E.artImg.src = art;
+        E.artImg.hidden = false;
+        E.artBox.classList.remove('empty');
+      };
+      pre.onerror = () => { if (this._artWant === art) none(); };
+      pre.src = art;
+    }
+
+    // Skips (dir -1 = next, 1 = previous): the cover slides out that way and the space slides back from the other side.
+    _artSlide(dir) {
+      const box = this._els.artBox;
+      this._control(dir < 0 ? 'next' : 'prev');
+      const from = box.style.translate || '0px 0px';
+      box.style.translate = '';
+      if (this._motion.matches || !box.animate) return;
+      box.classList.add('drag');
+      const out = box.animate([{ translate: from, opacity: 1 }, { translate: `${dir * 110}% 0`, opacity: 0 }],
+        { duration: 180, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
+      out.finished.then(() => {
+        const back = box.animate([{ translate: `${-dir * 40}% 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }],
+          { duration: 260, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+        out.cancel();
+        return back.finished;
+      }).catch(() => {}).finally(() => box.classList.remove('drag'));
+    }
+
+    // Wires the cover: sideways swipes skip songs (touch), a tap / click / Enter opens the viewer; a tap on empty
+    // space shows or hides the controls where they can fade (the canvas that normally takes it is hidden).
+    _bindArt() {
+      const E = this._els, box = E.artBox;
+      let g = null, dragged = false;
+      box.addEventListener('pointerdown', (e) => {
+        dragged = false;
+        g = e.pointerType !== 'mouse' && e.isPrimary && !box.classList.contains('off')
+          ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), on: false } : null;
+      });
+      box.addEventListener('pointermove', (e) => {
+        if (!g || e.pointerId !== g.id) return;
+        const dx = e.clientX - g.x, dy = e.clientY - g.y;
+        if (!g.on) {
+          if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g = null; return; } // up / down: the page scrolls
+          if (Math.abs(dx) < 10) return;
+          g.on = true; dragged = true; box.classList.add('drag');
+        }
+        box.style.translate = `${Math.round(dx)}px 0`;
+      });
+      const end = (e) => {
+        if (!g || e.pointerId !== g.id) return;
+        const s = g;
+        g = null;
+        if (!s.on) return;
+        box.classList.remove('drag');
+        const dx = e.clientX - s.x, dir = dx < 0 ? -1 : 1, src = this._src();
+        const far = Math.abs(dx) >= ART_SWIPE_PX || (Math.abs(dx) > 30 && performance.now() - s.t < 250);
+        if (e.type === 'pointerup' && far && src && src.caps?.[dir < 0 ? 'next' : 'prev'] !== false) this._artSlide(dir);
+        else box.style.translate = '';
+      };
+      box.addEventListener('pointerup', end);
+      box.addEventListener('pointercancel', end);
+      box.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (dragged) { dragged = false; return; }
+        this._openArtView();
+      });
+      box.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault(); e.stopPropagation();
+        this._openArtView();
+      });
+      E.card.addEventListener('click', (e) => {
+        if (!this.hasAttribute('art-theme') || this._view !== 'cassette' || this.hasAttribute('home') || this._phoneFixed()) return;
+        if (![E.card, E.artP, E.pg, E.pgs].includes(e.composedPath()[0])) return;
+        const mode = this._ctlMode();
+        if (mode === 'tap' || (mode === 'auto' && e.pointerType !== 'mouse')) this._toggleControls();
+      });
+    }
+
+    // Opens the full-screen cover viewer over everything (nothing to open without a cover).
+    _openArtView() {
+      const E = this._els, v = E.artView, img = E.artImg;
+      if (v.open || img.hidden || !img.getAttribute('src')) return;
+      const r = img.naturalWidth / img.naturalHeight;
+      E.artBig.style.setProperty('--ar', r > 0 && Number.isFinite(r) ? r.toFixed(4) : '1');
+      E.artBig.src = img.src;
+      this._az = { s: 1, tx: 0, ty: 0 };
+      this._artApply();
+      this._closeMenu();
+      try { v.showModal(); } catch (e) { v.setAttribute('open', ''); }
+      E.artX.focus({ preventScroll: true });
+    }
+
+    // Closes the cover viewer (the 'close' event resets its zoom).
+    _closeArtView() {
+      const v = this._els?.artView;
+      if (!v || !v.open) return;
+      if (v.close) v.close(); else v.removeAttribute('open');
+    }
+
+    // Draws the viewer's picture at el._az; ease = 'ease' (springing back, a click) or 'track' (mouse) animates it.
+    _artApply(ease) {
+      const z = this._az, img = this._els.artBig;
+      if (!z) return;
+      img.classList.toggle('ease', ease === 'ease');
+      img.classList.toggle('track', ease === 'track');
+      img.style.transform = `translate(${z.tx.toFixed(1)}px, ${z.ty.toFixed(1)}px) scale(${z.s.toFixed(4)})`;
+      this._els.artView.classList.toggle('zoomed', z.s > 1.01);
+    }
+
+    // The viewer picture's box on screen without its zoom (it sits in the middle of the viewer).
+    _artRect() {
+      const img = this._els.artBig, w = img.offsetWidth, h = img.offsetHeight;
+      if (!w || !h) return null;
+      const d = this._els.artView.getBoundingClientRect();
+      return { left: d.left + (d.width - w) / 2, top: d.top + (d.height - h) / 2, width: w, height: h };
+    }
+
+    // Mouse: while zoomed, the pointer's spot on the cover is the part shown (its edges at the cover's edges).
+    _artHoverPan(x, y, ease) {
+      const z = this._az, r = this._artRect();
+      if (!z || !r) return;
+      const u = Math.min(1, Math.max(0, (x - r.left) / r.width)), v = Math.min(1, Math.max(0, (y - r.top) / r.height));
+      z.tx = (0.5 - u) * (z.s - 1) * r.width;
+      z.ty = (0.5 - v) * (z.s - 1) * r.height;
+      this._artApply(ease);
+    }
+
+    // Wires the viewer: ✕, Esc or a swipe down closes it; two fingers pinch and move the picture (it springs back when
+    // they lift); the mouse clicks to zoom, wheels to zoom in or out and moves to look around.
+    _bindArtView() {
+      const E = this._els, v = E.artView, img = E.artBig, pts = new Map();
+      let pinch = null, swipe = null, clickAt = null;
+      E.artX.addEventListener('click', (e) => { e.stopPropagation(); this._closeArtView(); });
+      v.addEventListener('close', () => {
+        pts.clear(); pinch = swipe = clickAt = null; this._az = null;
+        img.style.transform = ''; img.classList.remove('ease', 'track'); v.classList.remove('zoomed', 'pinching');
+      });
+      // keep the viewer's touches and clicks to itself (the card would read a swipe down as "go to the home screen")
+      for (const type of ['touchstart', 'touchmove', 'touchend', 'click', 'pointerup']) v.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
+      v.addEventListener('gesturestart', (e) => e.preventDefault()); // iPhone: the page itself must not zoom
+      const centre = () => { const d = v.getBoundingClientRect(); return { x: d.left + d.width / 2, y: d.top + d.height / 2 }; };
+      v.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (!this._az || e.target.closest('.art-x')) return;
+        if (e.pointerType === 'mouse') { clickAt = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; return; }
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        try { v.setPointerCapture(e.pointerId); } catch (err) { /* the pointer is already gone */ }
+        if (pts.size === 1) swipe = { x: e.clientX, y: e.clientY };
+        if (pts.size !== 2) return;
+        const [a, b] = [...pts.values()], z = this._az, c = centre();
+        const mx = (a.x + b.x) / 2 - c.x, my = (a.y + b.y) / 2 - c.y;
+        // the spot of the picture under the fingers' midpoint, in unzoomed pixels from its centre
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: z.s, px: (mx - z.tx) / z.s, py: (my - z.ty) / z.s };
+        swipe = null;
+        v.classList.add('pinching');
+      });
+      v.addEventListener('pointermove', (e) => {
+        const z = this._az;
+        if (!z) return;
+        if (e.pointerType === 'mouse') { if (z.s > 1.01) this._artHoverPan(e.clientX, e.clientY, 'track'); return; }
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (!pinch || pts.size < 2) return;
+        const [a, b] = [...pts.values()], c = centre();
+        z.s = Math.min(ART_ZOOM_MAX, Math.max(0.85, pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
+        z.tx = (a.x + b.x) / 2 - c.x - z.s * pinch.px;
+        z.ty = (a.y + b.y) / 2 - c.y - z.s * pinch.py;
+        this._artApply();
+      });
+      const lift = (e) => {
+        if (!pts.delete(e.pointerId)) return;
+        if (pinch && pts.size < 2) {
+          pinch = null;
+          v.classList.remove('pinching');
+          if (this._az) { Object.assign(this._az, { s: 1, tx: 0, ty: 0 }); this._artApply('ease'); }
+        }
+        if (swipe && !pts.size) {
+          const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+          swipe = null;
+          if (e.type === 'pointerup' && dy > 90 && dy > Math.abs(dx) * 1.5) this._closeArtView();
+        }
+      };
+      v.addEventListener('pointerup', lift);
+      v.addEventListener('pointercancel', lift);
+      v.addEventListener('click', (e) => {
+        const z = this._az, start = clickAt;
+        clickAt = null;
+        if (!z || !start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
+        if (z.s > 1.01) { Object.assign(z, { s: 1, tx: 0, ty: 0 }); this._artApply('ease'); return; }
+        if (e.target !== img) { this._closeArtView(); return; }
+        z.s = ART_ZOOM_CLICK;
+        this._artHoverPan(e.clientX, e.clientY, 'ease');
+      });
+      v.addEventListener('wheel', (e) => {
+        const z = this._az;
+        if (!z) return;
+        e.preventDefault();
+        const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+        z.s = Math.min(ART_ZOOM_MAX, Math.max(1, z.s * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015))));
+        if (z.s < 1.01) z.s = 1;
+        this._artHoverPan(e.clientX, e.clientY, 'track');
+      }, { passive: false });
+    }
+
     // ---------- v11.5: Tape Recorder theme (phone layouts) ----------
 
     // The theme for this browser: the one picked in the ⋯ menu (localStorage), else the card's `theme` option.
     _themeName() {
       let t = null;
       try { t = localStorage.getItem(THEME_KEY); } catch (e) { t = this._themeNow; }
-      const ok = (v) => ['default', 'tape_recorder', 'turntable', 'cd_player'].includes(v);
+      const ok = (v) => ['default', 'cassette', 'tape_recorder', 'turntable', 'cd_player'].includes(v); // v11.33: cassette
       return ok(t) ? t : ok(this._config.theme) ? this._config.theme : 'default';
     }
 
@@ -10252,6 +10576,68 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
   background: #1ed760 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z'/%3E%3C/svg%3E") center / 18px no-repeat; box-shadow: 0 4px 10px rgba(0, 0, 0, .4); }
 :host([home]:not([phone])) .hmq:not(:has(.hmtile-play-now)):hover::after, :host([home]:not([phone])) .hmq:not(:has(.hmtile-play-now)):focus-visible::after { opacity: 1; }
 :host([home]:not([phone])) .hmq > .hmt { padding-right: 52px; }
+/* ---------- v11.33: Default theme: a big cover (Spotify style) and the full-screen cover viewer ----------
+   .art-box is placed by _placeArt (left / top / width); on the upright phone it lives in .pgs and scrolls with the
+   page. The viewer is a modal <dialog> (top layer), so it covers Home Assistant's header and the controls. */
+.art-player { display: none; }
+:host([art-theme]) #tape { visibility: hidden; }
+:host([art-theme]:not([home])) .art-player { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.art-box {
+  display: none; position: absolute; box-sizing: border-box; aspect-ratio: 1; border-radius: 1.4%; overflow: hidden;
+  background: rgba(255, 255, 255, .08) center / 26% no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23999' d='M12 3v10.55A4 4 0 1 0 14 17V7h4V3z'/%3E%3C/svg%3E");
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .42), 0 3px 10px rgba(0, 0, 0, .28);
+  pointer-events: auto; cursor: zoom-in; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  transition: translate .28s cubic-bezier(.2, .8, .2, 1), opacity .3s ease;
+}
+:host([art-theme]:not([home])) .art-box:not(.off) { display: block; }
+.art-box.drag { transition: none; }
+.art-box.dim { opacity: .45; }
+.art-box:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+:host(:not([phone]):not([land])) .art-box { border-radius: 2.2%; } /* v11.34: Spotify's desktop cover corners */
+/* v11.34: desktop: the song title top left, in line with the ⋯ button, shown with the controls */
+.art-title { display: none; }
+:host([art-theme]:not([phone]):not([land]):not([home])) .art-title {
+  display: block; position: absolute; z-index: 6; top: var(--c3d-desktop-header-top); left: 24px; right: 84px;
+  height: var(--c3d-desktop-header-height); line-height: var(--c3d-desktop-header-height);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #fff; font: 700 16px/var(--c3d-desktop-header-height) var(--t);
+  opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s;
+}
+:host([art-theme][ctl]:not([phone]):not([land]):not([home])) .art-title { opacity: 1; visibility: visible; transition: opacity .25s ease; }
+.art-box img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
+.art-box img[hidden] { display: none; }
+:host([art-theme]) .np-cover { display: none; }
+.art-view {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  box-sizing: border-box; overflow: hidden; color: #fff; outline: none;
+  background: #000 radial-gradient(ellipse 72% 58% at 50% 50%, #1e1e1e, #141414 35%, #070707 70%, #000); /* v11.34: Spotify: black, a soft glow behind the cover */
+  touch-action: none; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  --art-s: min(89.6vw, 100dvh - 40px);
+}
+.art-view[open] { display: grid; place-items: center; }
+.art-view::backdrop { background: #000; }
+.art-big {
+  display: block; width: min(var(--art-s), var(--art-s) * var(--ar, 1)); height: auto; aspect-ratio: var(--ar, 1);
+  border-radius: 1.4%; box-shadow: 0 18px 48px rgba(0, 0, 0, .6); transform-origin: 50% 50%; will-change: transform;
+  cursor: zoom-in; -webkit-user-drag: none;
+}
+.art-big.ease { transition: transform .32s cubic-bezier(.2, .8, .2, 1); }
+.art-big.track { transition: transform .12s ease-out; }
+.art-view.zoomed .art-big { cursor: zoom-out; }
+.art-x {
+  position: absolute; z-index: 1; top: calc(env(safe-area-inset-top, 0px) + 16px); left: calc(env(safe-area-inset-left, 0px) + 16px);
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: #fff; cursor: pointer; transition: opacity .2s ease, background-color .15s ease; -webkit-tap-highlight-color: transparent;
+}
+.art-x svg { width: 24px; height: 24px; } /* v11.34: a thin ✕ about 13 px across, no circle (Spotify) */
+@media (hover: hover) and (pointer: fine) { .art-x:hover { background: rgba(255, 255, 255, .1); } }
+.art-x:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.art-view.pinching .art-x { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .art-view[open] { animation: c3d-art-in .2s ease both; }
+}
+@keyframes c3d-art-in { from { opacity: 0; } }
 /* CD Player. The case and electronics stay still; only the disc rotates. */
 .cd-player { display: none; }
 :host([cd-player]) #tape { visibility: hidden; }
@@ -11030,8 +11416,10 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
       <canvas id="tape" tabindex="0" role="img"></canvas>
       ${TN_HTML}
       ${CD_HTML}
+      <section class="art-player" aria-label="Cover art"><div class="art-title" aria-hidden="true"></div><div class="art-box empty off" role="button" tabindex="-1" aria-label="Cover art" aria-haspopup="dialog"><img alt="" draggable="false" hidden></div></section>
+      <dialog class="art-view" aria-label="Cover art"><button class="art-x" type="button" aria-label="Close">${svgIcon('xThin')}</button><img class="art-big" alt="" draggable="false"></dialog>
       <header class="top"><button class="tdn" type="button" aria-label="Back">${svgIcon('chevDown')}</button><div class="tt"><span class="t1"></span><span class="t2"></span></div><button class="more" type="button" aria-label="More" aria-haspopup="menu">${svgIcon('more')}</button></header>
-      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="home" hidden>Home</button><button type="button" role="menuitem" data-act="fs">Full screen</button><div class="mh" role="presentation">Theme</div><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="default">Cassette</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="tape_recorder">Tape Recorder</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="turntable">Turntable</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="cd_player">CD Player</button><button type="button" role="menuitem" data-act="themereset" hidden>Use card theme</button></div>
+      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="home" hidden>Home</button><button type="button" role="menuitem" data-act="fs">Full screen</button><div class="mh" role="presentation">Theme</div><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="default">Default</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="cassette">Cassette</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="tape_recorder">Tape Recorder</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="turntable">Turntable</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="cd_player">CD Player</button><button type="button" role="menuitem" data-act="themereset" hidden>Use card theme</button></div>
       <button class="dmore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false">${svgIcon('more')}</button>
       <button class="fsx" type="button" aria-label="Exit full screen">${svgIcon('chevDown')}</button>
       <div class="ctl" role="toolbar" aria-label="Playback controls">
@@ -11194,7 +11582,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
     return [
       { name: 'entity', selector: { entity: { filter: { domain: 'media_player' } } } },
       { name: 'controls', selector: { select: { mode: 'dropdown', options: [opt('auto', 'Automatic (fade while playing)'), opt('tap', 'On tap'), opt('always', 'Always'), opt('off', 'Never')] } } },
-      { name: 'theme', selector: { select: { mode: 'dropdown', options: [opt('default', 'Cassette'), opt('tape_recorder', 'Tape Recorder'), opt('turntable', 'Turntable'), opt('cd_player', 'CD Player')] } } },
+      { name: 'theme', selector: { select: { mode: 'dropdown', options: [opt('default', 'Default'), opt('cassette', 'Cassette'), opt('tape_recorder', 'Tape Recorder'), opt('turntable', 'Turntable'), opt('cd_player', 'CD Player')] } } },
       { name: 'turntable_finish', selector: { select: { mode: 'dropdown', options: [opt('black', 'Black'), opt('silver', 'Silver'), opt('oak', 'Oak')] } } },
       { name: 'cd_finish', selector: { select: { mode: 'dropdown', options: [opt('clear', 'Clear'), opt('black', 'Black'), opt('white', 'White'), opt('neon_yellow', 'Neon Yellow'), opt('neo_blue', 'Neon Blue')] } } },
       { type: 'grid', name: '', flatten: true, schema: EDITOR_TOGGLES.map((n) => ({ name: n, selector: { boolean: {} } })) },

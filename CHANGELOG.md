@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New **Default** theme (`theme: default`, ⋯ → Theme → Default): a big cover above the controls, Spotify style, on phones (upright and sideways) and computers, with a soft shadow. Swipe the cover right to left for the next song on a phone (left to right for the previous one). Tap or click it to see the cover full screen; pinch with two fingers and move them around to look closer (it springs back when you let go), or on a computer click / scroll to zoom and move the mouse to look around. On a computer the cover is sized like Spotify's full-screen view, with the song title at the top left. The small cover next to the song is hidden in this theme.
+- The 3D cassette is now `theme: cassette` (⋯ → Theme → Cassette). Cards with `theme: default`, or no theme, now show the new Default theme.
 - Smaller download: the card and three.js are now minified, and three.js is trimmed to the parts the card uses. A first load goes from about 1.3 MB to about 230 KB (the `.gz` copies in `dist/` are sent to browsers that accept gzip). Nothing else changes.
 - The readable source moved to `src/cassette-3d-card.js`; `npm run build` makes `dist/` (see *Build from source* in the README).
 - Desktop full screen keeps the solid white play / pause button instead of switching to a see-through one.

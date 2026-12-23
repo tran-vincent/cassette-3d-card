@@ -83,7 +83,7 @@ All options are optional and can be set in the visual editor.
 | `page_fullscreen` | `true` | On iPhone, full screen hides Home Assistant's header |
 | `phone_layout` | `true` | Spotify-style layout on a phone held upright; `false` keeps the simpler one |
 | `home` | `true` | Phones and computers: a home screen with your Music Assistant playlists, albums and recent songs when nothing is playing (needs Music Assistant) |
-| `theme` | `default` | `tape_recorder` turns phones into a cassette deck (VU meters, tape counter, piano keys); `turntable` shows a record player and `cd_player` a CD player in every layout. Each browser can also switch it in the ⋯ menu |
+| `theme` | `default` | `default` shows a big cover above the controls, Spotify style; `cassette` the clear 3D cassette; `tape_recorder` turns phones into a cassette deck (VU meters, tape counter, piano keys); `turntable` shows a record player and `cd_player` a CD player in every layout. Each browser can also switch it in the ⋯ menu |
 | `turntable_finish` | `black` | `silver` or `oak` |
 | `cd_finish` | `clear` | `black`, `white`, `neon_yellow` or `neo_blue` |
 | `artist_bio` | `true` | Short artist biographies from Wikipedia (`false` turns them off and makes no requests) |
@@ -98,10 +98,22 @@ Pick a theme in the ⋯ menu (on a computer, the ⋯ button shows top right with
 
 | Theme | Where | What you get |
 | --- | --- | --- |
-| Cassette (`default`) | Everywhere | The clear 3D cassette |
+| Default (`default`) | Everywhere | A big cover above the controls, Spotify style |
+| Cassette (`cassette`) | Everywhere | The clear 3D cassette |
 | Tape Recorder (`tape_recorder`) | Phones | A cassette deck with VU meters, a tape counter and piano keys |
 | Turntable (`turntable`) | Everywhere | A record player in place of the cassette |
 | CD Player (`cd_player`) | Everywhere | A top-loading CD player in place of the cassette |
+
+#### Default
+
+The song's cover, large, where the cassette would be: on top on a phone held upright, on the left when held sideways, and above the controls on a computer. On a computer it's sized and placed like Spotify's full-screen view, with the song title at the top left (it shows with the controls). The small cover next to the song is left out, since the big one already shows it.
+
+- On a phone, **swipe right to left** on the cover for the next song (left to right for the previous one).
+- **Tap or click** the cover to see it full screen, with nothing else on the screen. ✕ (top left) or Esc closes it; on a phone, a swipe down does too.
+- Full screen on a phone, **pinch outward** with two fingers to zoom in, and move your fingers around to look at other parts of the cover while they stay on the screen. Let go and it springs back, as in Spotify.
+- Full screen on a computer, **click** to zoom in where you clicked (click again to zoom out) or use the scroll wheel; while zoomed, the cover follows your mouse, so pointing at a corner shows that corner.
+
+Cards that set `theme: default` from before this version now get this theme; use `theme: cassette` to keep the 3D cassette.
 
 #### Turntable
 
