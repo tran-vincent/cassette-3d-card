@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.25, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.26, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -60,7 +60,8 @@
  *     Connect (localStorage c3d-follow; Connect's "Automatic" row, _unpick,
  *     forgets it), else config entity, else the playing one that started most
  *     recently (kept while it plays), else the one paused most recently with
- *     a song on it (v10.1), else the first one that is on. Candidates
+ *     a song on it (v10.1), else the first one that is on. Automatic never
+ *     picks another browser's Music Assistant player (v11.26, _canFollow). Candidates
  *     for that automatic pick: _followable() (Connect's rules minus the _2 rule).
  *   - Connect for media players: while a Music Assistant queue plays (the
  *     followed player, or its Music Assistant twin of the same name: maTwin;
@@ -753,6 +754,7 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.26) .................. browserCopies(): Automatic (_canFollow) skips other browsers' Music Assistant players too
  *   (v11.25) .................. _speakers() leaves out every Browser Mod player's Music Assistant copy (other browsers)
  *   (v11.24) .................. maTwin() pairs a Browser Mod player with its Music Assistant copy by stream link or
  *                              _ma / _2 when the names differ; devices() leaves This Browser's copy out of the list
@@ -1518,6 +1520,27 @@
     const tw = maTwin(h, id), ma = tw && tw !== id && up(tw) ? tw : null;
     return { id, ma, ok: !!ma || up(id), note: ma || up(id) ? '' : 'Open Home Assistant here to play' };
   }
+  // v11.26: Music Assistant's copies of Browser Mod players: { all: Set of their entity ids, mine: this browser's copy
+  // or null }. Worked out once per Home Assistant state snapshot (Connect and Automatic both ask for every player).
+  const browserCopyIndex = new WeakMap();
+  function browserCopies(h) {
+    const S = h && h.states;
+    if (!S) return { all: new Set(), mine: null };
+    let e = browserCopyIndex.get(S);
+    if (!e) {
+      const R = h.entities || {}, all = new Set();
+      playerIds(S).forEach((id) => {
+        if ((R[id] || {}).platform !== 'browser_mod') return;
+        const t = maTwin(h, id);
+        if (t && t !== id) all.add(t);
+      });
+      const tb = thisBrowser(h);
+      e = { all, mine: (tb && tb.ma) || null };
+      browserCopyIndex.set(S, e);
+    }
+    return e;
+  }
+
 
   // Sources are Home Assistant media players. Old browser-source history cannot be replayed.
   function srcOf(key) { return key === 'entity' ? entitySource : null; }
@@ -2747,7 +2770,7 @@
     }
 
     // Players the card may follow on its own (no entity set): every media player that is there and not hidden, minus
-    // browser tabs and TV remotes (CONNECT_SKIP) and connect_exclude. Unlike Connect's list, duplicates such as
+    // browser tabs and TV remotes (CONNECT_SKIP), other browsers' Music Assistant players (v11.26) and connect_exclude. Unlike Connect's list, duplicates such as
     // Music Assistant's _2 players count, since the one playing may be either.
     _canFollow(id) {
       const st = this._hass.states[id];
@@ -2758,7 +2781,11 @@
       }
       const { inc, ex } = this._followFilters;
       const reg = this._hass.entities?.[id];
-      return inc.has(id) || !(ex.has(id) || reg?.hidden || CONNECT_SKIP.has(reg?.platform || ''));
+      if (inc.has(id)) return true;
+      // v11.26: other browsers' Music Assistant players are left out, as in Connect (this browser's own one stays)
+      const B = browserCopies(this._hass);
+      if (B.all.has(id) && id !== B.mine) return false;
+      return !(ex.has(id) || reg?.hidden || CONNECT_SKIP.has(reg?.platform || ''));
     }
 
     // Every media player the card may follow on its own (see _canFollow).
@@ -5214,12 +5241,7 @@
       });
       // v11.25: Music Assistant's copies of Browser Mod players are browsers (this one is the This Browser row, other
       // browsers stay out), so none of them is listed as a speaker
-      const browsers = new Set();
-      players.forEach((id) => {
-        if ((R[id] || {}).platform !== 'browser_mod') return;
-        const t = maTwin(this._hass, id);
-        if (t && t !== id) browsers.add(t);
-      });
+      const browsers = browserCopies(this._hass).all; // v11.26: shared with Automatic (_canFollow)
       const byName = new Map();
       players.forEach((id) => {
         if (!S[id] || (browsers.has(id) && !inc.has(id))) return;
