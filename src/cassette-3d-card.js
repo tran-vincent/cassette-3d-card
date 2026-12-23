@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.30, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.31, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -762,6 +762,8 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.31) .................. _paintDevice(): phones show only the source (ICONS.source) in the song row; the deck's
+ *                              "Playing on" comes from el._devLine. Replaces the v11.27 / v11.28 "Playing on / Paused on" line
  *   (v11.30) .................. CSS: desktop full screen keeps the white play / pause button
  *   (v11.29) .................. fsElement(): browser full screen is checked through shadow roots, so the button turns into
  *                              Exit and leaves full screen (document.fullscreenElement is Home Assistant's outer element)
@@ -1092,6 +1094,8 @@
     qobuzBadge: '<circle cx="12" cy="12" r="11" fill="currentColor"/><ellipse cx="11.4" cy="11.6" rx="4.5" ry="5" fill="none" stroke="#fff" stroke-width="1.8"/><path d="m12.7 13.9 4 3.3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
     localBadge: '<circle cx="12" cy="12" r="11" fill="currentColor"/><path fill="#fff" d="m12 4.5 6 5.8v8.5H6v-8.5z"/><path d="M12 16.8v-5.1m0 3.7-2.8-2.8m2.8 2.8 2.8-2.8" fill="none" stroke="#000" stroke-width="1.15" stroke-linecap="round"/><g fill="#000"><circle cx="12" cy="11.3" r="1"/><circle cx="9" cy="12.4" r=".9"/><circle cx="15" cy="12.4" r=".9"/></g>',
     refresh: '<path d="M19.5 10a7.7 7.7 0 1 0-.5 5m.5-10v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    // v11.31: where the song comes from (music library: a stack of albums with a note), for the phone's song row
+    source: '<path d="M20 2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-2 5h-3v5.5a2.5 2.5 0 1 1-2.5-2.5c.57 0 1.08.19 1.5.51V5h4zM4 6H2v14a2 2 0 0 0 2 2h14v-2H4z"/>',
     speaker: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M17.9 4.8a9.3 9.3 0 1 0-.2 14.5M20.1 7.1a8.1 8.1 0 0 1 0 9.8"/><path fill="currentColor" d="M7.2 10.1h2.4l3.8-3v9.8l-3.8-3H7.2z"/>',
     group: '<path d="M10 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v14h10V5zm5 1.2a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6zm0 4.3a3.1 3.1 0 1 1 0 6.2 3.1 3.1 0 0 1 0-6.2zm0 2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2zM2 7a2 2 0 0 1 2-2h2v2H4v10h2v2H4a2 2 0 0 1-2-2z"/>',
     tv: '<path d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6zm4 13h8v2H8z"/>',
@@ -5414,23 +5418,27 @@
       setTimeout(() => { this._csig = null; this._syncPlayer(); }, 600);
     }
 
-    // The Connect button turns green while music plays on a speaker, and the now-playing row says where (v11.27: on the
-    // phone always, upright or sideways (v11.28), "Playing on / Paused on <player> · <source>", like the home mini player).
+    // The Connect button turns green while music plays on a speaker, and the now-playing row says where (desktop) or,
+    // v11.31, on a phone (upright or sideways) only where the song comes from, next to the source icon.
     _paintDevice(src) {
       const S = this._connectSource(src), cur = safe(() => S.device(this, src));
       const away = !!(cur && cur.kind !== 'browser');
       this._els.cbtn.classList.toggle('away', away);
       const L0 = this._canResumeLast(src) ? this._lastSong() : null; // v11.14
       const desktop = !this.hasAttribute('phone') && !this.hasAttribute('land');
-      // v11.27: the phone (v11.28: upright or sideways) says "Playing on / Paused on <player> · <source>" for every
-      // player, like the home screen's mini player (_paintHomeMini), this device included
-      const phoneLine = (this.hasAttribute('phone') || this.hasAttribute('land')) && src?.hasTrack && src.key === 'entity'
-        ? `${src.playing ? 'Playing on' : 'Paused on'} ${niceName(src.name)}` : '';
-      const detail = phoneLine || (cur && (away || desktop) && src?.hasTrack
-        ? 'Playing on ' + cur.name : L0 ? 'Jump back in' + (L0.dev ? ' · ' + L0.dev : '') : '');
       const provider = this._trackSourceName(src);
+      // v11.31: on a phone (upright or sideways) the row shows only where the song comes from (Spotify, a local file …),
+      // with the source icon; the device is already on the Connect button. Jump back in still shows with nothing on.
+      const small = !desktop, phoneSource = small && src?.hasTrack;
+      const where = cur && away && src?.hasTrack ? 'Playing on ' + cur.name : ''; // the Tape Recorder deck's "Playing on" line
+      if (this._devLine !== where) this._devLine = where;
+      const detail = phoneSource ? '' : (cur && (away || desktop) && src?.hasTrack
+        ? 'Playing on ' + cur.name : L0 ? 'Jump back in' + (L0.dev ? ' · ' + L0.dev : '') : '');
       const suffix = desktop && detail && provider ? '· ' + provider : '';
-      const t = suffix ? detail : [detail, provider].filter(Boolean).join(' · ');
+      const t = phoneSource ? provider : suffix ? detail : [detail, provider].filter(Boolean).join(' · ');
+      const icon = phoneSource ? 'source' : 'speaker';
+      const ic = this._els.npDev.querySelector('svg');
+      if (ic && this._devIcon !== icon) { this._devIcon = icon; ic.outerHTML = svgIcon(icon); }
       const pill = cur ? (cur.kind === 'browser' ? (cur.name === 'This Browser' ? 'This Browser' : 'This device') : cur.name) : 'Devices';
       if (this._els.cbTxt.textContent !== pill) this._els.cbTxt.textContent = pill;
       const { npDev, npDevText, npDevSource } = this._els;
@@ -8458,7 +8466,7 @@
       const art = has ? this._artFor(src) : '';
       if (E.dkArt.dataset.src !== art) { E.dkArt.dataset.src = art; if (art) E.dkArt.src = art; else E.dkArt.removeAttribute('src'); }
       E.dkArt.hidden = !art;
-      const dev = E.npDev.hidden ? '' : E.npDev.textContent; // "Playing on …" (_paintDevice)
+      const dev = this._devLine || ''; // "Playing on …" while it plays on a speaker (_paintDevice; v11.31: the song row shows the source)
       if (E.dkDevT.textContent !== dev) E.dkDevT.textContent = dev;
       if (E.dkOnT.textContent !== dev) E.dkOnT.textContent = dev;
       E.dkDev.hidden = !dev; E.dkOn.hidden = !dev;

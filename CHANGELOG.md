@@ -5,6 +5,7 @@
 - Smaller download: the card and three.js are now minified, and three.js is trimmed to the parts the card uses. A first load goes from about 1.3 MB to about 230 KB (the `.gz` copies in `dist/` are sent to browsers that accept gzip). Nothing else changes.
 - The readable source moved to `src/cassette-3d-card.js`; `npm run build` makes `dist/` (see *Build from source* in the README).
 - Desktop full screen keeps the solid white play / pause button instead of switching to a see-through one.
+- Phones (upright and sideways): the song row shows only where the song comes from (Spotify, a local file …) next to a music-library icon. The device is no longer repeated there, since the Connect button already shows it.
 
 ## 1.2.0
 
