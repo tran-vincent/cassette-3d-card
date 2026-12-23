@@ -6,6 +6,7 @@
 - Turntable: an oak finish. Tap Turntable again in the ⋯ menu to switch between black, silver and oak.
 - ⋯ menu: *Use card theme* forgets this browser's theme pick, so the card's `theme` option applies again.
 - Home screen: filters (playlists, albums, artists, podcasts, radio), search, whole shelves to browse and sort, album and playlist previews with Play all / Play next / Add to queue, pins (a Pins row on phones; a Made For You row and a side panel on computers), service badges on covers, and keyboard keys on computers (/ to search, Esc to go back, arrows between tiles).
+- Phones: the song row always says where it plays and from what ("Playing on iPhone SE · Spotify", or "Paused on …"), like the home screen's mini player.
 - Phones: swipe the player down to go to the home screen, whose bottom buttons become Home / Search / Queue / Devices, with a mini player and progress bar.
 - Album sleeve: click the cover on a computer for the album, artist, year and track list with the song playing marked; on a phone it's a card under the player.
 - Artist bio from Wikipedia (`artist_bio`, on by default): under the phone player, or behind an info button on a computer.

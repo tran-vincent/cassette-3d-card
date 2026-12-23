@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.26, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.27, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -754,6 +754,8 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.27) .................. _paintDevice(): the upright phone's song row always says "Playing on / Paused on
+ *                              <player> · <source>", matching the home mini player
  *   (v11.26) .................. browserCopies(): Automatic (_canFollow) skips other browsers' Music Assistant players too
  *   (v11.25) .................. _speakers() leaves out every Browser Mod player's Music Assistant copy (other browsers)
  *   (v11.24) .................. maTwin() pairs a Browser Mod player with its Music Assistant copy by stream link or
@@ -5378,15 +5380,20 @@
       setTimeout(() => { this._csig = null; this._syncPlayer(); }, 600);
     }
 
-    // The Connect button turns green while music plays on a speaker, and the now-playing row says where.
+    // The Connect button turns green while music plays on a speaker, and the now-playing row says where (v11.27: on the
+    // upright phone always, "Playing on / Paused on <player> · <source>", like the home mini player).
     _paintDevice(src) {
       const S = this._connectSource(src), cur = safe(() => S.device(this, src));
       const away = !!(cur && cur.kind !== 'browser');
       this._els.cbtn.classList.toggle('away', away);
       const L0 = this._canResumeLast(src) ? this._lastSong() : null; // v11.14
       const desktop = !this.hasAttribute('phone') && !this.hasAttribute('land');
-      const detail = cur && (away || desktop) && src?.hasTrack
-        ? 'Playing on ' + cur.name : L0 ? 'Jump back in' + (L0.dev ? ' · ' + L0.dev : '') : '';
+      // v11.27: the upright phone says "Playing on / Paused on <player> · <source>" for every player, like the home
+      // screen's mini player (_paintHomeMini), this device included
+      const phoneLine = this.hasAttribute('phone') && src?.hasTrack && src.key === 'entity'
+        ? `${src.playing ? 'Playing on' : 'Paused on'} ${niceName(src.name)}` : '';
+      const detail = phoneLine || (cur && (away || desktop) && src?.hasTrack
+        ? 'Playing on ' + cur.name : L0 ? 'Jump back in' + (L0.dev ? ' · ' + L0.dev : '') : '');
       const provider = this._trackSourceName(src);
       const suffix = desktop && detail && provider ? '· ' + provider : '';
       const t = suffix ? detail : [detail, provider].filter(Boolean).join(' · ');
