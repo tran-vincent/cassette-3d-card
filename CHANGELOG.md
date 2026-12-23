@@ -15,6 +15,7 @@
 - The quality label shows the source (Spotify, Qobuz, SomaFM, local files) and format.
 - *Clear all* now says it also stops the music (it always did).
 - Fixed: Connect listed this computer twice ("This Browser" and its Music Assistant name) when Browser Mod and Music Assistant named it differently, and This Browser then skipped Music Assistant. The card now pairs them by Music Assistant's stream link (or a `_ma` / `_2` entity ID).
+- Connect leaves out other browsers' Music Assistant players too, so only real speakers and This Browser are listed (`connect_include` brings one back).
 - Starting music from the home screen or Jump back in no longer locks the card to that speaker: it's shown while it plays, then the card goes back to following your Connect pick, its `entity`, or whatever plays. Connect has an **Automatic** row to forget a speaker you picked.
 - Faster: the card repaints only what changed when the player reports, the scenes pause off screen and under sheets, and the like button no longer searches every entity each second.
 - Fixed: the turntable kept animating after you left the dashboard; the Tape Recorder meters kept redrawing with nothing playing.

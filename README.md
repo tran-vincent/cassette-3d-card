@@ -26,7 +26,7 @@ Around it sit Spotify-style controls: a progress bar, shuffle and repeat, volume
 - **Background from the cover art**: the glow behind the cassette takes the album cover's colour.
 - **Synced lyrics** from [LRCLIB](https://lrclib.net): one line under the cassette, or the full lyrics with the current line highlighted. Tap a line to jump there. On a phone the lyrics show one line at a time, and the expand button opens them full screen in the cover's colour.
 - **Jump back in**: the last song played here, ready to carry on from where it stopped (on the home screen, or the play button of an empty player).
-- **This Browser** ([Browser Mod](https://github.com/thomasloven/hass-browser_mod)): Connect lists the browser you're using first, so Music Assistant can play right there. It's the default for starting music. Your other devices with Home Assistant open show up as speakers, so you can send the music to them.
+- **This Browser** ([Browser Mod](https://github.com/thomasloven/hass-browser_mod)): Connect lists the browser you're using first, so Music Assistant can play right there. It's the default for starting music.
 - **Like** (Music Assistant): a heart next to the song saves it to your Music Assistant favourites.
 - **Queue**: Now playing and, for Music Assistant players, the songs coming up next. A *Recently played* tab remembers songs played in this browser.
 - **Connect**: pick which player the card shows. While Music Assistant plays, picking a speaker moves the music there.

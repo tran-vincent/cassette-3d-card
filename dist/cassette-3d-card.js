@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.24, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.25, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -203,11 +203,12 @@
  *   default for starting music (home screen tiles) and the device the card
  *   shows when nothing plays anywhere and nothing is picked (_entityId,
  *   _thisBrowserTarget). A browser Browser Mod has not registered shows greyed
- *   "Register this browser in Browser Mod". Other browsers' Browser Mod players
- *   stay out of the list (CONNECT_SKIP browser_mod); their Music Assistant
- *   copies show as speakers while that browser has Home Assistant open, so you
- *   can send music to another device. (v11.24) This browser's own Music
- *   Assistant copy is left out (it is the This Browser row). Its copy is found
+ *   "Register this browser in Browser Mod". Other browsers stay out of the
+ *   list: their Browser Mod players (CONNECT_SKIP browser_mod) and, v11.25,
+ *   their Music Assistant copies (_speakers: any Music Assistant player that
+ *   maTwin pairs with a Browser Mod player; connect_include brings one back).
+ *   (v11.24) This browser's own Music Assistant copy is left out of the
+ *   speakers too (it is the This Browser row). Its copy is found
  *   by name, else by the Music Assistant player ID in the stream link Browser
  *   Mod last played (maTwin), else <browser player>_ma / _2.
  *
@@ -752,6 +753,7 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.25) .................. _speakers() leaves out every Browser Mod player's Music Assistant copy (other browsers)
  *   (v11.24) .................. maTwin() pairs a Browser Mod player with its Music Assistant copy by stream link or
  *                              _ma / _2 when the names differ; devices() leaves This Browser's copy out of the list
  *   (v11.23) .................. _followStarted(), _unpick(), _autoRow(); el._started in _entityId(); connectTo clears it
@@ -5210,9 +5212,17 @@
         const a = S[id]?.attributes;
         if (a && (a.mass_player_type === 'group' || (a.group_members || []).length > 1)) groups.add(String(a.friendly_name || '').toLowerCase());
       });
+      // v11.25: Music Assistant's copies of Browser Mod players are browsers (this one is the This Browser row, other
+      // browsers stay out), so none of them is listed as a speaker
+      const browsers = new Set();
+      players.forEach((id) => {
+        if ((R[id] || {}).platform !== 'browser_mod') return;
+        const t = maTwin(this._hass, id);
+        if (t && t !== id) browsers.add(t);
+      });
       const byName = new Map();
       players.forEach((id) => {
-        if (!S[id]) return;
+        if (!S[id] || (browsers.has(id) && !inc.has(id))) return;
         const st = S[id], a = st.attributes || {}, reg = R[id] || {}, plat = reg.platform || '';
         if (st.state === 'unavailable' || st.state === 'unknown') return;
         if (!inc.has(id) && (ex.has(id) || reg.hidden || /_\d+$/.test(id) || CONNECT_SKIP.has(plat) || !((a.supported_features || 0) & PLAY_MEDIA))) return;
