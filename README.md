@@ -29,7 +29,7 @@ Around it sit Spotify-style controls: a progress bar, shuffle and repeat, volume
 - **This Browser** ([Browser Mod](https://github.com/thomasloven/hass-browser_mod)): Connect lists the browser you're using first, so Music Assistant can play right there. It's the default for starting music.
 - **Like** (Music Assistant): a heart next to the song saves it to your Music Assistant favourites.
 - **Queue**: Now playing and, for Music Assistant players, the songs coming up next. A *Recently played* tab remembers songs played in this browser.
-- **Connect**: pick which player the card shows. While Music Assistant plays, picking a speaker moves the music there.
+- **Connect**: pick which player the card shows, or Automatic to follow whatever plays. While Music Assistant plays, picking a speaker moves the music there.
 - **Full screen**: the browser's own full screen, or on iPhone, hides Home Assistant's header.
 - **Phone layout**, Spotify style: big controls, a queue sheet with the songs as little cassettes, a Connect sheet with the volume, and lyrics one line at a time under a small cassette, with a full-screen lyrics view in the cover's colour. Scroll up under the player for a lyrics card, the next songs in the queue and the device it's playing on. A **Tape Recorder theme** (from the ⋯ menu) turns the phone into a cassette deck with VU meters, a tape counter and piano keys. Held sideways, the cassette sits on the left and the controls on the right.
 - **Turntable theme** (⋯ menu on a phone or computer): a black, silver or oak record player replaces the cassette. The record spins, the tonearm follows the song (drag it to jump), START·STOP plays and pauses, the VOL fader sets the volume, and the song is handwritten on the label.
@@ -141,11 +141,38 @@ cd_finish: neo_blue
 
 ### Connect and Music Assistant
 
-Connect lists your media players. New ones appear by themselves. It skips players that are unavailable, hidden, duplicates ending in `_2`, or TV and browser remotes that can't play music.
+Connect does two jobs: it chooses **which player the card shows and controls**, and, while Music Assistant is playing, it **moves the music** to another speaker.
 
-- **Music Assistant playing**: pick a speaker and the music moves there and keeps playing. This uses Home Assistant's `music_assistant.transfer_queue` action. A Cast or DLNA speaker works too, as long as Music Assistant has its own player for it.
-- **Anything else**: picking a player switches which one the card shows and controls. Your choice is remembered in that browser; pick **Automatic** in Connect to go back to following whatever plays.
-- **Starting music from the home screen** (or Jump back in) shows that speaker while it plays, then the card goes back to its usual choice.
+#### What's in the list
+
+- **This Browser** (with [Browser Mod](https://github.com/thomasloven/hass-browser_mod)): the computer or phone you're using, at the top. Music Assistant plays to it through its own player for that browser; the card finds that player by name, or by Music Assistant's stream link when the names differ.
+- **Your speakers**: every media player that's available, not hidden, and can play music. New ones appear by themselves. When a speaker has two players (say Google Cast and Music Assistant), it's listed once.
+- **Automatic**: shown at the bottom once you've picked something. Tap it to forget your pick.
+- **Left out**: other browsers and phones (their Browser Mod and Music Assistant players), TV remotes (Apple TV, Android TV, Fire TV, Roku, Samsung, LG, Sony), and duplicates ending in `_2`, `_3` …. Use `connect_include` to bring one back, or `connect_exclude` to hide one.
+
+#### What happens when you pick a device
+
+| What's playing | What the tap does |
+| --- | --- |
+| A Music Assistant queue | The music **moves** to that speaker and carries on where it was (`music_assistant.transfer_queue`). The card follows it. |
+| Anything else (Spotify Connect, AirPlay, a TV, nothing) | The card **switches** to show and control that player. Nothing moves. |
+
+Your pick is saved in that browser and stays until you pick something else or tap **Automatic**. The card sticks to it even when other speakers start playing. If the device goes offline, the card falls back to Automatic until it's back.
+
+#### Automatic
+
+With nothing picked (and no `entity` set on the card), the card decides by itself:
+
+1. It shows the speaker that **started playing most recently**, and stays with it while it keeps playing. Another speaker starting doesn't make it jump.
+2. When that speaker pauses or stops, it moves to whichever other speaker is playing (again, the one that started most recently).
+3. With nothing playing, it shows the speaker paused most recently with a song on it, else This Browser.
+
+Other browsers and phones are never picked automatically.
+
+#### What can override your choice for a while
+
+- **Starting music from the home screen or Jump back in** shows that speaker while it plays or is paused. About 4 seconds after it stops (not just the gap between songs), the card goes back to your pick or Automatic.
+- **`entity` on the card** always wins over Automatic; tapping Automatic then goes back to that player.
 
 **Spotify**: play from the Spotify app to a speaker (with Music Assistant's Spotify Connect plugin, your Music Assistant speakers show up in Spotify's device list). The card follows it like any player; to move the music, use Spotify's device list, and what plays next stays in the Spotify app.
 
