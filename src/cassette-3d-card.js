@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.31, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.32, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -762,6 +762,7 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.32) .................. CSS: the song row's source icon is green like its text (fill: currentColor)
  *   (v11.31) .................. _paintDevice(): phones show only the source (ICONS.source) in the song row; the deck's
  *                              "Playing on" comes from el._devLine. Replaces the v11.27 / v11.28 "Playing on / Paused on" line
  *   (v11.30) .................. CSS: desktop full screen keeps the white play / pause button
@@ -8950,7 +8951,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .np .dev { display: flex; align-items: center; color: #1ed760; font: 500 13px/1.3 var(--t); min-width: 0; }
 .np .dev > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .np .dev > .dev-source { flex: none; }
-.np .dev > svg { display: block; flex: none; width: 1em; height: 1em; }
+.np .dev > svg { display: block; flex: none; width: 1em; height: 1em; fill: currentColor; } /* v11.32: the source icon takes the row's green */
 .np.ghost .dev > svg { display: none; }
 :host(:not([phone]):not([land])) .np .dev { gap: 5px; }
 @media (prefers-reduced-motion: reduce) { .qp, .qdim, .lyv, .lyv .ln { transition: none !important; } }
