@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.29, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.30, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -754,6 +754,7 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.30) .................. CSS: desktop full screen keeps the white play / pause button
  *   (v11.29) .................. fsElement(): browser full screen is checked through shadow roots, so the button turns into
  *                              Exit and leaves full screen (document.fullscreenElement is Home Assistant's outer element)
  *   (v11.28) .................. _paintDevice(): the same "Playing on / Paused on" line on a phone held sideways
@@ -9037,7 +9038,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host([phone][fs]) .np .ti { font-size: 30px; }
 :host([phone][fs]) .np .ar { font-size: 22px; margin-top: 4px; }
 :host([phone][fs]) .np .dev { width: max-content; max-width: 100%; margin-top: 10px; padding: 5px 10px; border-radius: 8px; background: rgba(30, 215, 96, .13); }
-:host([fs]:not([phone])) .ctl .pp { background: rgba(255, 255, 255, .13); color: #fff; border: 1px solid rgba(255, 255, 255, .22); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* v11.30: desktop full screen keeps the solid white play / pause button (no frosted-glass version) */
 /* sheets on the phone: the bottom buttons stay usable (the controls sit above the sheets; the song row and the
    progress / play buttons hide while a sheet is open) */
 :host([phone][view="queue"]) .ctl, :host([phone][view="connect"]) .ctl { z-index: 6; }

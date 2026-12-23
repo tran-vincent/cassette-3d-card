@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Desktop full screen keeps the solid white play / pause button instead of switching to a see-through one.
+
 ## 1.2.0
 
 - CD Player theme for every layout (⋯ → Theme → CD Player, or `theme: cd_player`): a top-loading CD player with the song and artist on the disc. When a song starts, its cover fills the disc window for a few seconds (tap the disc to show or hide it); a segment display shows the album track number. Swipe left on the disc for the next song on a phone. Finishes: clear, black, white, neon yellow and neon blue (`cd_finish`, or tap CD Player again in the ⋯ menu).
