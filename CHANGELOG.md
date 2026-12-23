@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0
+
+- CD Player theme for every layout (⋯ → Theme → CD Player, or `theme: cd_player`): a top-loading CD player with the song and artist on the disc. When a song starts, its cover fills the disc window for a few seconds (tap the disc to show or hide it); a segment display shows the album track number. Swipe left on the disc for the next song on a phone. Finishes: clear, black, white, neon yellow and neon blue (`cd_finish`, or tap CD Player again in the ⋯ menu).
+- Turntable: an oak finish. Tap Turntable again in the ⋯ menu to switch between black, silver and oak.
+- ⋯ menu: *Use card theme* forgets this browser's theme pick, so the card's `theme` option applies again.
+- Home screen: filters (playlists, albums, artists, podcasts, radio), search, whole shelves to browse and sort, album and playlist previews with Play all / Play next / Add to queue, pins (a Pins row on phones; a Made For You row and a side panel on computers), service badges on covers, and keyboard keys on computers (/ to search, Esc to go back, arrows between tiles).
+- Phones: swipe the player down to go to the home screen, whose bottom buttons become Home / Search / Queue / Devices, with a mini player and progress bar.
+- Album sleeve: click the cover on a computer for the album, artist, year and track list with the song playing marked; on a phone it's a card under the player.
+- Artist bio from Wikipedia (`artist_bio`, on by default): under the phone player, or behind an info button on a computer.
+- The song shows in the browser's media controls (lock screen, media keys), and play / pause / previous / next work from there.
+- Play / pause waits for the player to confirm and says so if it doesn't, instead of sending the command again.
+- Queue: tap a Music Assistant song to jump to it; with the mass_queue integration, Move to next and Remove; the number of songs and time left under the list; the phone sheet drags to full height.
+- The quality label shows the source (Spotify, Qobuz, SomaFM, local files) and format.
+- *Clear all* now says it also stops the music (it always did).
+- Faster: the card repaints only what changed when the player reports, the scenes pause off screen and under sheets, and the like button no longer searches every entity each second.
+- Fixed: the turntable kept animating after you left the dashboard; the Tape Recorder meters kept redrawing with nothing playing.
+
 ## 1.1.0
 
 - Phone layout: a Spotify-style screen on a phone held upright (top bar, big controls, bottom buttons), a queue sheet with a Now playing card and songs as little cassettes, a Connect sheet with the volume, and lyrics under a small cassette. `phone_layout: false` keeps the old one.

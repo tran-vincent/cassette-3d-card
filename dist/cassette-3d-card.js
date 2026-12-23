@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.20, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.22, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -26,9 +26,14 @@
  *                             v11.5: Tiny5 400/700 (Latin, Latin Extended,
  *                             Vietnamese; the Tape Recorder deck), SIL OFL 1.1,
  *                             loaded only when the deck shows.
- *   The only outside server the card asks is lrclib.net, for lyrics (see LYRICS;
- *   lyrics: false stops it). Covers come from Home Assistant. Not managed by the M3 Extensions
- *   Manager, so it has no Extensions Manager id.
+ *   Outside servers the card asks (nothing else leaves Home Assistant):
+ *     lrclib.net        lyrics, by title / artist / album / length (see LYRICS; lyrics: false stops it)
+ *     en.wikipedia.org  artist biographies, by artist name, plus a free-licence photo from
+ *                       upload.wikimedia.org (see ARTIST BIO; artist_bio: false stops it)
+ *   Covers come from Home Assistant. Not managed by the M3 Extensions Manager, so it has no
+ *   Extensions Manager id.
+ *   Optional integrations it uses when present: Music Assistant (queue, home screen, like, sleeve,
+ *   track numbers), Browser Mod (This Browser), mass_queue (queue row Move to next / Remove).
  *
  * SOURCES (v10)
  *   The card follows one song at a time through a "source": an object with the
@@ -67,8 +72,8 @@
  *     current_index, then limit 40 from current_index + 1 for the songs after
  *     it (older Home Assistant without limit / offset: next_item only). Read
  *     when the panel opens, on each new song, and at most once a minute while
- *     open (_maQueueFor, cached in el._maq). Rows are read-only: Home Assistant
- *     has no action to jump to a queued song. Other players: Now playing only.
+ *     open (_maQueueFor, cached in el._maq). Upcoming tracks can jump to their
+ *     queue item when Music Assistant exposes play_queue_item. Other players: Now playing only.
  *   - Other sources register themselves in window.__cassette3dSources
  *     (.list Map, .register(source)); the card listens for
  *     "cassette-3d-sources" and looks again. M3 RetroBoot's
@@ -97,7 +102,7 @@
  *     the card already starts below the top). _themeColor sets meta
  *     theme-color to the card colour meanwhile and puts it back after.
  *   - Queue: a sheet from the top (_phoneQueue): header (.qtop: close, "Queue /
- *     Now Playing From …", Clear all for Music Assistant queues =
+ *     Now Playing From …", Clear all for Music Assistant queues (it stops the music too) =
  *     media_player.clear_playlist after a confirm), a Now playing card, "Next
  *     up (n tracks)" with Shuffle, songs drawn as little cassettes (the cover
  *     is the label) with their length, and a mini player (.qmini).
@@ -232,7 +237,7 @@
  *   _setTheme) turns the phone layouts (upright and sideways) into a cassette
  *   deck: host attribute "deck" (_arrange → _setDeck). Desktop is unchanged.
  *   - Layers: .dkb (deck body + .dk-win, the window behind the cassette) under
- *     the canvas; the scene drops its ground and glow and faces the cassette
+ *     the canvas; the scene faces the cassette
  *     front (setDeck); .dk over it: top bar (⋯, or Exit in full screen;
  *     sideways also "Playing on …"), .dk-slot (the window's glass; _deckFrame
  *     measures it, places .dk-win there with --dk-x/y/w/h and fits the cassette
@@ -261,7 +266,7 @@
  *   record player in every layout: host attribute "tn" (_arrange → _setTn).
  *   It sits in the cassette's frame (_placeTn: phone on top, sideways on the
  *   left, desktop above the controls and lyric line with a slight CSS tilt);
- *   the 3D cassette is hidden (setTapeVisible(false)), the glow stays.
+ *   the 3D cassette is hidden (setTapeVisible(false)).
  *   - Drawing (TN_HTML, units of TN: viewBox 1100 x 800): .tn-base (still:
  *     plinth, labels, pivot, arm rest, fader slot), .tn-plat (platter with
  *     strobe dots; turns), .tn-rec (record with grooves and the paper label in
@@ -282,12 +287,114 @@
  *     c3d-tn-rpm); VOL fader = volume (_setVolume); dragging the tonearm's
  *     head = seek, with a time bubble at the needle (_tnBubble; tnFrac turns
  *     the angle back into a fraction of the song); arrow keys on both.
- *   - Finish: black or silver (class .silver), ⋯ menu "Silver finish"
+ *   - Finish: black, silver, or oak, cycled from the ⋯ menu's Turntable entry
  *     (localStorage c3d-tn-finish), else the turntable_finish option.
  *   - Stacking: .tn is z-index 2 (desktop), 5 on phones while the page is not
  *     scrolled (above .pg, so its buttons take taps; the plinth itself lets
  *     touches through to scroll), hidden under the phone queue / Connect
  *     sheets and the home screen. Classes are all tn-… (.tt is the top title).
+ *
+ * CD PLAYER THEME (v11.21)
+ *   theme: cd_player (or Theme → CD Player in the ⋯ menu) shows a top-loading
+ *   CD player in every layout, drawn in HTML / CSS (no three.js): host
+ *   attribute "cd-player", section .cd-player, placed in the cassette's frame
+ *   (_placeCd). _paintCd follows the song: title / artist, .playing, and at
+ *   the start of each song the cover fills the disc window for
+ *   CD_COVER_HOLD_MS (3 s; .cover-on, _showCdCover; once per song and cover).
+ *   - Display (_paintCdNumber → _renderCdNumber → _setCdReadout →
+ *     _refreshCdReadout → _renderCdDisplay): the album track number 01-99 as
+ *     segment digits (CD_DIGITS). From media_track_number, else Music
+ *     Assistant (_songInfo trackNumber, else the album's track list via
+ *     _albumSleeveTracks; up to 3 tries, 3 s apart); "--" unknown, "NO" no
+ *     disc, "**" while buffering or the cover shows (reading disc).
+ *   - Touch (_bindCd): tap the disc = show / hide the cover; swipe left on
+ *     the disc window = next song; in full screen a tap on empty space shows
+ *     the controls (the canvas that normally takes it is hidden).
+ *   - Finish (CD_FINISHES): clear, black, white, neon_yellow, neo_blue. Picked by tapping CD Player again in the ⋯
+ *     menu (cycles; localStorage c3d-cd-finish), else the cd_finish option.
+ *     CSS: .cd-player[data-finish="…"]. Classes are all cd-….
+ *
+ * HOME SCREEN ADDITIONS (v11.21)
+ *   - Filter chips (.hmfilters: All, Playlists, Albums, Artists, Podcasts,
+ *     Radio; _homeFilter). On the phone a filtered grid pages in more with
+ *     "Show more" (_loadPhoneHomeGrid, _paintPhoneHomeGridPager).
+ *   - Search (.hmsearch; a new prompt from HOME_SEARCH_PROMPTS each time the
+ *     home screen opens) and shelves (_openHomeShelf: one kind, sorted and
+ *     searchable, HOME_BROWSE_LIMIT per page through _requestLibraryPage =
+ *     music_assistant.get_library with offset / order_by / search;
+ *     _homeBrowseRequest gives up after 12 s). The browse pane (.hmbrowse,
+ *     _showHomeBrowse / _drawHomeBrowse / _backHomeBrowse / _closeHomeBrowse)
+ *     stacks: home → shelf → preview.
+ *   - Previews (desktop, albums and playlists: _openHomePreview,
+ *     _loadHomePreview via media_player/browse_media): the tracks, Play all,
+ *     and Play next / Add to queue (_queueHomePreview: play_media enqueue
+ *     next / add).
+ *   - Pins (_homePins, _toggleHomePin, _homePinButton, _drawHomePins): pin
+ *     any library item; pinned items lead their rows and get a row of their
+ *     own ("Pins" on phones, "Made For You" on computers: _madeForYouItems). Kept per browser (c3d-home-pins); the old
+ *     c3d-home-featured-playlists list is moved into it once and removed.
+ *     Desktop shows them in a side panel that folds (c3d-home-panel-collapsed).
+ *   - Covers: _paintHomeArtwork (initials on a little tape when there is no
+ *     cover) with a Spotify / Qobuz / local badge (_homeCoverProvider).
+ *   - Starting a tile (_startHomePlayback → _finishHomePlayback): the tile
+ *     stays busy until the speaker really plays it, then the card follows it.
+ *   - Phone navigation: swipe the player down (or the Home button) to slide
+ *     it away to the home screen (_dismissPhonePlayer); the bottom row turns
+ *     into Home / Search / Queue / Devices there (_paintHomeNav), with a mini
+ *     player and its progress (_paintHomeMiniProgress).
+ *   - Desktop keys (_desktopHomeKey): / search, Esc back, ← → between tiles.
+ *
+ * ALBUM SLEEVE (v11.21)
+ *   Desktop: the cover opens a <dialog> sleeve (_openAlbumSleeve) with the
+ *   cover, album, "Artist · Year" (_albumSleeveByline) and the track list
+ *   (_albumSleeveTracks: media_player/browse_media on the Music Assistant
+ *   player, cached for the last album), the song playing marked
+ *   (_syncCurrentTrackMarkers). Phone: the same as a card on the page under
+ *   the player (_paintPhoneAlbumSleeve). _fillAlbumSleeve fills either.
+ *
+ * ARTIST BIO (v11.21)
+ *   artist_bio (default true): the first 3 sentences of the artist's English
+ *   Wikipedia page and its free-licence photo, with a "Read more on
+ *   Wikipedia" link. Phone: a card on the page under the player once it is
+ *   scrolled (_paintArtistBio). Desktop: an info button by the song opens a
+ *   panel (_bindDesktopArtistBio, _paintDesktopArtistBio,
+ *   _closeDesktopArtistBio). _lookupArtistBio asks the Wikipedia API
+ *   (credentials omitted, no referrer, 7.5 s timeout) and keeps only pages
+ *   whose lead mentions music (singer, band, rapper …), so a place or another
+ *   person with the same name is skipped. Cached per artist for the page
+ *   (ARTIST_BIO_CACHE, the last ARTIST_BIO_LIMIT = 32); failed lookups are
+ *   not cached. Names over 150 characters or with | are not looked up.
+ *
+ * LOCK-SCREEN AND MEDIA KEYS (v11.21)
+ *   _syncMediaSession puts the followed song (title, artist, album, cover) in
+ *   navigator.mediaSession and wires play / pause / previous / next to the
+ *   card (MEDIA_SESSION_ACTIONS). One card per page owns it
+ *   (mediaSessionOwner); _clearMediaSession gives it up when the song goes or
+ *   the card leaves the page. Previous / next from This Browser's Browser Mod
+ *   player go to its Music Assistant queue when that is what plays
+ *   (_skipTarget).
+ *
+ * CONFIRMED PLAY / PAUSE (v11.21)
+ *   Every play / pause button (_bindTransport: player, mini players, lyrics
+ *   sheet, home mini player, turntable) records what it showed when pressed
+ *   and sends one media_play / media_pause (_requestTransport, _sendTransport).
+ *   The button is aria-busy until Home Assistant shows the player in the new
+ *   state with the same song (_checkTransport, _transportTrack); after 6 s
+ *   without that a toast says to try again (_finishTransport). No retries and
+ *   no second call while one is waiting.
+ *
+ * QUEUE EXTRAS (v11.21)
+ *   Music Assistant queue rows can be tapped to jump there (_playQueueItem:
+ *   music_assistant.play_queue_item). With the mass_queue integration each
+ *   row gets a ⋯ menu with Move to next / Remove (_appendQueueEdit). A summary
+ *   under the list gives the number of songs and the time left
+ *   (_appendQueueSummary). The phone sheet can be dragged to full height
+ *   (_setPhoneQueueExpanded, _dragPhoneQueue).
+ *
+ * THEME RESET (v11.22)
+ *   While this browser has its own theme pick (localStorage c3d-theme), the ⋯
+ *   menu shows "Use card theme (…)": _setTheme(null) forgets the pick so the
+ *   card's theme option applies again.
  *
  * VISUAL EDITOR AND CARD PICKER (v10, phase 4)
  *   getConfigElement() returns <cassette-3d-card-editor>, which shows Home
@@ -440,18 +547,8 @@
  *   (show_controls: false, from the first v8 release, still turns them off.)
  *
  * COVER ART COLOURS (v7)
- *   The ground and the soft glow behind the cassette take their colours from
- *   the playing song's cover art, fading over about a second when it changes:
- *   the cover's main hue (from paletteFrom's highlight) at the pen's own
- *   strength: glow 76% saturation / 53% lightness like the violet, ground a
- *   7.5% dark shade of the same hue. Grey covers stay grey. v10: media players use their entity_picture and
- *   the built-in paletteFrom (see BUILT-IN LYRICS AND COLOURS). On M3, cover and palette come from the Now Playing engine
- *   (window.__m3NowPlaying.core, platinum-now-playing.js): its SOURCES give the
- *   iPod / Winamp cover (HA picture, folder thumbnail, or the picture embedded
- *   in the file), and paletteFrom() is the same sampler as Immersive mode. For
- *   the iPod playing on a speaker, the speaker's own picture is used. No cover,
- *   or no engine on the page: the pen's own violet. color_from_art: false keeps
- *   the violet always.
+ *   A solid, dark background takes its hue from the current cover art and
+ *   keeps it when playback pauses. color_from_art: false uses the default.
  *
  * TAPE FOLLOWS THE TRACK (v5)
  *   When the player reports the track length and position, the tape's place
@@ -513,7 +610,9 @@
  *             window.__cassette3dSources (v10: { list: Map, register(source) },
  *             created by whichever of the card / the M3 add-on loads first)
  *   Uses:     window.__m3NowPlaying (optional); the iPod / Webamp globals only
- *             through the M3 add-on's sources
+ *             through the M3 add-on's sources; window.browser_mod.browserID
+ *             (This Browser, v11.13); navigator.mediaSession (v11.21: lock
+ *             screen and media keys; one card per page owns it)
  *
  * EVENTS
  *   Sends:    "m3-desktop-cover" { detail: { id, on } } (panel views; see COVER DESKTOP)
@@ -541,9 +640,17 @@
  *   localStorage "c3d-last" (v11.14): the last song played here (Jump back in).
  *   localStorage "c3d-home-player" (v11.9): the Music Assistant player the home
  *   screen last played on.
- *   localStorage "c3d-theme" (v11.5): default | tape_recorder | turntable (v11.16),
- *   picked in the ⋯ menu; wins over the theme option on that browser.
- *   localStorage "c3d-tn-finish" (v11.16): black | silver (turntable finish).
+ *   localStorage "c3d-theme" (v11.5): default | tape_recorder | turntable (v11.16) |
+ *   cd_player (v11.21), picked in the ⋯ menu; wins over the theme option on that
+ *   browser until "Use card theme" in the ⋯ menu removes it (v11.22).
+ *   localStorage "c3d-cd-finish" (v11.21): one of CD_FINISHES (CD Player finish).
+ *   localStorage "c3d-home-pins" (v11.21): pinned home items, [{ uri, name, kind,
+ *   image, … }] in the order pinned.
+ *   localStorage "c3d-home-featured-playlists" (older): read once, moved into
+ *   c3d-home-pins and removed.
+ *   localStorage "c3d-home-panel-collapsed" (v11.21): "true" when the desktop pins
+ *   panel is folded.
+ *   localStorage "c3d-tn-finish" (v11.16): black | silver | oak (turntable finish).
  *   localStorage "c3d-tn-rpm" (v11.16): 33 | 45 (how fast the record turns).
  *   localStorage "c3d-recent" (v9): Recently played, [{ src: ipod | webamp, id,
  *   title, artist, art, at }], newest first, at most 50 (blob: covers not kept).
@@ -579,7 +686,10 @@
  *   home: true               # v11.9: phone home screen when nothing plays (needs Music Assistant)
  *   theme: default           # v11.5: tape_recorder = the Tape Recorder deck on phones (see TAPE RECORDER THEME)
  *                            # v11.16: turntable = a record player in every layout (see TURNTABLE THEME)
- *   turntable_finish: black  # v11.16: black or silver
+ *                            # v11.21: cd_player = a CD player in every layout (see CD PLAYER THEME)
+ *   turntable_finish: black  # black, silver, or oak
+ *   cd_finish: clear         # v11.21: clear, black, white, neon_yellow, neo_blue
+ *   artist_bio: true         # v11.21: artist biographies from Wikipedia (see ARTIST BIO)
  *
  * PORT CHANGES (everything else is the original pen)
  *   - three.js comes from a local ES module instead of the jsDelivr script tag.
@@ -608,13 +718,13 @@
  *   2c. Lyrics + colours (v10) cleanTitle(), parseLrc(), songGuesses(), fetchLyrics(), lyricIndex(), artUrl(),
  *                              mixRgb(), lumRgb(), paletteFrom(), BUILT_IN, engine()
  *   (v10, card) .............. set hass, _call(), _followable(), _entityId(), _connectSource()
- *   (scene additions) ........ trackP(), paintGlow(), setGlow(), setTrack(), setLabels(), setPlaying(), state()
+ *   (scene additions) ........ trackP(), setTrack(), setLabels(), setPlaying(), state()
  *   (card additions) ......... _trackInfo(), _syncPlayer(), _labels(), _cover(), _artFor(), _syncArt()
  *   (controls, v8) ........... mp3Kbps(), _setMq(), _fitMq(), _bindTips(), _tipShow(), _tipHide() (v10), _ctlMode(), _bindControls(), _showControls(), _hideControls(),
  *                              _toggleControls(), _armHide(), _control(), _paintControls()
  *   (lyrics, v8) ............. _syncLyrics(), _lyricTick(), _setLyric(), _placeLyrics()
  *   (v9, module) ............. IS_IOS, fmtTime(), ICONS + svgIcon(), recent (Recently played store), fsSheet()
- *   (v9, scene) .............. placeCamera(), setFrame(), setTapeVisible() (glow plane now 240 x 240, v11.3)
+ *   (v9, scene) .............. placeCamera(), setFrame(), setTapeVisible()
  *   (v9, shuffle/repeat) ..... _modes(), _toggleShuffle(), _cycleRepeat(), _paintModes()
  *   (v9, Connect) ............ CONNECT_SKIP, CONNECT_VIA, CONNECT_RANK, niceName(); _speakers(),
  *                              _renderConnect(), _deviceRow(), _connectTo(), _paintDevice()
@@ -632,6 +742,39 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.22) .................. ⋯ menu "Use card theme" (themereset, _setTheme(null)); _likeTarget caches the
+ *                              favourite button per device (_likeBtn)
+ *   (v11.21, CD Player) ...... CD_FINISH_KEY, CD_FINISHES, CD_CASE_HEIGHT, CD_COVER_HOLD_MS, CD_DIGITS; card _cdFinish(),
+ *                              _setCdFinish(), _cdSidePanel(), _cdArtworkVisible(), _placeCd(), _paintCd(),
+ *                              _showCdCover(), _paintCdNumber(), _renderCdNumber(), _setCdReadout(),
+ *                              _refreshCdReadout(), _renderCdDisplay(), _bindCd()
+ *   (v11.21, home) ........... HOME_PINS_KEY, LEGACY_HOME_FEATURED_KEY, HOME_PANEL_KEY, HOME_PIN_KINDS,
+ *                              HOME_SHELF_LIMIT, HOME_BROWSE_LIMIT, PHONE_GRID_SHELVES, HOME_SEARCH_PROMPTS; card
+ *                              _homePins(), _homePinButton(), _pinnedHomeItems(), _toggleHomePin(), _drawHomePins(),
+ *                              _madeForYouItems(), _homeShelfItem(), _homeCoverProvider(), _paintHomeArtwork(),
+ *                              _canPreviewHomeItem(), _homePlayButton(), _updateHomePlayLabels(), _desktopHomeKey(),
+ *                              _showHomeBrowse(), _closeHomeBrowse(), _backHomeBrowse(), _openHomeShelf(),
+ *                              _resetHomeShelf(), _homeBrowseRequest(), _paintPhoneHomeGridPager(),
+ *                              _loadPhoneHomeGrid(), _requestLibraryPage(), _loadHomeShelf(), _openHomePreview(),
+ *                              _loadHomePreview(), _drawHomeBrowse(), _queueHomePreview(), _homeItemKey(),
+ *                              _markHomePlaybackTile(), _clearHomePlaybackTile(), _startHomePlayback(),
+ *                              _finishHomePlayback(), _cancelPlaybackRequest(), _dismissPhonePlayer(),
+ *                              _canDismissPhonePlayer(), _paintHomeNav(), _paintHomeMiniProgress()
+ *   (v11.21, sleeve) ......... _albumSleeveAvailable(), _openAlbumSleeve(), _albumSleeveByline(), _paintPhoneAlbumSleeve(),
+ *                              _fillAlbumSleeve(), _albumSleeveTracks(), _syncCurrentTrackMarkers(), _markTrackCandidate()
+ *   (v11.21, artist bio) ..... ARTIST_BIO_CACHE, ARTIST_BIO_LIMIT; _paintArtistBio(), _lookupArtistBio(), _fillArtistBio(),
+ *                              _bindDesktopArtistBio(), _closeDesktopArtistBio(), _paintDesktopArtistBio()
+ *   (v11.21, media keys) ..... MEDIA_SESSION_ACTIONS, mediaSessionOwner; _syncMediaSession(), _clearMediaSession(),
+ *                              _skipTarget()
+ *   (v11.21, play / pause) ... _bindTransport(), _requestTransport(), _sendTransport(), _checkTransport(),
+ *                              _transportTrack(), _finishTransport(), _canPause()
+ *   (v11.21, queue) .......... _playQueueItem(), _appendQueueEdit(), _appendQueueSummary(), _setPhoneQueueExpanded(),
+ *                              _dragPhoneQueue(), _releaseSheetDrag()
+ *   (v11.21, player) ......... loadCardFonts(), nextMobileDraw(), _updatePlayerFields(), _syncPlayerPosition(),
+ *                              _canFollow(), _coverKey(), _isVisibleOnScreen(), _sceneVisible(), _runLyricTimer(),
+ *                              _trackFormat(), _trackSourceName(), _controlsProgress(), _togglePhoneLyrics(),
+ *                              _setPhoneFsLyricsExpanded(), _bindPhoneFullscreenDrag(), _paintPhoneLyricsButton(),
+ *                              _phonePlayerHomeButton(), _nextTnFinish(), _paintTnVolume()
  *   (v11.19) .................. turntable 33 / 45 buttons on one line (both y 738 in TN units); v11.20: START · STOP
  *                              moved down to share their bottom edge (y 712-770, label y 700)
  *   (v11.18) .................. desktop turntable stays above the controls with a panel open (_placeTn);
@@ -714,6 +857,19 @@
  *     player; LRCLIB timings can differ a little between releases of a song.
  *   - (v9) Views: el._view is cassette | lyrics | queue; el._setView('queue') opens
  *     the queue. el.hasAttribute('narrow') = phone layout (card under 600 px).
+ *   - (v11.21) CD Player: el.hasAttribute('cd-player'); el._els.cd.dataset.finish; el._cdReadout is what the
+ *     display should show, el._cdTrackLookup the track-number lookup (attempts, retryAt). Cover never shows:
+ *     el._cdArtworkVisible() must be true and the song must be playing.
+ *   - (v11.21) Artist bio missing: the Network tab shows the en.wikipedia.org call; no bio means no page, a
+ *     disambiguation page, or a lead that does not mention music. Clear the cache with a page reload.
+ *   - (v11.21) Lock screen shows another card's song: only one card per page owns navigator.mediaSession;
+ *     the last one to sync with a song wins.
+ *   - (v11.21) "Player didn't confirm playback": the player never reported the new state with the same song
+ *     within 6 s (el._transport is the pending request).
+ *   - (v11.21) Home shelf stuck on loading: el._homeBrowse is the open view (request, error, offset, more);
+ *     get_library calls give up after 12 s.
+ *   - (v11.22) Theme won't follow the card's option: this browser has its own pick; ⋯ → "Use card theme",
+ *     or localStorage.removeItem('c3d-theme').
  *   - (v11.17) "Jump back in" flashing between songs: Music Assistant's browser players go idle for ~1 s
  *     between songs. _src() keeps the same player's last song for TRACK_HOLD_MS (2.5 s, el._srcHold) and looks
  *     again when it runs out (el._holdT), so a real stop still shows Jump back in, 2.5 s later.
@@ -754,7 +910,7 @@
  *     cache /local files for 31 days, so a reused number can bring back an old copy.
  *   - Console: document.querySelector('home-assistant') ... find the
  *     <cassette-3d-card> element; el._tape is the scene controls
- *     (start / stop / fit / dispose / setPlaying / setTrack / setLabels / setGlow / state). el._tape.state()
+ *     (start / stop / fit / dispose / setPlaying / setTrack / setLabels / state). el._tape.state()
  *     shows play (0-1), the target, and how far the tape has played.
  * ============================================================================
  */
@@ -778,13 +934,17 @@
     color_from_art: true,
     controls: 'auto',
     lyrics: true,
+    artist_bio: true,
     extra_buttons: true,
     page_fullscreen: true,
     phone_layout: true,
     home: true,                // v11.9: phone home screen (Music Assistant playlists, albums, recent songs) when nothing plays
     theme: 'default',          // v11.5: 'tape_recorder' gives phones the Tape Recorder deck; v11.16: 'turntable' (all layouts). The ⋯ menu can change it per browser
-    turntable_finish: 'black', // v11.16: the turntable's finish: 'black' or 'silver' (the ⋯ menu can change it per browser)
+    turntable_finish: 'black', // The ⋯ menu can override the finish per browser.
+    cd_finish: 'clear',
   };
+  const ARTIST_BIO_CACHE = new Map();
+  const ARTIST_BIO_LIMIT = 32;
   const LYRIC_TICK_MS = 250; // how often the lyric line is checked while playing
   const LYRIC_FLY_MS = 450;  // how long a lyric line takes to fly out / in
   const HIDE_MOUSE_MS = 3000; // auto mode: controls fade this long after the mouse stops moving
@@ -792,17 +952,52 @@
   const PROGRESS_MS = 250;    // how often the progress bar moves while the controls show (v9)
   // v11.2: a touch screen without a mouse (phones, tablets): the sideways phone layout is only for these
   const COARSE = () => !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches);
+  // Keep a stable cadence even when refresh rate isn't a multiple of 30 Hz.
+  function nextMobileDraw(ts, deadline) {
+    const interval = 1000 / 30;
+    return (deadline && ts - deadline < interval ? deadline : ts) + interval;
+  }
+  const COMPACT_PHONE_HEIGHT = 650;
   const NARROW_PX = 600;      // narrower cards use the phone layout: queue sheet, lyrics instead of the cassette (v9)
   const RECENT_KEY = 'c3d-recent'; // localStorage: Recently played (v9)
   const RECENT_MAX = 50;
   const LAST_KEY = 'c3d-last';          // localStorage (v11.14): the last song played here, to jump back in
   const LAST_DAYS = 14;                  // v11.14: how long Jump back in offers it
+  const HOME_PINS_KEY = 'c3d-home-pins';
+  const LEGACY_HOME_FEATURED_KEY = 'c3d-home-featured-playlists';
+  const HOME_PANEL_KEY = 'c3d-home-panel-collapsed';
+  const HOME_PIN_KINDS = ['artist', 'playlist', 'album', 'podcast', 'radio'];
+  const HOME_SHELF_LIMIT = 12;
+  const HOME_BROWSE_LIMIT = 24;
+  const PHONE_GRID_SHELVES = { album: 'albums', artist: 'artists', podcast: 'podcasts', radio: 'radio' };
+  const HOME_SEARCH_PROMPTS = [
+    'What do you want to play?',
+    'What’s the soundtrack today?',
+    'What belongs on this mixtape?',
+    'What should we put on next?',
+    'What’s worth a rewind?',
+    'What fits the mood?',
+    'What should we play on repeat?',
+    'What are we digging for today?',
+  ];
   const HOME_KEY = 'c3d-home-player'; // localStorage (v11.9): the Music Assistant player the home screen last played on
-  const HOME_TTL = 10 * 60 * 1000;      // v11.9: how long the home screen keeps the library lists before asking again
+  const HOME_TTL = 30 * 60 * 1000;      // v11.21: retain library data for 30 minutes; refresh in background
   const THEME_KEY = 'c3d-theme'; // localStorage (v11.5): the theme picked in the ⋯ menu on this browser
   const DECK_BG = 'rgb(44,44,46)'; // v11.5: the deck's body colour (the iPhone status bar in page full screen)
   const CUE_SPEED = 12;          // v11.5: seconds of song per second while REW / FF is held
-  const TN_FINISH_KEY = 'c3d-tn-finish'; // localStorage (v11.16): the turntable's finish on this browser: black | silver
+  const TN_FINISH_KEY = 'c3d-tn-finish';
+  const TN_FINISHES = ['black', 'silver', 'oak'];
+  const CD_FINISH_KEY = 'c3d-cd-finish';
+  const CD_FINISHES = ['clear', 'black', 'white', 'neon_yellow', 'neo_blue'];
+  const CD_CASE_HEIGHT = 7 / 6;
+  const CD_COVER_HOLD_MS = 3000;
+  const CD_DIGITS = {
+    0: '111 101 101 101 111', 1: '010 110 010 010 111', 2: '111 001 111 100 111',
+    3: '111 001 111 001 111', 4: '101 101 111 001 001', 5: '111 100 111 001 111',
+    6: '111 100 111 101 111', 7: '111 001 010 010 010', 8: '111 101 111 101 111',
+    9: '111 101 111 001 111', '-': '000 000 111 000 000',
+    N: '111 101 101 101 101', O: '111 101 101 101 111', '*': '000 000 111 000 000',
+  };
   const TN_RPM_KEY = 'c3d-tn-rpm';       // localStorage (v11.16): '33' or '45', how fast the record turns (looks only)
   // v11.16: the turntable drawing, in its own units (viewBox 0 0 1100 800): platter centre and radii, the tonearm's
   // pivot, its length (pivot to needle) and rest angle, and the record's outer / inner groove and label radius.
@@ -828,6 +1023,9 @@
     // v11.11: a house (the phone's Home button)
     home: '<path d="M12 3.2 3 10.4V21h6.5v-6h5v6H21V10.4zm7 15.8h-2.5v-6h-9v6H5v-7.6l7-5.6 7 5.6z"/>',
     // an upright microphone (capsule, yoke, stand) in the same 2 px line as the other icons
+    info: '<path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 6h2v7h-2zm0-3h2v2h-2z"/>',
+    play: '<path d="M8 4v16l13-8z"/>',
+    search: '<path d="M10 3a7 7 0 1 0 4.9 12l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/>',
     mic: '<path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v5a1 1 0 0 0 2 0V6a1 1 0 0 0-1-1zM5 11h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.93V20h3v2H8v-2h3v-2.07A7 7 0 0 1 5 11z"/>',
     queue: '<path d="M4 5h16v2H4zM4 11h16v2H4zM4 17h10v2H4zM17 15.5v5.4a.5.5 0 0 0 .78.42l3.9-2.7a.5.5 0 0 0 0-.84l-3.9-2.7a.5.5 0 0 0-.78.42z"/>',
     volHigh: '<path d="M3 9.5v5a1 1 0 0 0 1 1h3l4.2 3.6a.5.5 0 0 0 .8-.4V5.3a.5.5 0 0 0-.8-.4L7 8.5H4a1 1 0 0 0-1 1zM15.5 8.2a5 5 0 0 1 0 7.6l-1.3-1.5a3 3 0 0 0 0-4.6zM18.3 5a9 9 0 0 1 0 14l-1.3-1.5a7 7 0 0 0 0-11z"/>',
@@ -843,7 +1041,11 @@
     repeatOne: '<path d="M7 5h10a4 4 0 0 1 4 4v3h-2V9a2 2 0 0 0-2-2H7v2.5L3.5 6 7 2.5zm10 14H7a4 4 0 0 1-4-4v-3h2v3a2 2 0 0 0 2 2h10v-2.5l3.5 3.5-3.5 3.5zM11 10.3l1.6-1.1H14v5.6h-1.6v-3.9l-1.4.9z"/>',
     // v9 Connect: the button (a phone beside a speaker), and one icon per kind of device
     connect: '<path d="M4 4h9a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v12h7V6zm3.5 1.2a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm0 3.3a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2zm0 1.6a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM16 6h4a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-4v-2h3V8h-3z"/>',
-    speaker: '<path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm0 5a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2zm0 2a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/>',
+    spotifyBadge: '<circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M6.3 9.1c4.1-1.2 8.7-.8 12.1 1.2m-11.3 2c3.6-.9 7.1-.5 10 1m-9.2 2c2.8-.7 5.6-.4 8 .9" fill="none" stroke="#fff" stroke-width="1.55" stroke-linecap="round"/>',
+    qobuzBadge: '<circle cx="12" cy="12" r="11" fill="currentColor"/><ellipse cx="11.4" cy="11.6" rx="4.5" ry="5" fill="none" stroke="#fff" stroke-width="1.8"/><path d="m12.7 13.9 4 3.3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
+    localBadge: '<circle cx="12" cy="12" r="11" fill="currentColor"/><path fill="#fff" d="m12 4.5 6 5.8v8.5H6v-8.5z"/><path d="M12 16.8v-5.1m0 3.7-2.8-2.8m2.8 2.8 2.8-2.8" fill="none" stroke="#000" stroke-width="1.15" stroke-linecap="round"/><g fill="#000"><circle cx="12" cy="11.3" r="1"/><circle cx="9" cy="12.4" r=".9"/><circle cx="15" cy="12.4" r=".9"/></g>',
+    refresh: '<path d="M19.5 10a7.7 7.7 0 1 0-.5 5m.5-10v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    speaker: '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M17.9 4.8a9.3 9.3 0 1 0-.2 14.5M20.1 7.1a8.1 8.1 0 0 1 0 9.8"/><path fill="currentColor" d="M7.2 10.1h2.4l3.8-3v9.8l-3.8-3H7.2z"/>',
     group: '<path d="M10 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v14h10V5zm5 1.2a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6zm0 4.3a3.1 3.1 0 1 1 0 6.2 3.1 3.1 0 0 1 0-6.2zm0 2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2zM2 7a2 2 0 0 1 2-2h2v2H4v10h2v2H4a2 2 0 0 1-2-2z"/>',
     tv: '<path d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6zm4 13h8v2H8z"/>',
     browser: '<path d="M5 5h14a1 1 0 0 1 1 1v9H4V6a1 1 0 0 1 1-1zm1 2v6h12V7zM2 17h20v2H2z"/>',
@@ -852,7 +1054,10 @@
     more: '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>',
     wifi: '<path d="M12 18.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 14a6 6 0 0 1 4.24 1.76l-1.42 1.42a4 4 0 0 0-5.64 0l-1.42-1.42A6 6 0 0 1 12 14zm0-4a10 10 0 0 1 7.07 2.93l-1.41 1.41a8 8 0 0 0-11.32 0l-1.41-1.41A10 10 0 0 1 12 10zm0-4a14 14 0 0 1 9.9 4.1l-1.42 1.41a12 12 0 0 0-16.96 0L2.1 10.1A14 14 0 0 1 12 6z"/>',
     airplay: '<path d="M12 14l6 7H6zM4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1.5l-1.7-2H20V6H4v10h3.2l-1.7 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>',
+    pinPlus: '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path class="pin-plus-mark" d="M12 8v8m-4-4h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    pinCheck: '<circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6" fill="none" stroke="#122017" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
     check: '<path d="M9.5 16.2 4.8 11.5l-1.4 1.4 6.1 6.1L21 7.5l-1.4-1.4z"/>',
+    pushpin: '<path d="M14.4 2.8a1.3 1.3 0 0 1 1.8 0l5 5a1.3 1.3 0 0 1 0 1.8l-1.1 1.1-1.5-.4-3.8 3.8.3 3-1.3 1.3-3.9-3.9-6.2 6.2-1.4-1.4 6.2-6.2-3.9-3.9 1.3-1.3 3 .3 3.8-3.8-.4-1.5z"/>',
     share: '<path d="M12 2.6l4.7 4.7-1.4 1.4L13 6.4V15h-2V6.4L8.7 8.7 7.3 7.3zM5 11h3v2H6v7h12v-7h-2v-2h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/>',
   };
 
@@ -877,24 +1082,41 @@
   // and shared by every cassette card on the page. Each entry: { src: 'ipod' | 'webamp', id, title, artist, art, at }.
   const recent = (() => {
     let list = [];
-    try { list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]') || []; } catch (e) { list = []; }
+    try {
+      const saved = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      if (Array.isArray(saved)) list = saved.filter(Boolean).map((entry) =>
+        entry.artVerified ? entry : { ...entry, art: '' });
+    } catch (e) { /* ignore unreadable history */ }
     // Saves the list (cover links that only live in this page, blob:, are not kept).
     const save = () => {
       try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX).map((r) => ({ ...r, art: /^blob:/.test(r.art || '') ? '' : r.art })))); } catch (e) { /* storage full or blocked */ }
     };
     return {
       // The list, newest first.
-      all: () => list,
+      all: () => list.filter((entry) => entry.src === 'entity'),
       // Adds a song that started playing (moves it to the top if it was already there).
       add(e) {
         if (!e || !e.title) return;
         const top = list[0];
-        if (top && top.src === e.src && top.id === e.id && top.title === e.title) return;
-        list = [e, ...list.filter((r) => !(r.src === e.src && r.id === e.id && r.title === e.title))].slice(0, RECENT_MAX);
+        if (top && top.src === e.src && top.id === e.id && top.title === e.title && top.artist === e.artist) return top;
+        list = [e, ...list.filter((r) => !(r.src === e.src && r.id === e.id && r.title === e.title && r.artist === e.artist))].slice(0, RECENT_MAX);
         save();
+        return e;
       },
-      // Fills in the cover of the newest entry once it is known.
-      setArt(art) { if (list[0] && art && list[0].art !== art) { list[0].art = art; save(); } },
+      setUri(entry, uri) {
+        if (uri && list.includes(entry) && entry.uri !== uri) {
+          entry.uri = uri;
+          save();
+        }
+      },
+      // Update the entry that supplied the artwork, even if another card played a song since.
+      setArt(entry, art) {
+        if (art && list.includes(entry) && (entry.art !== art || !entry.artVerified)) {
+          entry.art = art;
+          entry.artVerified = true;
+          save();
+        }
+      },
     };
   })();
 
@@ -913,10 +1135,10 @@
 
   // ---------- 2. loading ----------
 
-  // Loads three.js and the three font files once per page; every card waits on the same promise.
-  function loadDeps() {
-    if (window.__cassette3dDeps) return window.__cassette3dDeps;
-    const fonts = [
+  // The CSS player can use the same fonts without importing Three.js.
+  function loadCardFonts() {
+    if (loadCardFonts.job) return loadCardFonts.job;
+    loadCardFonts.job = Promise.all([
       ['Reenie Beanie', 'fonts/reenie-beanie-latin-400-normal.woff2', '400'],
       ['Geist', 'fonts/geist-latin-500-normal.woff2', '500'],
       ['Geist', 'fonts/geist-latin-600-normal.woff2', '600'],
@@ -926,12 +1148,14 @@
         document.fonts.add(f);
         return f.load().catch(() => null);
       } catch (e) { return Promise.resolve(null); }
-    });
-    window.__cassette3dDeps = import(BASE + 'three.module.min.js').then((THREE) => {
-      // the label is redrawn when the handwriting arrives, so the scene need not wait for the fonts
-      Promise.all(fonts);
-      return THREE;
-    });
+    }));
+    return loadCardFonts.job;
+  }
+
+  function loadDeps() {
+    if (window.__cassette3dDeps) return window.__cassette3dDeps;
+    loadCardFonts();
+    window.__cassette3dDeps = import(BASE + 'three.module.min.js');
     return window.__cassette3dDeps;
   }
 
@@ -993,19 +1217,13 @@
 
   // Home Assistant media_player feature bits (MediaPlayerEntityFeature).
   const F = { PAUSE: 1, SEEK: 2, VOLUME_SET: 4, VOLUME_MUTE: 8, PREV: 16, NEXT: 32, PLAY_MEDIA: 512, STOP: 4096, PLAY: 16384, SHUFFLE: 32768, REPEAT: 262144 };
+  const MEDIA_SESSION_ACTIONS = ['play', 'pause', 'previoustrack', 'nexttrack'];
+  let mediaSessionOwner;
   const FOLLOW_KEY = 'c3d-follow'; // localStorage: the media player picked in Connect (this browser)
   const HAS_TRACK_STATES = ['playing', 'paused', 'buffering', 'on'];
+  const PREVIOUS_RESTART_SECONDS = 3;
+  const PREVIOUS_REPEAT_MS = 800;
   const TRACK_HOLD_MS = 2500; // v11.17: how long a player that drops its song for a moment (between songs) keeps showing it
-
-  // The source registry, shared by every card on the page. The card brings the media_player source ("entity");
-  // other files add theirs with window.__cassette3dSources.register(source) (M3 RetroBoot: cassette-3d-m3-sources.js
-  // adds "ipod" and "webamp"). Either file may load first, so both create it the same way.
-  const SOURCES = (() => {
-    const R = window.__cassette3dSources || (window.__cassette3dSources = { list: new Map() });
-    // Adds or replaces a source by its key and tells every card on the page to look again.
-    if (!R.register) R.register = (src) => { R.list.set(src.key, src); window.dispatchEvent(new CustomEvent('cassette-3d-sources')); };
-    return R;
-  })();
 
   // Runs a source method and returns null if it throws (a player that is half-loaded must not break the card).
   function safe(fn) { try { return fn(); } catch (e) { return null; } }
@@ -1016,15 +1234,30 @@
     if (!st || st.state === 'unavailable' || st.state === 'unknown') return null;
     const a = st.attributes || {}, f = a.supported_features || 0;
     const dur = Number(a.media_duration) || 0;
-    // the position is reported with a timestamp, so while playing it is moved on to now
-    let pos = a.media_position != null ? Number(a.media_position) : null;
-    if (pos != null && st.state === 'playing' && a.media_position_updated_at) pos += (Date.now() - Date.parse(a.media_position_updated_at)) / 1000;
+    const reportedPos = a.media_position != null ? Number(a.media_position) : NaN;
+    const positionAt = Date.parse(a.media_position_updated_at);
+    let pos = Number.isFinite(reportedPos) ? reportedPos : null;
+    if (pos != null && st.state === 'playing' && Number.isFinite(positionAt)) pos += Math.max(0, Date.now() - positionAt) / 1000;
     if (pos != null && dur > 0) pos = Math.min(Math.max(0, pos), dur);
     return { key: 'entity', entity: id, name: a.friendly_name || id, playing: st.state === 'playing',
       hasTrack: !!a.media_title && HAS_TRACK_STATES.indexOf(st.state) >= 0,
       title: a.media_title || '', artist: plainArtist(a.media_artist || a.media_album_artist), album: a.media_album_name || '',
-      pos: pos, dur: dur,
+      pos, dur,
       caps: { play: !!(f & (F.PAUSE | F.PLAY)), prev: !!(f & F.PREV), next: !!(f & F.NEXT), seek: !!(f & F.SEEK) && dur > 0 } };
+  }
+
+  // Share the list of IDs across lookups of one HA snapshot, never the player states.
+  // Bound its lifetime for hosts that add or remove entities in place.
+  const playerIndex = new WeakMap();
+  function playerIds(states) {
+    const now = performance.now();
+    let entry = playerIndex.get(states);
+    if (!entry || now >= entry.expires) {
+      const ids = Object.keys(states).filter((id) => id.startsWith('media_player.'));
+      entry = { ids, expires: now + 1000 };
+      playerIndex.set(states, entry);
+    }
+    return entry.ids;
   }
 
   // ---------- Music Assistant (v10, phase 3) ----------
@@ -1040,7 +1273,7 @@
     if (!S || !S[id]) return null;
     if (isMA(hass, id)) return id;
     const me = S[id].attributes || {}, name = String(me.friendly_name || '').toLowerCase();
-    const twins = Object.keys(S).filter((x) => x.startsWith('media_player.') && isMA(hass, x) && S[x].state !== 'unavailable' &&
+    const twins = playerIds(S).filter((x) => S[x] && isMA(hass, x) && S[x].state !== 'unavailable' &&
       String((S[x].attributes || {}).friendly_name || '').toLowerCase() === name);
     const busy = (x) => S[x].state === 'playing' || S[x].state === 'paused';
     return twins.find((x) => busy(x) && me.media_title && S[x].attributes.media_title === me.media_title) || twins.find(busy) || twins[0] || null;
@@ -1069,16 +1302,29 @@
     let items = null;
     if (d.current_index != null) {
       items = await callWithResponse(hass, 'music_assistant', 'get_queue', { limit: 40, offset: d.current_index + 1 }, id)
-        .then((x) => (x && Array.isArray(x.queue_items) ? x.queue_items : null)).catch(() => null);
+        .then((x) => {
+          if (!Array.isArray(x?.queue_items) || (x.current_index != null && x.current_index !== d.current_index) ||
+              (x.items != null && d.items != null && x.items !== d.items)) return null;
+          return x.queue_items;
+        }).catch(() => null);
     }
     // One queue row: the song's own name and artists when Music Assistant knows them, else the queue item's name.
     const row = (q) => {
       const m = q.media_item || {};
       const artist = (m.artists || []).map((a) => a && a.name).filter(Boolean).join(', ');
-      return { title: m.name || q.name || '', artist: plainArtist(artist), art: m.image || (m.album && m.album.image) || '', key: 'ma:' + q.queue_item_id, dur: +q.duration || +m.duration || 0 };
+      return { title: m.name || q.name || '', artist: plainArtist(artist), art: m.image || (m.album && m.album.image) || '', key: 'ma:' + q.queue_item_id, queueItemId: q.queue_item_id, dur: +q.duration || +m.duration || 0 };
     };
     const next = items ? items.map(row) : d.next_item ? [row(d.next_item)] : [];
-    return { name: d.name || '', next, sig: `${d.current_index}|${d.items}|${next.length}|${next[0] ? next[0].key : ''}` };
+    let upcomingCount = null;
+    if (Number.isInteger(d.current_index) && d.current_index >= 0 && Number.isInteger(d.items) && d.items > d.current_index) {
+      upcomingCount = d.items - d.current_index - 1;
+    } else if (items && items.length < 40) {
+      upcomingCount = items.length;
+    }
+    const hasAllDurations = next.length === upcomingCount && (items || upcomingCount === 0) &&
+      next.every((it) => Number.isFinite(it.dur) && it.dur > 0);
+    const upcomingSeconds = hasAllDurations ? next.reduce((total, it) => total + it.dur, 0) : null;
+    return { name: d.name || '', next, upcomingCount, upcomingSeconds, sig: `${d.current_index}|${d.items}|${next.length}|${next[0] ? next[0].key : ''}` };
   }
 
   // The followed media player's attributes and feature bits.
@@ -1093,13 +1339,23 @@
   const entitySource = {
     key: 'entity',
     // The song on the followed player (null if none can be followed).
-    read: (card) => readEntity(card._hass, card._entityId()),
-    // Play / pause, next or previous through Home Assistant's media_player actions.
+    read: (card) => card._readPlayer(),
+    // Play and pause need confirmation from the player. Track skips are one-shot.
     control(card, src, what) {
-      card._call(what === 'play' ? 'media_play_pause' : what === 'next' ? 'media_next_track' : 'media_previous_track', {}, src.entity);
+      if (what === 'play' || what === 'pause') card._requestTransport(src, what === 'play');
+      else card._call(what === 'next' ? 'media_next_track' : 'media_previous_track', {}, src.entity);
     },
     // Jumps to `sec` seconds.
-    seek(card, src, sec) { if (src.caps.seek) card._call('media_seek', { seek_position: Math.round(sec * 10) / 10 }, src.entity); },
+    seek(card, src, sec) {
+      if (!src.caps.seek) return;
+      const sample = card._sample?.entity === src.entity
+        ? { ...card._sample, pos: sec, at: performance.now() } : null;
+      if (sample) card._sample = sample;
+      card._call('media_seek', { seek_position: Math.round(sec * 10) / 10 }, src.entity, () => {
+        if (sample && card._sample === sample) card._sample = null;
+        if (card.isConnected && card._entityId() === src.entity) card._syncPlayer();
+      });
+    },
     // { can, level 0-1, back: level to return to after mute, throttle: send at most every 200 ms }.
     volume(card, src) {
       const { a, f } = entAttrs(card, src);
@@ -1144,8 +1400,7 @@
       card._call('play_media', { media_content_type: x[1], media_content_id: x[2] }, x[0]);
     },
     // The queue: Now playing, then what Music Assistant plays next (read with get_queue when the panel opens, and
-    // again on each new song). Other players don't share their queue: Now playing only. Rows cannot be tapped:
-    // Home Assistant has no action to jump to a song in the queue.
+    // again on each new song). Other players don't share their queue: Now playing only.
     queue(card, src) {
       if (!src.hasTrack) return null;
       // Spotify (cast from the app, or Spotify Connect through Music Assistant) keeps what plays next in the Spotify app
@@ -1161,7 +1416,15 @@
       const Q = card._maQueueFor(ma, src);
       if (!Q || Q.status === 'loading') return { ...base, sig: base.sig + '|loading', none: 'Loading the queue…' };
       if (Q.status !== 'ok') return { ...base, sig: base.sig + '|none' };
-      return { ...base, sig: base.sig + '|' + Q.sig, context: Q.name || base.context, next: Q.next, none: 'Nothing after this song.' };
+      const canPlay = !!H.services?.music_assistant?.play_queue_item;
+      const edits = ['move_queue_item_next', 'remove_queue_item'].filter((action) => H.services?.mass_queue?.[action]);
+      const next = Q.next.map((it, index) => it.queueItemId ? {
+        ...it, kind: canPlay ? 'maQueue' : null, v: it.queueItemId, player: ma,
+        edits: edits.filter((action) => action !== 'move_queue_item_next' || index > 0),
+      } : it);
+      return { ...base, sig: `${base.sig}|${ma}|${Q.sig}|${canPlay}|${edits.join(',')}`, context: Q.name || base.context, next,
+        upcomingCount: Q.upcomingCount, upcomingSeconds: Q.upcomingSeconds,
+        none: Q.upcomingCount > 0 ? 'Upcoming tracks are unavailable.' : 'Nothing after this song.' };
     },
     // Where the music plays: the followed player.
     device(card, src) {
@@ -1190,19 +1453,24 @@
     },
     // Moves a playing Music Assistant queue to the chosen speaker (its Music Assistant player) and follows it there;
     // otherwise just follows the chosen player. The choice is kept in this browser.
-    connectTo(card, id) {
+    async connectTo(card, id) {
       const H = card._hass, src = card._src();
       const from = src && src.key === 'entity' && src.hasTrack ? maQueuePlayer(H, src.entity) : null;
-      let to = from ? maTwin(H, id) : null;
-      if (to && H.states[to] && H.states[to].state === 'unavailable') to = null; // v11.13: e.g. This Browser not reachable yet
-      const move = !!(from && to && to !== from), follow = move ? to : id;
-      try { localStorage.setItem(FOLLOW_KEY, follow); } catch (e) { /* storage blocked: this page only */ }
-      card._picked = follow; card._auto = null; card._maq = null;
-      if (move) {
-        Promise.resolve().then(() => H.callWS({ type: 'call_service', domain: 'music_assistant', service: 'transfer_queue',
-          service_data: { source_player: from, auto_play: !!src.playing }, target: { entity_id: to } }))
-          .catch((e) => console.warn('[cassette-3d-card] transfer_queue failed', e));
+      const tb = thisBrowser(H), browser = tb?.id === id;
+      if (browser && from && !tb.ma) {
+        card._toast('This Browser needs an available Music Assistant player to move the queue.');
+        return false;
       }
+      let to = browser ? tb.ma : from ? maTwin(H, id) : null;
+      if (to && ['unavailable', 'unknown'].includes(H.states[to]?.state)) to = null;
+      if (from && to && to !== from) {
+        await H.callWS({ type: 'call_service', domain: 'music_assistant', service: 'transfer_queue',
+          service_data: { source_player: from, auto_play: !!src.playing }, target: { entity_id: to } });
+      }
+      const follow = to || id;
+      try { localStorage.setItem(FOLLOW_KEY, follow); } catch (e) { /* storage blocked: this page only */ }
+      card._cancelPlaybackRequest();
+      card._picked = follow; card._auto = null; card._maq = null;
     },
     tip: 'The card shows and controls the player you pick. Players come from your media integrations in Home Assistant; new ones show up here on their own.',
   };
@@ -1215,25 +1483,20 @@
     const bm = window.browser_mod, bid = bm && bm.browserID;
     if (!h || !h.states || !bid) return null;
     const S = h.states, R = h.entities || {};
-    const id = Object.keys(S).find((x) => x.startsWith('media_player.') && (R[x] || {}).platform === 'browser_mod' && (S[x].attributes || {}).browserID === bid);
+    const id = playerIds(S).find((x) => S[x] && (R[x] || {}).platform === 'browser_mod' && (S[x].attributes || {}).browserID === bid);
     if (!id) return { id: '', ma: null, ok: false, note: 'Register this browser in Browser Mod to play here' };
     const up = (x) => !!(x && S[x] && S[x].state !== 'unavailable' && S[x].state !== 'unknown');
     const tw = maTwin(h, id), ma = tw && tw !== id && up(tw) ? tw : null;
     return { id, ma, ok: !!ma || up(id), note: ma || up(id) ? '' : 'Open Home Assistant here to play' };
   }
 
-  // The source object for a key ('entity' or a registered one), or null.
-  function srcOf(key) { return key === 'entity' ? entitySource : SOURCES.list.get(key) || null; }
+  // Sources are Home Assistant media players. Old browser-source history cannot be replayed.
+  function srcOf(key) { return key === 'entity' ? entitySource : null; }
 
-  // Picks the song the cassette follows. source: auto — a song playing in this browser (a registered source such
-  // as the iPod or Webamp) first, then the media player; then one paused with a track; then a media player you
-  // chose (config entity or Connect) even with nothing on it. source: entity / ipod / webamp — only that one.
   function chooseSource(card, mode) {
-    const local = [...SOURCES.list.values()].filter((x) => x.key !== 'entity' && (mode === 'auto' || mode === x.key));
-    const reads = local.map((x) => safe(() => x.read(card))).filter(Boolean);
-    const ent = mode === 'auto' || mode === 'entity' ? safe(() => entitySource.read(card)) : null;
-    return reads.find((r) => r.playing) || (ent && ent.playing ? ent : null) || reads.find((r) => r.hasTrack) ||
-      (ent && (ent.hasTrack || card._entExplicit) ? ent : null) || null;
+    if (mode === 'always') return null;
+    const ent = safe(() => entitySource.read(card));
+    return ent && (ent.playing || ent.hasTrack || card._entExplicit) ? ent : null;
   }
 
   // Says whether the tape should run, from the card's source setting.
@@ -1384,6 +1647,7 @@
       img.onerror = () => resolve(null);
       img.src = url;
     });
+    if (paletteCache.size >= 128) paletteCache.delete(paletteCache.keys().next().value);
     paletteCache.set(url, job);
     return job;
   }
@@ -1458,10 +1722,13 @@
   // One unit is one centimetre, and the sizes follow a real compact cassette:
   // 10 wide, 6.4 tall, 0.9 deep, and 1.2 deep at the thicker part round the head.
 
-  // Builds the cassette in the given canvas and returns start / stop / fit / dispose / setPlaying / setTrack / setLabels / setGlow / state.
+  // Builds the cassette in the given canvas and returns start / stop / fit / dispose / setPlaying / setTrack / setLabels / state.
   function buildTape(THREE, canvas, opts) {
     'use strict';
-    var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var still = opts.motion.matches;
+    // Keep the native input rate while dragging. Limit only ordinary touch-screen playback.
+    var mobile = COARSE(), nextDraw = 0;
+    var limited = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4;
     var deckPose = false; // card (v11.5): the Tape Recorder deck (setDeck)
 
     var W = 10.04, H = 6.38, D = 0.87, HEAD_D = 1.2;
@@ -1473,7 +1740,6 @@
     var TAPE_Y = -2.86;                    // where the tape runs past the head
 
     var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.92;
@@ -1497,11 +1763,13 @@
       lamp(0xbfa6f2, 2.5, 14, 3, 6, -17, 8);       // a lilac lamp below
       lamp(0xffffff, 3, 5, 12, -22, 6, -18);       // a lamp behind, for the back of the cassette
       var pm = new THREE.PMREMGenerator(renderer);
-      var tex = pm.fromScene(room, 0.02).texture;
+      var environment = pm.fromScene(room, 0.02);
       pm.dispose();
-      return tex;
+      room.children.forEach(function (mesh) { mesh.geometry.dispose(); mesh.material.dispose(); });
+      return environment;
     }
-    scene.environment = makeRoom();
+    var roomTarget = makeRoom();
+    scene.environment = roomTarget.texture;
 
     // one main lamp from the upper left, a weaker one from behind, and very little light from everywhere else,
     // so white and metal parts keep their shape and never burn out
@@ -1708,26 +1976,6 @@
     var paperMats = sides.map(function (tex) { return new THREE.MeshStandardMaterial({ map: tex, bumpMap: paperRelief, bumpScale: 0.006, roughness: 0.95, envMapIntensity: 0.3 }); });
     var ink = new THREE.MeshBasicMaterial({ color: 0xb4b3af });
 
-    // the ground and a soft violet light behind the cassette
-    // card: the ground and glow colours can follow the cover art; these are the pen's own (ground #121016, violet glow)
-    var GROUND = [18, 16, 22], GLOW = [138, 43, 226];
-    var glowNow = { ground: GROUND.slice(), glow: GLOW.slice() }, glowFrom = null, glowTo = null, glowT = 1;
-    // draws the ground and the soft light behind the cassette in the given colours (the pen's drawing, coloured)
-    function paintGlow(g, w, ground, glowC) {
-      var c = glowC.join(',');
-      g.fillStyle = 'rgb(' + ground.join(',') + ')'; g.fillRect(0, 0, w, w);
-      // card (v9): the plane is wider than the pen's 60 (v11.3: 240), so the glow keeps its size with a radius of w / 8
-      var gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 8);
-      gr.addColorStop(0, 'rgba(' + c + ',.3)'); gr.addColorStop(0.45, 'rgba(' + c + ',.1)'); gr.addColorStop(1, 'rgba(' + c + ',0)');
-      g.fillStyle = gr; g.fillRect(0, 0, w, w);
-    }
-    var glowTex = draw(1024, 1024, function (g, w) { paintGlow(g, w, glowNow.ground, glowNow.glow); });
-    glowTex.encoding = THREE.sRGBEncoding;
-    // card (v9): bigger than the pen's 60 x 60, so no edge shows when the cassette is framed to one side (setFrame);
-    // v11.3: 240 x 240, as a short sideways phone card still showed the top edge at 120
-    var glow = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshBasicMaterial({ map: glowTex }));
-    glow.position.set(0, 0, -8); scene.add(glow);
-
     var tape = new THREE.Group(); scene.add(tape);
 
     // ---------- shapes ----------
@@ -1874,6 +2122,10 @@
       var g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       // the two faces use the layered picture, and the outer edge is plain glossy tape
+      // A fixed conservative bound covers every winding position, including rapid seeks.
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.hypot(PACK_MAX, HALF));
+      g.attributes.position.setUsage(THREE.DynamicDrawUsage);
+      g.attributes.uv.setUsage(THREE.DynamicDrawUsage);
       g.setIndex(faces.concat(rim)); g.addGroup(0, faces.length, 0); g.addGroup(faces.length, rim.length, 1);
       return g;
     }
@@ -1881,11 +2133,13 @@
     function setPack(g, r) {
       var pos = g.attributes.position.array, uv = g.attributes.uv.array, n = SEG + 1, u = (r - HUB_R) / (PACK_MAX - HUB_R);
       for (var k = 0; k < n; k++) {
-        var a = k / SEG * Math.PI * 2, c = Math.cos(a) * r, s = Math.sin(a) * r;
+        // The rim normals already hold the unit circle coordinates.
+        var rim = (k * 6 + 4) * 3, normals = g.attributes.normal.array;
+        var c = normals[rim] * r, s = normals[rim + 1] * r;
         for (var j = 0; j < 6; j++) { if (j === 0 || j === 2) continue; var o = (k * 6 + j) * 3; pos[o] = c; pos[o + 1] = s; }
         uv[(k * 6 + 1) * 2] = u; uv[(k * 6 + 3) * 2] = u;
       }
-      g.attributes.position.needsUpdate = true; g.attributes.uv.needsUpdate = true; g.computeBoundingSphere();
+      g.attributes.position.needsUpdate = true; g.attributes.uv.needsUpdate = true;
     }
 
     // one reel: hub, clip, wound tape and its sheen, turning together
@@ -1972,42 +2226,58 @@
     // p runs from 0 to 1 as the tape moves from the left reel to the right reel, then the cassette winds back
     var p = 0.12, dir = 1;   // the tape starts near its beginning, so one reel is full and the other is almost empty
     // sets both reels and the running tape from how far the tape has played
+    var packedAt = -1;
     function setPacks() {
+      // Spin on every draw, but only upload new geometry when the tape radius has visibly changed.
+      if (mobile && Math.abs(p - packedAt) < 0.0005 && p > 0.05 && p < 0.95) return;
+      packedAt = p;
       var r0 = HUB_R * HUB_R, full = PACK_MAX * PACK_MAX - r0;
       left.r = Math.sqrt(r0 + (1 - p) * full); right.r = Math.sqrt(r0 + p * full);
       setPack(left.geo, left.r); setPack(right.geo, right.r);
       layRibbon();
     }
-    setPacks();
 
     // ---------- turning the cassette ----------
     var rotX = -0.14, rotY = 0.32, velX = 0, velY = 0, dragging = false, lastX = 0, lastY = 0, touched = 0;
-    canvas.addEventListener('pointerdown', function (e) { dragging = true; lastX = e.clientX; lastY = e.clientY; velX = velY = 0; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointerdown', function (e) { dragging = true; lastX = e.clientX; lastY = e.clientY; velX = velY = 0; canvas.setPointerCapture(e.pointerId); wake(); });
     canvas.addEventListener('pointermove', function (e) {
       if (!dragging) return;
       velY = (e.clientX - lastX) * 0.008; velX = (e.clientY - lastY) * 0.006;
       rotY += velY; rotX += velX; lastX = e.clientX; lastY = e.clientY; touched = performance.now();
     });
     // ends a drag and starts the coast-down
-    function drop() { dragging = false; touched = performance.now(); }
+    function drop() {
+      dragging = false;
+      if (still) velX = velY = 0;
+      touched = performance.now();
+      wake();
+    }
     canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
     canvas.addEventListener('keydown', function (e) {
       var k = { ArrowLeft: [0, -0.2], ArrowRight: [0, 0.2], ArrowUp: [-0.15, 0], ArrowDown: [0.15, 0] }[e.key];
       if (!k) return;
-      e.preventDefault(); rotX += k[0]; rotY += k[1]; touched = performance.now();
+      e.preventDefault(); rotX += k[0]; rotY += k[1]; touched = performance.now(); wake();
     });
 
     // sizes the renderer to the canvas and moves the camera so the cassette fits
     // card (v9): the part of the canvas the cassette is fitted into, as fractions { x, y, w, h } (whole canvas = 0, 0, 1, 1).
-    // setFrame() moves it there smoothly; the rest of the canvas still shows the ground and glow.
+    // setFrame() moves it there smoothly across the canvas.
     // m: how much of the pen's room above and below the cassette to keep (1 = all of it; less lets it fill the frame)
     var FULL = { x: 0, y: 0, w: 1, h: 1, m: 1 };
     var frameNow = { x: 0, y: 0, w: 1, h: 1, m: 1 }, frameFrom = null, frameTo = null, frameT = 1;
+    var fittedWidth = 0, fittedHeight = 0, fittedRatio = 0;
     function fit() {
       var w = canvas.clientWidth, h = canvas.clientHeight;
-      if (!w || !h) return;
-      renderer.setSize(w, h, false);
+      mobile = COARSE();
+      var cap = mobile ? (limited ? 1.25 : 1.5) : 2;
+      var ratio = Math.min(window.devicePixelRatio || 1, cap);
+      if (!w || !h || (w === fittedWidth && h === fittedHeight && ratio === fittedRatio)) return;
+      fittedWidth = w;
+      fittedHeight = h;
+      fittedRatio = ratio;
+      renderer.setDrawingBufferSize(w, h, ratio);
       placeCamera(w, h);
+      wake();
     }
     // places the camera so the cassette fits the frame (the pen's own fit, done for the frame's size, then shifted there)
     function placeCamera(w, h) {
@@ -2028,9 +2298,19 @@
       else camera.setViewOffset(fw, fh, -frameNow.x * w, -frameNow.y * h, w, h);
       camera.updateProjectionMatrix();
     }
+    var clock = new THREE.Clock(), t = 0, raf = 0, active = false;
+    function wake() {
+      if (!active || raf) return;
+      clock.getDelta();
+      nextDraw = 0;
+      raf = requestAnimationFrame(frame);
+    }
+    function stop() {
+      active = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    }
     fit();
-
-    var clock = new THREE.Clock(), t = 0, raf = 0;
     // card: how fast the tape runs, 0 (stopped) to 1 (playing); it eases toward the player's state
     var play = opts.playing ? 1 : 0, playTarget = play;
     // card: the track the tape follows: position and length in seconds, whether it plays, and when that was read.
@@ -2043,23 +2323,44 @@
       var pos = track.pos + (track.playing ? (performance.now() - track.at) / 1000 : 0);
       return 0.05 + 0.9 * Math.max(0, Math.min(1, pos / track.dur));
     }
-    if (opts.track && opts.track.dur > 0) { track = opts.track; track.at = performance.now(); p = trackP(); setPacks(); }
-    // one animation frame: plays the tape, turns the cassette and draws it
-    function frame() {
+    if (opts.track && opts.track.dur > 0) { track = opts.track; track.at = performance.now(); p = trackP(); }
+    setPacks();
+    function setStill(on) {
+      if (still === on) return;
+      still = on;
+      if (still) {
+        play = playTarget;
+        velX = velY = 0;
+        if (deckPose) rotX = rotY = 0;
+      }
+      wake();
+    }
+
+    // One frame. Check the cached query too, since some browsers update it before firing change.
+    function frame(ts) {
+      if (still !== opts.motion.matches) setStill(opts.motion.matches);
+      // Use a deadline rather than skipping every other frame on 90/120 Hz screens.
+      if (mobile && !dragging && !velX && !velY && frameT === 1 && !still) {
+        if (ts + 1 < nextDraw) { raf = requestAnimationFrame(frame); return; }
+        nextDraw = nextMobileDraw(ts, nextDraw);
+      } else nextDraw = 0;
       var dt = Math.min(clock.getDelta(), 0.05); t += dt;
       // card: the reels spin up and slow down over about half a second when the player starts or stops
       play += (playTarget - play) * Math.min(1, dt * 5);
       if (Math.abs(playTarget - play) < 0.001) play = playTarget;
-      if (track && !still) {
+      var winding = false;
+      if (tape.visible && track && !still) {
         // card: the tape follows the track. Small drift is eased out; a new track or a seek winds there quickly.
         var goal = trackP(), diff = goal - p, before = p, wv;
-        if (Math.abs(diff) > 0.01) { p += Math.sign(diff) * Math.min(Math.abs(diff), WIND * dt); wv = Math.sign(diff) * 24; }
+        if (!track.playing && Math.abs(diff) < 0.0001) { p = goal; wv = 0; }
+        else if (Math.abs(diff) > 0.01) { p += Math.sign(diff) * Math.min(Math.abs(diff), WIND * dt); wv = Math.sign(diff) * 24; }
         else { p += diff * Math.min(1, dt * 8); wv = dt > 0 ? (p - before) / dt * TAPE_CM : 0; }
+        winding = Math.abs(goal - p) > 0.0001;
         if (p !== before) {
           left.spin.rotation.z += (wv / left.r) * dt; right.spin.rotation.z += (wv / right.r) * dt;
           setPacks();
         }
-      } else if (!still && play > 0) {
+      } else if (tape.visible && !still && play > 0) {
         // the tape plays to the end in about four minutes, then winds back much faster
         var speed = dir > 0 ? 0.0035 : 0.16;
         p += dir * speed * dt * play;
@@ -2074,31 +2375,33 @@
         var fe = frameT * frameT * (3 - 2 * frameT);
         ['x', 'y', 'w', 'h', 'm'].forEach(function (k) { frameNow[k] = frameFrom[k] + (frameTo[k] - frameFrom[k]) * fe; });
         if (frameT === 1) frameNow = { x: frameTo.x, y: frameTo.y, w: frameTo.w, h: frameTo.h, m: frameTo.m };
-        var cw = canvas.clientWidth, ch = canvas.clientHeight;
-        if (cw && ch) placeCamera(cw, ch);
+        if (fittedWidth && fittedHeight) placeCamera(fittedWidth, fittedHeight);
       }
-      // card: fades the ground and glow to new colours over about a second
-      if (glowT < 1) {
-        glowT = Math.min(1, glowT + dt * 1.2);
-        var e = glowT * glowT * (3 - 2 * glowT);
-        var lerp = function (a, b) { return a.map(function (v, i) { return Math.round(v + (b[i] - v) * e); }); };
-        glowNow.ground = lerp(glowFrom.ground, glowTo.ground); glowNow.glow = lerp(glowFrom.glow, glowTo.glow);
-        paintGlow(glowTex.image.getContext('2d'), 1024, glowNow.ground, glowNow.glow); glowTex.needsUpdate = true;
-        if (opts.onColor) opts.onColor(glowNow.ground);
-      }
-      if (!dragging) {
+      if (tape.visible && !dragging) {
         rotY += velY; rotX += velX; velY *= 0.94; velX *= 0.9;
+        if (Math.abs(velX) < 0.0001) velX = 0;
+        if (Math.abs(velY) < 0.0001) velY = 0;
         // left alone, the cassette comes back level and sways slowly
         var idle = performance.now() - touched > 2500;
         // card (v11.5): in the Tape Recorder deck the cassette faces straight out of its window and goes back there
-        if (deckPose) { if (performance.now() - touched > 1200) { rotX += (0 - rotX) * 0.08; rotY += (0 - rotY) * 0.08; } }
-        else if (idle && !still) { rotX += (-0.14 - rotX) * 0.02; rotY += (0.32 * Math.cos(t * 0.3) - rotY) * 0.004; }
+        // Keep the original 60 Hz easing time independent of the refresh rate.
+        var steps = dt * 60;
+        if (deckPose && !still && performance.now() - touched > 1200) {
+          var settle = Math.pow(0.92, steps);
+          rotX *= settle; rotY *= settle;
+        } else if (!deckPose && idle && !still && playTarget) {
+          rotX += (-0.14 - rotX) * (1 - Math.pow(0.98, steps));
+          rotY += (0.32 * Math.cos(t * 0.3) - rotY) * (1 - Math.pow(0.996, steps));
+        }
       }
       rotX = Math.max(-1.2, Math.min(1.2, rotX));
       tape.rotation.set(rotX, rotY, 0);
-      tape.position.y = still || deckPose ? 0 : Math.sin(t * 0.8) * 0.05;
+      if (still || deckPose) tape.position.y = 0;
+      else if (play > 0) tape.position.y = Math.sin(t * 0.8) * 0.05;
       renderer.render(scene, camera);
-      raf = requestAnimationFrame(frame);
+      const moving = tape.visible && (dragging || velX !== 0 || velY !== 0 ||
+        (deckPose && !still && Math.abs(rotX) + Math.abs(rotY) > 0.002) || (!still && (play > 0 || winding)));
+      raf = active && (moving || frameT < 1) ? requestAnimationFrame(frame) : 0;
     }
 
     // controls for the card: start and stop the loop, refit, and free the GPU memory
@@ -2111,14 +2414,16 @@
         if (frameTo && ['x', 'y', 'w', 'h', 'm'].every(function (k) { return Math.abs(frameTo[k] - to[k]) < 0.001; })) return;
         frameFrom = { x: frameNow.x, y: frameNow.y, w: frameNow.w, h: frameNow.h, m: frameNow.m }; frameTo = to;
         frameT = instant || still ? 0.999 : 0;
+        wake();
       },
-      // card (v9): shows or hides the cassette itself (the ground and glow stay)
-      setTapeVisible: function (on) { tape.visible = !!on; },
-      // card (v11.5): the Tape Recorder deck: no ground or glow (the deck shows through), the cassette faces front
-      setDeck: function (on) { deckPose = !!on; glow.visible = !on; },
+      // Shows or hides the cassette.
+      setTapeVisible: function (on) { if (tape.visible !== !!on) { tape.visible = !!on; wake(); } },
+      // The Tape Recorder deck holds the cassette facing front.
+      setDeck: function (on) { deckPose = !!on; if (deckPose && still) rotX = rotY = 0; wake(); },
+      setStill: setStill,
       // card (v11.7a): a sideways drag that reached the page over the canvas (phone) turns the cassette
       spinStart: function (x) { dragging = true; lastX = x; velX = velY = 0; },
-      spinMove: function (x) { if (!dragging) return; velY = (x - lastX) * 0.008; rotY += velY; lastX = x; touched = performance.now(); },
+      spinMove: function (x) { if (!dragging) return; velY = (x - lastX) * 0.008; rotY += velY; lastX = x; touched = performance.now(); wake(); },
       spinEnd: function () { drop(); },
       // card: for debugging, how fast the tape runs (0-1), the target, and how far it has played
       state: function () { return { play: play, playTarget: playTarget, p: p, goal: track ? trackP() : null, track: track, leftAngle: left.spin.rotation.z }; },
@@ -2129,30 +2434,26 @@
           labelWords[i] = words;
           drawPaper(sides[i].image.getContext('2d'), 2048, 356, words);
           sides[i].needsUpdate = true;
+          wake();
         });
-      },
-      // card: fades the ground and glow to new colours ([r,g,b] each); null for either goes back to the pen's own
-      setGlow: function (ground, glowC) {
-        var to = { ground: ground || GROUND, glow: glowC || GLOW };
-        if (glowTo && to.ground.join() === glowTo.ground.join() && to.glow.join() === glowTo.glow.join()) return;
-        glowFrom = { ground: glowNow.ground.slice(), glow: glowNow.glow.slice() }; glowTo = to; glowT = still ? 0.999 : 0;
       },
       // card: the track to follow, { pos, dur, playing } in seconds, or null to run on the pen's own loop
       setTrack: function (tr) {
         if (tr && tr.dur > 0 && tr.pos != null) { track = { pos: tr.pos, dur: Math.max(tr.dur, 1), playing: !!tr.playing, at: performance.now() }; }
         else track = null;
+        if (tape.visible && track && !still && (track.playing || Math.abs(trackP() - p) > 0.0001)) wake();
       },
       // card: true runs the tape (the player is playing), false eases it to a stop
-      setPlaying: function (on) { playTarget = on ? 1 : 0; if (still) play = playTarget; },
-      start: function () { if (!raf) { clock.getDelta(); raf = requestAnimationFrame(frame); } },
-      stop: function () { if (raf) cancelAnimationFrame(raf); raf = 0; },
+      setPlaying: function (on) { playTarget = on ? 1 : 0; if (still) play = playTarget; wake(); },
+      start: function () { if (!active) { active = true; wake(); } },
+      stop: stop,
       dispose: function () {
-        if (raf) cancelAnimationFrame(raf); raf = 0;
+        stop();
         scene.traverse(function (o) {
           if (o.geometry) o.geometry.dispose();
           var m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach(function (x) { if (x.map) x.map.dispose(); x.dispose(); });
         });
-        if (scene.environment) scene.environment.dispose();
+        roomTarget.dispose();
         renderer.dispose();
       }
     };
@@ -2168,12 +2469,19 @@
       this._config = { ...DEFAULTS };
       this._tape = null;
       this._building = false;
-      this._visible = true;
+      this._visible = false; // Wait for the first intersection before starting graphics.
       this._panel = false;
       this._onResize = () => this._fit();
-      this._onVis = () => this._run();
-      this._onPlayer = () => this._syncPlayer();
+      this._onVis = () => {
+        if (document.visibilityState === 'hidden') {
+          this._cancelDrag?.();
+          if (this._transport) this._transport.retry = false;
+        }
+        this._run();
+      };
       this._playTimer = null;
+      this._motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      this._onMotionChange = () => { this._tape?.setStill(this._motion.matches); this._deckRun(); this._tnRun(); };
       this._coverId = 'cassette-3d-' + Math.random().toString(36).slice(2);
       this._covering = false;
       this._artUrl = undefined;
@@ -2184,19 +2492,19 @@
       const $ = (s) => this.shadowRoot.querySelector(s);
       this._els = { card: $('ha-card'), canvas: $('#tape'), cta: $('.cta'), btn: $('#make'), lab: $('#make .lab'), foot: $('.foot'),
         ctl: $('.ctl'), play: $('.ctl .pp'), prev: $('.ctl .pv'), next: $('.ctl .nx'), shuf: $('.ctl .sh'), rep: $('.ctl .rp'),
-        npArt: $('.np .art img'), npTitle: $('.np .ti'), npArtist: $('.np .ar'), npQ: $('.np .q'), lyr: $('.lyr'),
+        npCover: $('.np .art'), npArt: $('.np .art img'), npSticker: $('.np .quality-sticker'), formatStickers: this.shadowRoot.querySelectorAll('.quality-sticker'), sleeve: $('.album-sleeve'), pgSleeve: $('.pgsleeve'), npTitle: $('.np .ti'), npArtist: $('.np .ar'), npQ: $('.np .q'), lyr: $('.lyr'),
         // v9: progress bar, right-hand buttons, queue panel, lyrics view
         prog: $('.prog'), bar: $('.prog .bar'), tcur: $('.prog .cur'), ttot: $('.prog .tot'),
         ext: $('.ext'), mic: $('.ext .mic'), qbtn: $('.ext .qb'), fs: $('.ext .fsb'), vol: $('.ext .vol'), vbtn: $('.ext .vb'), vbar: $('.ext .vbar'),
-        qp: $('.qp.qu'), qhead: $('.qu .qh'), qx: $('.qu .qx'), qlist: $('.qu .ql'), qdim: $('.qdim'), tabs: [...this.shadowRoot.querySelectorAll('.qu .tab')],
+        qp: $('.qp.qu'), qhead: $('.qu .qh'), qresize: $('.qu .qresize'), qx: $('.qu .qx'), qlist: $('.qu .ql'), qdim: $('.qdim'), tabs: [...this.shadowRoot.querySelectorAll('.qu .tab')],
         lyv: $('.lyv'), lyvScroll: $('.lyv .sc'), lyvLines: $('.lyv .lines'),
         // v9 Connect: the button, its panel, and the "Playing on …" line in the now-playing row
         cbtn: $('.ext .cb'), tip: $('.tip'),
         // v11 phone layout: top bar, menu, full-screen exit, queue header + mini player, Connect volume footer
         np: $('.np'), shr: $('.np .shr'), micTxt: $('.ext .mic .plt'), cbTxt: $('.ext .cb .cbt'), top: $('.top'), tdn: $('.top .tdn'), t1: $('.top .t1'), t2: $('.top .t2'), more: $('.top .more'), menu: $('.menu'), fsx: $('.fsx'),
-        qdn: $('.qu .qdn'), qt1: $('.qu .qt1'), qt2: $('.qu .qt2'), qclr: $('.qu .qclr'),
+        qt1: $('.qu .qt1'), qclr: $('.qu .qclr'),
         qmini: $('.qmini'), mArt: $('.qmini .art img'), mTi: $('.qmini .ti'), mPrev: $('.qmini .mpv'), mPlay: $('.qmini .mpp'), mNext: $('.qmini .mnx'), mBar: $('.qmini .mbar'),
-        cvs: $('.cfoot .cvs'), pct: $('.cfoot .pct'), ctitle: $('.cp .ttl'), cp: $('.cp'), chead: $('.cp .qh'), cx: $('.cp .qx'), clist: $('.cp .ql'), npDev: $('.np .dev'),
+        cvs: $('.cfoot .cvs'), pct: $('.cfoot .pct'), ctitle: $('.cp .ttl'), cp: $('.cp'), chead: $('.cp .qh'), cx: $('.cp .qx'), clist: $('.cp .ql'), npDev: $('.np .dev'), npDevText: $('.np .dev .dev-text'), npDevSource: $('.np .dev .dev-source'),
         // v11.4: one-line phone lyrics, the expand button, and the full-screen lyrics sheet
         lyOne: $('.lyv .one'), lyx: $('.lyv .lyx'), lyf: $('.lyf'), lfdn: $('.lyf .lfdn'), lft1: $('.lyf .lft b'), lft2: $('.lyf .lft span'),
         lfsc: $('.lyf .lfsc'), lfl: $('.lyf .lfl'), lfp: $('.lyf .lfp'), lfbar: $('.lyf .lfp .bar'), lfcur: $('.lyf .lfp .cur'), lfrem: $('.lyf .lfp .tot'),
@@ -2206,8 +2514,8 @@
         pgd: $('.pgd'), pgdN: $('.pgd .pgdt b'), pgdS: $('.pgd .pgdt span'),
         // v11.9: the phone home screen (Music Assistant)
         lk: $('.np .lk'), toast: $('.toast'), // v11.12: like button and the little message under it
-        home: $('.home'), hmG: $('.home .hmg'), hmP: $('.home .hmp'), hmPT: $('.home .hmp span'), hmB: $('.home .hmb'),
-        hmM: $('.hmmini'), hmMI: $('.hmmini img'), hmMT: $('.hmmini .hmmt b'), hmMA: $('.hmmini .hmmt span'), hmMP: $('.hmmini .hmmpp'),
+        home: $('.home'), hmNow: $('.home .hmnow'), hmG: $('.home .hmg'), hmP: $('.home .hmp'), hmPT: $('.home .hmp span'), hmB: $('.home .hmb'),
+        hmM: $('.hmmini'), hmMI: $('.hmmini img'), hmMT: $('.hmmini .hmmt b'), hmMA: $('.hmmini .hmmt-detail > span'), hmBar: $('.hmmini .hmmini-progress'), hmMP: $('.hmmini .hmmpp'),
         // v11.5: the Tape Recorder deck (front layer .dk, window .dkb .dk-win)
         dk: $('.dk'), dkWin: $('.dkb .dk-win'), dkSlot: $('.dk-slot'), dkMore: $('.dk-more'), dkExit: $('.dk-exit'), dkDev: $('.dk-top .dk-dev'), dkDevT: $('.dk-top .dk-devt'),
         dkNdl: [...this.shadowRoot.querySelectorAll('.dk-vu .ndl')], dkRows: [...this.shadowRoot.querySelectorAll('.dk-row')].map((r) => [...r.children]),
@@ -2218,7 +2526,9 @@
         dkLti: $('.dk-lti'), dkLar: $('.dk-lar'), dkLtm: $('.dk-ltm'),
         dkMic: $('.dk-mic'), dkQ: $('.dk-q'), dkC: $('.dk-c'), dkVol: $('.dk-vol'), dkVb: $('.dk-vb'), dkVbar: $('.dk-vbar'),
         // v11.16: the turntable and the desktop ⋯ button
-        dmore: $('.dmore'), tn: $('.tn'), tnBox: $('.tn-box'), tnPlat: $('.tn-plat'), tnRec: $('.tn-rec'), tnSheen: $('.tn-sheen'), tnArm: $('.tn-arm'), tnArms: $('.tn-arms'),
+        dmore: $('.dmore'), tn: $('.tn'), tnBox: $('.tn-box'), tnPlat: $('.tn-plat'), tnRec: $('.tn-rec'), tnSheen: $('.tn-sheen'), tnArm: $('.tn-arm'), tnArms: $('.tn-shadow-pose'),
+        cd: $('.cd-player'), cdBox: $('.cd-box'), cdTitle: $('.cd-title'), cdArtist: $('.cd-artist'),
+        cdNumber: $('.cd-number'), cdArt: $('.cd-art'),
         tnGrab: $('.tn-grab'), tnHit: $('.tn-hit'), tnLt: $('.tn-lt'), tnLa: $('.tn-la'), tnLs: $('.tn-ls'), tnPw: $('.tn-pw'), tnSs: $('.tn-ss'),
         tnSp: [...this.shadowRoot.querySelectorAll('.tn-sp')], tnFd: $('.tn-fd'), tnBub: $('.tn-bub') };
       this._view = 'cassette'; // the view attribute is set on first connect (a constructor may not add attributes)
@@ -2228,30 +2538,42 @@
       this._input = 'touch'; // last way the controls were brought up: 'mouse' or 'touch'
       this._bindButton();
       this._bindControls();
+      this._bindTransport();
       this._bindExtras();
       this._bindTips();
       this._bindPhone();
       this._bindDeck(); // v11.5: Tape Recorder deck
       this._bindTn(); // v11.16: Turntable
+      this._bindCd();
       this._bindPg(); // v11.7: the page under the phone player
       this._bindHome(); // v11.9: the phone home screen
+      this._bindDesktopArtistBio();
       this._els.lk.addEventListener('click', (e) => { e.stopPropagation(); this._like(); }); // v11.12
     }
 
     // Builds the scene the first time, then keeps it running only while visible.
     connectedCallback() {
       document.addEventListener('visibilitychange', this._onVis);
-      this._ro = new ResizeObserver(() => { if (this._tape) this._tape.fit(); this._placeLyrics(); this._arrange(); this._fitMq(); });
+      this._motion.addEventListener?.('change', this._onMotionChange);
+      this._ro = new ResizeObserver(() => {
+        if (this._tapeRunning) this._tape.fit();
+        this._placeLyrics(); this._arrange(); this._fitMq();
+        if (this.hasAttribute('home')) this._els.hmB.querySelectorAll('.hmrow').forEach((shelf) => {
+          shelf.dispatchEvent(new Event('shelf-resize'));
+        });
+      });
       this._ro.observe(this._els.card);
-      this._ro.observe(this._els.ctl);
+      this._ro.observe(this._els.ctl, { box: 'border-box' });
       this._ro.observe(this._els.dkSlot); // v11.5: the deck's window changes size (fonts, full screen)
-      this._io = new IntersectionObserver((e) => { this._visible = e[0].isIntersecting; this._run(); });
+      this._io = new IntersectionObserver((entries) => { this._visible = entries[entries.length - 1].isIntersecting; this._run(); });
       this._io.observe(this);
+      this._sleeveObserver = new IntersectionObserver(([entry]) => {
+        this._phoneSleeveVisible = entry.isIntersecting;
+        if (entry.isIntersecting) this._paintPhoneAlbumSleeve(this._src());
+      }, { root: this._els.pg });
+      this._sleeveObserver.observe(this._els.pgSleeve);
+      loadCardFonts();
       this._applyPanel();
-      window.addEventListener('pocket-media-changed', this._onPlayer);
-      window.addEventListener('m3-np-core-ready', this._onPlayer);
-      window.addEventListener('cassette-3d-sources', this._onPlayer);
-      this._playTimer = setInterval(this._onPlayer, 1000);
       if (this._ctlMode() === 'always') this._showControls();
       if (!this.hasAttribute('view')) this._setView(this._view);
       this._paintFs();
@@ -2259,21 +2581,39 @@
       document.addEventListener('fullscreenchange', this._onFsChange);
       document.addEventListener('webkitfullscreenchange', this._onFsChange);
       if (this.hasAttribute('deck')) this._deckRun(); // v11.5
-      this._build();
+      this._run();
     }
 
     // Stops the loop and the observers when the card leaves the page; the scene is kept.
     disconnectedCallback() {
+      this._visible = false;
+      this._buildFailed = false;
+      this._finishTransport();
+      this._clearMediaSession();
+      this._cancelDrag?.();
+      this._sample = null;
+      this._resumeAt = null;
+      clearTimeout(this._holdT);
+      this._holdT = null;
       document.removeEventListener('visibilitychange', this._onVis);
+      this._motion.removeEventListener?.('change', this._onMotionChange);
       window.removeEventListener('resize', this._onResize);
       if (this._ro) this._ro.disconnect();
       if (this._io) this._io.disconnect();
-      window.removeEventListener('pocket-media-changed', this._onPlayer);
-      window.removeEventListener('m3-np-core-ready', this._onPlayer);
-      window.removeEventListener('cassette-3d-sources', this._onPlayer);
+      this._sleeveObserver?.disconnect();
+      this._phoneSleeveVisible = false;
+      this._phoneSleeveKey = null;
       this._cover(false);
       if (this._playTimer) clearInterval(this._playTimer);
       this._playTimer = null;
+      if (this._playerRaf) cancelAnimationFrame(this._playerRaf);
+      this._playerRaf = 0;
+      this._renderedState = null;
+      clearTimeout(this._cdCoverTimer);
+      clearTimeout(this._cdVolumeTimer);
+      this._cdVolumeTimer = null;
+      this._els.cd.classList.remove('cover-preview');
+      this._cdPlayingTrack = null;
       clearTimeout(this._hideTimer);
       if (this._ctlMode() !== 'always') this._els.ctl.classList.remove('show');
       if (this._lyrTimer) clearInterval(this._lyrTimer);
@@ -2285,16 +2625,25 @@
       document.removeEventListener('fullscreenchange', this._onFsChange);
       document.removeEventListener('webkitfullscreenchange', this._onFsChange);
       if (this._fs === 'page') this._exitFs(); // never leave Home Assistant's header hidden
-      this._progOn(false);
-      if (this._tape) this._tape.stop();
+      this._progOn();
+      this._playRequest = null;
+      this._finishHomePlayback();
+      const dismiss = this._phoneDismiss;
+      this._phoneDismiss = null;
+      dismiss?.forEach((animation) => animation.cancel());
+      this._closeDesktopArtistBio();
+      this._closeHomeBrowse();
+      this._run();
     }
 
     // Reads the YAML config and applies it; the labels are redrawn in place.
     setConfig(config) {
+      this._finishTransport();
       const c = { ...DEFAULTS, ...(config || {}) };
-      if (['auto', 'entity', 'ipod', 'webamp', 'always'].indexOf(c.source) < 0) c.source = 'auto';
+      if (['auto', 'entity', 'always'].indexOf(c.source) < 0) c.source = 'auto';
       this._auto = null;
       this._config = c;
+      this._followFilters = null;
       this._els.lab.textContent = c.button_text;
       this._els.btn.href = c.button_url;
       this._els.cta.hidden = !c.show_button;
@@ -2312,36 +2661,80 @@
       this._syncPlayer();
     }
 
-    // Receives Home Assistant state: handed to sources that want it (the iPod), and the card looks again as soon as
-    // the followed media player changes (between the once-a-second checks).
+    // Compare the latest update with what actually reached the screen. Several HA events
+    // can arrive in a single frame, including a track change followed by a volume report.
     set hass(h) {
       this._hass = h;
-      SOURCES.list.forEach((x) => { if (x.onHass) safe(() => x.onHass(h)); });
-      const id = this._entityId(), st = id && h && h.states[id];
-      if (st !== this._entSeen) { this._entSeen = st; if (this._config) requestAnimationFrame(() => this._syncPlayer()); }
+      // Observe every acknowledgement, even if several updates share a frame.
+      if (this._transport) this._checkTransport();
+      if (!this._config || !this._isVisibleOnScreen() || this._playerRaf) return;
+      const id = this._entityId();
+      if (id === this._observedId && h?.states[id] === this._renderedState) return;
+      this._playerRaf = requestAnimationFrame(() => {
+        this._playerRaf = 0;
+        if (!this._isVisibleOnScreen()) return;
+        if (this._homePlayback || this._resumeAt || !this._updatePlayerFields()) this._syncPlayer();
+      });
+    }
+
+    // Paints only what changed (position or volume) when the same player sends an update; false means a full _syncPlayer is needed.
+    _updatePlayerFields() {
+      const id = this._entityId(), st = this._hass?.states[id], previous = this._renderedState;
+      if (!id || id !== this._syncedPlayer || id !== this._observedId || !previous || st?.state !== previous.state) return false;
+      const attrs = st.attributes, old = previous.attributes;
+      if (!attrs || !old) return false;
+      let position = false, volume = false;
+      for (const key of new Set([...Object.keys(attrs), ...Object.keys(old)])) {
+        if (attrs[key] === old[key]) continue;
+        if (key === 'media_position' || key === 'media_position_updated_at') position = true;
+        else if (key === 'volume_level' || key === 'is_volume_muted') volume = true;
+        else return false;
+      }
+      const src = this._src();
+      if (src?.entity !== id || !src.hasTrack || src.playing !== this._pos?.playing) return false;
+      this._renderedState = st;
+      if (position) {
+        this._syncPlayerPosition(src);
+        if (this.hasAttribute('tn')) this._tnRun();
+        if (!src.playing) { this._paintProgress(); this._lyricTick(); }
+      }
+      if (volume) {
+        this._paintVolume(src);
+        if (this.hasAttribute('tn')) this._paintTnVolume(src);
+      }
+      return true;
     }
 
     // Calls a media_player action on a player (the followed one when no id is given).
-    _call(service, data, id) {
+    _call(service, data, id, onError) {
       if (!this._hass) return;
       id = id || this._entityId();
       if (!id) return;
       this._hass.callService('media_player', service, { entity_id: id, ...(data || {}) })
-        .catch((e) => console.warn('[cassette-3d-card]', service, 'failed on', id, e));
+        .catch((e) => {
+          console.warn('[cassette-3d-card]', service, 'failed on', id, e);
+          onError?.();
+        });
     }
 
     // Players the card may follow on its own (no entity set): every media player that is there and not hidden, minus
     // browser tabs and TV remotes (CONNECT_SKIP) and connect_exclude. Unlike Connect's list, duplicates such as
     // Music Assistant's _2 players count, since the one playing may be either.
+    _canFollow(id) {
+      const st = this._hass.states[id];
+      if (!st || st.state === 'unavailable' || st.state === 'unknown') return false;
+      if (!this._followFilters) {
+        const list = (v) => new Set([].concat(v || []).map(String));
+        this._followFilters = { ex: list(this._config.connect_exclude), inc: list(this._config.connect_include) };
+      }
+      const { inc, ex } = this._followFilters;
+      const reg = this._hass.entities?.[id];
+      return inc.has(id) || !(ex.has(id) || reg?.hidden || CONNECT_SKIP.has(reg?.platform || ''));
+    }
+
+    // Every media player the card may follow on its own (see _canFollow).
     _followable() {
-      const S = this._hass.states, R = this._hass.entities || {};
-      const list = (v) => new Set([].concat(v || []).map(String));
-      const ex = list(this._config.connect_exclude), inc = list(this._config.connect_include);
-      return Object.keys(S).filter((id) => {
-        if (!id.startsWith('media_player.') || S[id].state === 'unavailable' || S[id].state === 'unknown') return false;
-        const reg = R[id] || {};
-        return inc.has(id) || !(ex.has(id) || reg.hidden || CONNECT_SKIP.has(reg.platform || ''));
-      });
+      return playerIds(this._hass.states).filter((id) => this._canFollow(id));
     }
 
     // The media player the card follows: the one picked in Connect, else config entity, else (no entity set) the
@@ -2356,9 +2749,10 @@
       if (this._picked === undefined) { try { this._picked = localStorage.getItem(FOLLOW_KEY) || null; } catch (e) { this._picked = null; } }
       if (live(this._picked)) { this._entExplicit = true; return this._picked; }
       if (this._config.entity) { this._entExplicit = true; return this._config.entity; }
+      // The active auto-selected player is sticky. Unrelated sensor updates need no discovery.
+      if (this._auto && S[this._auto]?.state === 'playing' && this._canFollow(this._auto)) return this._auto;
       const ids = this._followable();
       const playing = ids.filter((id) => S[id].state === 'playing');
-      if (this._auto && playing.indexOf(this._auto) >= 0) return this._auto;
       if (playing.length) {
         playing.sort((x, y) => Date.parse(S[y].last_changed || 0) - Date.parse(S[x].last_changed || 0));
         return (this._auto = playing[0]);
@@ -2398,48 +2792,117 @@
     }
 
     // The cover art link for the followed song ('' if none), from its source.
+    _coverKey(src) {
+      if (!src?.hasTrack) return null;
+      const attrs = this._hass?.states[src.entity]?.attributes;
+      return JSON.stringify([src.entity, src.title, src.artist, src.album, attrs?.media_content_id]);
+    }
+
+    // The cover link for the followed song ('' if none); Home Assistant's shared proxy link gets a per-song cache key so an old cover is not reused.
     _artFor(src) {
       const S = src && srcOf(src.key);
-      return (S && S.art && safe(() => S.art(this, src))) || '';
+      const url = (S && S.art && safe(() => S.art(this, src))) || '';
+      // HA can reuse one player proxy for multiple covers. Leave external and signed URLs intact.
+      if (!src?.hasTrack || !url.startsWith('/api/media_player_proxy/') || /[?&]authSig=/.test(url)) return url;
+      const key = this._coverKey(src), cached = this._proxyArt;
+      // A fetch during buffering can still return the preceding track's pixels.
+      if (cached?.key !== key || cached.raw !== url || (cached.buffering && src.playing)) {
+        const sep = url.includes('?') ? '&' : '?';
+        const buffering = this._hass.states[src.entity].state === 'buffering';
+        const revision = (cached?.revision || 0) + 1;
+        this._proxyArt = { key, raw: url, revision, buffering, url: url + sep + 'c3d=' + Date.now() + '-' + revision };
+      }
+      return this._proxyArt.url;
     }
 
-    // Fades the background to the cover's colours (dark ground, glow in its hue), or back to violet without a cover.
+    // The solid player background follows the artwork independently of playback state.
     _syncArt(src) {
-      if (!this._tape) return;
-      const url = this._config.color_from_art === false ? '' : this._artFor(src);
+      const followArt = this._config.color_from_art !== false;
+      const track = this._coverKey(src);
+      const art = followArt ? this._artFor(src) : '';
+      const url = art || (followArt && track && track === this._backgroundTrack ? this._artUrl : '') || '';
+      this._backgroundTrack = track;
       if (url === this._artUrl) return;
       this._artUrl = url;
-      const C = engine();
-      if (!url) { this._tape.setGlow(null, null); this._lyfColour(null); return; }
-      C.paletteFrom(url).then((pal) => {
-        if (this._artUrl !== url || !this._tape) return;
-        this._lyfColour(pal && pal.hi); // v11.4: the full-screen lyrics colour
-        if (!pal) { this._tape.setGlow(null, null); return; }
-        const [h, sat] = rgbToHsl(pal.hi);
-        // the pen's violet is about 76% saturated at 53% lightness on a 7% ground; keep that, in the cover's hue.
-        // A grey cover (little colour) stays grey rather than picking a random hue.
-        const strength = Math.min(1, sat / 0.25);
-        this._tape.setGlow(hslToRgb(h, 0.2 * strength, 0.075), hslToRgb(h, 0.76 * strength, 0.53));
-      });
+      const apply = (pal) => {
+        if (this._artUrl !== url) return;
+        this._lyfColour(pal?.hi);
+        const [hue, saturation] = pal ? rgbToHsl(pal.hi) : [0, 0];
+        const rgb = pal ? hslToRgb(hue, Math.min(.35, saturation), .13) : [18, 16, 22];
+        this._els.card.style.backgroundColor = `rgb(${rgb.join(',')})`;
+        this.style.setProperty('--c3d-bgc', `rgb(${rgb.join(',')})`);
+        if (this._fs === 'page') this._themeColor(true);
+      };
+      if (url) engine().paletteFrom(url).then(apply);
+      else apply(null);
     }
 
-    // Matches the tape and labels to the player (checked every second and on iPod changes).
+    // A timestamp-less player can repeat the same sample across unrelated HA updates.
+    // Anchor it once, then advance it only while playing, without accumulating drift.
+    _readPlayer() {
+      const src = readEntity(this._hass, this._entityId());
+      const a = this._hass?.states[src?.entity]?.attributes;
+      if (!src?.hasTrack || src.pos == null || Number.isFinite(Date.parse(a?.media_position_updated_at))) {
+        this._sample = null;
+        return src;
+      }
+      const key = JSON.stringify([src.entity, src.title, src.artist, src.album, a.media_content_id, a.media_track]);
+      const now = performance.now(), last = this._sample;
+      const same = last?.key === key && last.raw === src.pos;
+      const pos = same ? last.pos + (last.playing ? (now - last.at) / 1000 : 0) : src.pos;
+      if (!same || last.playing !== src.playing) {
+        this._sample = { key, entity: src.entity, raw: src.pos, pos, at: now, playing: src.playing };
+      }
+      src.pos = src.dur > 0 ? Math.min(src.dur, pos) : pos;
+      return src;
+    }
+
+    // Stores the song position for the progress bar, lyrics and tape, and moves the tape to it.
+    _syncPlayerPosition(src) {
+      const now = performance.now();
+      this._pos = src?.hasTrack ? { pos: src.pos, dur: src.dur, at: now, playing: src.playing } : null;
+      if (this._lyrPos && this._pos) this._lyrPos = { pos: src.pos, at: now, playing: src.playing };
+      if (this._tapeRunning && !this._cue) {
+        this._tape.setStill(this._motion.matches);
+        this._tape.setTrack(this._trackInfo(src));
+      }
+    }
+
+    // State changes drive the UI. Polling still handles delayed Home transitions and background maintenance.
+    _pollPlayer() {
+      if (this._homePlayback || this._resumeAt || (this._homeSince && !this.hasAttribute('home')) ||
+          Date.now() - this._lastPlayerSync >= 5000) this._syncPlayer();
+      else if ((this.hasAttribute('phone') || this.hasAttribute('land')) && this._phoneBottom()) this._arrange();
+    }
+
+    // Matches everything to the player (checked every second, and when Home Assistant reports a change): controls, lyrics, panels, themes, home screen, like, Jump back in, lock-screen controls.
     _syncPlayer() {
+      if (this._transport) this._checkTransport();
+      this._lastPlayerSync = Date.now();
       if ((this.hasAttribute('phone') || this.hasAttribute('land')) && this._phoneBottom()) requestAnimationFrame(() => this._arrange()); // v11: M3 Control Strip came or went
       const src = this._src();
-      // v9: song position for the progress bar, Recently played, and the queue panel when it is open
-      this._pos = src && src.hasTrack ? { pos: src.pos, dur: src.dur, at: performance.now(), playing: src.playing } : null;
+      this._syncedPlayer = src?.entity;
+      this._observedId = this._entityId();
+      this._renderedState = this._hass?.states[this._observedId];
+      this._syncPlayerPosition(src);
       this._canSeek = !!(src && src.hasTrack && src.dur > 0 && (!src.caps || src.caps.seek !== false));
+      this._syncArt(src);
+      this._syncCurrentTrackMarkers(src);
+      if (this._els.sleeve.open && src?.hasTrack) this._openAlbumSleeve(src);
       this._noteRecent(src);
       this._paintControls(src);
+      this._paintDesktopArtistBio(src);
       this._syncLyrics(src);
+      this._paintHomeNav(src);
       if (this._view === 'queue') this._renderQueue();
       if (this._view === 'connect') this._renderConnect();
       this._paintDevice(src);
-      if (this.hasAttribute('lyf')) this._paintLyf(src);
+      if (this.hasAttribute('lyf')) { this._paintLyf(src); if (!this._controlsProgress()) this._paintLyfProg(); }
       if (this.hasAttribute('deck')) this._paintDeck(src); // v11.5
-      if ((this._themeName() === 'turntable') !== this.hasAttribute('tn')) this._arrange(); // v11.16: theme changed elsewhere (another card, the option)
+      const theme = this._themeName();
+      if ((theme === 'turntable') !== this.hasAttribute('tn') || (theme === 'cd_player') !== this.hasAttribute('cd-player')) this._arrange();
       if (this.hasAttribute('tn')) this._paintTn(src); // v11.16
+      if (this.hasAttribute('cd-player')) this._paintCd(src);
       if (this._pgOn()) { this._renderPgLyr(); this._paintPg(src); } // v11.7: the cards under the player
       this._paintHome(src); // v11.9: the home screen when nothing plays (phone, Music Assistant)
       this._paintLike(src); // v11.12: the heart next to the song
@@ -2450,17 +2913,102 @@
       if (key !== this._labelKey) {
         this._labelKey = key;
         this._els.canvas.setAttribute('aria-label', `A clear cassette tape in 3D with a paper label on each side. One says ${labels[0].replace(/^\n/, '').replace('\n', ' - ')} and the other says ${labels[1].replace(/^\n/, '').replace('\n', ' - ')}, in handwriting. The two reels turn while music plays. Drag the cassette, or press the arrow keys, to turn it.`);
-        if (this._tape) this._tape.setLabels(labels[0], labels[1]);
+        if (this._tapeRunning) this._tape.setLabels(labels[0], labels[1]);
       }
-      if (!this._tape) return;
-      if (!this._cue) this._tape.setTrack(this._trackInfo(src)); // v11.5: REW / FF held winds the tape itself
-      this._syncArt(src);
+      this._syncMediaSession(src);
+      this._progOn();
+      if (this.hasAttribute('deck')) this._deckRun();
       const on = isPlaying(this._config.source, src);
       if (on === this._lastPlaying) return;
       this._lastPlaying = on;
-      this._tape.setPlaying(on);
+      if (this._tapeRunning) this._tape.setPlaying(on);
       // auto mode: controls held up while paused start their fade once music plays
       if (on && this._els.ctl.classList.contains('show')) this._armHide();
+    }
+
+    // Removes this card's song and buttons from the browser's media controls (lock screen, media keys) if this card owns them.
+    _clearMediaSession() {
+      clearTimeout(this._mediaSessionRetry);
+      if (mediaSessionOwner !== this) return;
+      mediaSessionOwner = null;
+      this._mediaSessionKey = null;
+      const session = navigator.mediaSession;
+      if (session.metadata !== this._mediaSessionMetadata) return;
+      for (const action of MEDIA_SESSION_ACTIONS) safe(() => session.setActionHandler(action, null));
+      session.metadata = null;
+      session.playbackState = 'none';
+    }
+
+    // Only the local Browser Mod player may delegate skips to its active MA queue.
+    _skipTarget(player, direction) {
+      if (player.caps?.[direction]) return player;
+      const browser = thisBrowser(this._hass);
+      if (!browser?.ma || player.entity !== browser.id || !player.title ||
+          maQueuePlayer(this._hass, player.entity) !== browser.ma) return null;
+      const queue = readEntity(this._hass, browser.ma);
+      return queue?.caps[direction] && queue.title === player.title &&
+        (!player.artist || !queue.artist || player.artist === queue.artist) ? queue : null;
+    }
+
+    // Shows the followed song in the browser's media controls (lock screen, media keys) and wires play, pause, previous and next to the card.
+    _syncMediaSession(src) {
+      const session = navigator.mediaSession;
+      if (!session || typeof MediaMetadata !== 'function') return;
+      if ((!src?.hasTrack && !src?.playing) || !this.isConnected) {
+        this._clearMediaSession();
+        return;
+      }
+
+      const art = this._artFor(src);
+      const artworkUrl = art && safe(() => new URL(art, document.baseURI).href);
+      const state = this._canPause(src) ? 'playing' : 'paused';
+      const previous = this._skipTarget(src, 'prev'), next = this._skipTarget(src, 'next');
+      const key = JSON.stringify([src.key, src.entity, src.title, src.artist, src.album, artworkUrl, state, src.caps,
+        previous?.entity, next?.entity]);
+      if (key === this._mediaSessionKey && mediaSessionOwner &&
+          (mediaSessionOwner !== this || session.metadata === this._mediaSessionMetadata)) return;
+
+      const metadata = safe(() => new MediaMetadata({
+        title: src.title, artist: src.artist, album: src.album,
+        artwork: artworkUrl ? [{ src: artworkUrl }] : [],
+      }));
+      if (!metadata) return;
+      this._mediaSessionKey = key;
+      mediaSessionOwner = this;
+      this._mediaSessionMetadata = metadata;
+      session.metadata = metadata;
+      const current = () => {
+        if (mediaSessionOwner !== this || session.metadata !== metadata || !this.isConnected) return null;
+        const player = this._src();
+        return player?.key === src.key && player?.entity === src.entity ? player : null;
+      };
+      const skip = (direction) => {
+        const player = current();
+        const target = player && this._skipTarget(player, direction);
+        if (target) this._control(direction, target);
+      };
+      const handlers = {
+        play: src.caps?.play === false ? null : () => {
+          const player = current();
+          if (player && !this._canPause(player)) this._control('play', player, true);
+        },
+        pause: src.caps?.play === false ? null : () => {
+          const player = current();
+          if (this._canPause(player)) this._control('play', player, false);
+        },
+        previoustrack: previous ? () => skip('prev') : null,
+        nexttrack: next ? () => skip('next') : null,
+      };
+      const register = () => {
+        if (mediaSessionOwner !== this || session.metadata !== metadata || !current()) return;
+        for (const action of ['seekbackward', 'seekforward']) safe(() => session.setActionHandler(action, null));
+        for (const action of MEDIA_SESSION_ACTIONS) safe(() => session.setActionHandler(action, handlers[action]));
+      };
+      session.playbackState = state;
+      register();
+      clearTimeout(this._mediaSessionRetry);
+      // WebKit can ignore handlers registered before the underlying audio becomes active.
+      if (src.playing) this._mediaSessionRetry = setTimeout(register, 350);
     }
 
     // Tells Lovelace how many grid rows the card takes.
@@ -2508,7 +3056,7 @@
       this._covering = on;
       window.dispatchEvent(new CustomEvent('m3-desktop-cover', { detail: { id: this._coverId, on: on } }));
       // the card gets wider when the margin goes, so refit the height and the camera
-      requestAnimationFrame(() => { this._fit(); if (this._tape) this._tape.fit(); });
+      requestAnimationFrame(() => { this._fit(); if (this._tapeRunning) this._tape.fit(); });
     }
 
     // Sets the panel height to the window space below the card's top edge.
@@ -2519,41 +3067,92 @@
       this.style.setProperty('--c3d-fill-h', Math.max(0, Math.floor(window.innerHeight - top)) + 'px');
     }
 
-    // Loads three.js and builds the scene once; later calls just restart the loop.
+    // Only the cassette and Tape Recorder need WebGL. Reuse a stopped scene on return.
+    _runTape() {
+      const wanted = this._tapeVisible && this._sceneVisible();
+      if (!wanted) {
+        if (this._tapeRunning) this._tape.stop();
+        this._tapeRunning = false;
+        return;
+      }
+      if (!this._tape) { this._build(); return; }
+      if (this._tapeRunning) return;
+      const src = this._src(), labels = this._labels(src);
+      this._tape.setStill(this._motion.matches);
+      this._tape.setLabels(labels[0], labels[1]);
+      this._tape.setPlaying(isPlaying(this._config.source, src));
+      this._tape.setTrack(this._trackInfo(src));
+      this._tape.fit();
+      this._tapeRunning = true;
+      this._tape.start();
+    }
+
+    // Loads three.js and builds the 3D scene once, only when the cassette is shown on screen.
     async _build() {
-      if (this._tape) { this._tape.fit(); this._run(); return; }
-      if (this._building) return;
+      if (this._building || this._tape || this._buildFailed) return;
       this._building = true;
       try {
         const THREE = await loadDeps();
+        if (!this._tapeVisible || !this._sceneVisible()) return;
         if (!this._tape) {
           const src = this._src();
           const labels = this._labels(src);
           this._labelKey = labels.join('\n');
           this._lastPlaying = isPlaying(this._config.source, src);
-          this._tape = buildTape(THREE, this._els.canvas, { labelA: labels[0], labelB: labels[1], playing: this._lastPlaying, track: this._trackInfo(src),
-            onColor: (c) => { this._els.card.style.background = `rgb(${c.join(',')})`; this.style.setProperty('--c3d-bgc', `rgb(${c.join(',')})`); if (this._fs === 'page') this._themeColor(true); } });
-          this._artUrl = undefined;
+          this._tape = buildTape(THREE, this._els.canvas, {
+            labelA: labels[0], labelB: labels[1], playing: this._lastPlaying, track: this._trackInfo(src), motion: this._motion,
+          });
           this._syncArt(src);
-          this._els.card.style.background = 'rgb(18,16,22)'; // the pen's ground, so a framed-aside cassette shows no seam
           if (this.hasAttribute('deck')) this._tape.setDeck(true); // v11.5
           this._laidOut = false;
           this._arrange();
         }
       } catch (e) {
+        this._buildFailed = true;
         console.error('[cassette-3d-card] could not start the scene', e);
       } finally {
         this._building = false;
       }
-      this._run();
+      if (this._tape) this._runTape();
     }
 
-    // Runs the render loop only while the card is on the page, on screen, and the tab is visible.
+    // True while the card is on the page, scrolled into view, and the browser tab is visible.
+    _isVisibleOnScreen() {
+      return this.isConnected && this._visible && document.visibilityState !== 'hidden';
+    }
+
+    // True when the cassette / turntable / deck can be seen (on screen, not under the home screen, the lyrics sheet or a full phone sheet).
+    _sceneVisible() {
+      return this._isVisibleOnScreen() && !this.hasAttribute('home') && !this.hasAttribute('lyf') &&
+        !this._artScrolledOut && !(this.hasAttribute('phone') &&
+          ((this.hasAttribute('tn') && this._view === 'connect') ||
+           (this._view === 'queue' && this.hasAttribute('queue-expanded'))));
+    }
+
+    // Run the scene while it remains visible, including behind a partially open phone queue sheet.
     _run() {
-      if (!this._tape) return;
-      const go = this.isConnected && this._visible && document.visibilityState !== 'hidden';
-      if (go) { this._tape.fit(); this._tape.start(); } else this._tape.stop();
-      if (go) this._tnRun(); // v11.16
+      const visible = this._isVisibleOnScreen();
+      // Synchronize the current view before deciding whether to load WebGL.
+      if (visible && !this._playTimer) {
+        this._playTimer = setInterval(() => this._pollPlayer(), 1000);
+        this._syncPlayer();
+      } else if (!visible && this._playTimer) {
+        clearInterval(this._playTimer);
+        this._playTimer = null;
+      }
+      const sceneVisible = this._sceneVisible();
+      this._runTape();
+      this.toggleAttribute('cd-visible', sceneVisible && this.hasAttribute('cd-player'));
+      if (sceneVisible) {
+        this._tnRun();
+        this._deckRun();
+      } else {
+        if (this._tnRaf) cancelAnimationFrame(this._tnRaf);
+        if (this._dkRaf) cancelAnimationFrame(this._dkRaf);
+        this._tnRaf = this._dkRaf = 0;
+      }
+      this._progOn();
+      this._runLyricTimer();
     }
 
     // Follows the song for the lyric line: looks lyrics up on a new song, keeps the position, runs the tick.
@@ -2575,13 +3174,19 @@
         C.fetchLyrics({ title: src.title, artist: src.artist, album: src.album || '', duration: src.dur || 0 })
           .then((r) => { if (this._lyrKey === key) { this._lyr = r; this._syncPlayer(); } });
       }
-      const run = !!(this._lyr && this._lyr.status === 'synced' && src.playing && this.isConnected);
-      if (run && !this._lyrTimer) this._lyrTimer = setInterval(() => this._lyricTick(), LYRIC_TICK_MS);
-      if (!run && this._lyrTimer) { clearInterval(this._lyrTimer); this._lyrTimer = null; }
+      this._runLyricTimer();
       this._renderLyrics();
       this._renderLyf();
       this._renderPgLyr();
       this._lyricTick();
+    }
+
+    // Starts or stops the 250 ms lyric tick: only for synced lyrics, while playing and on screen.
+    _runLyricTimer() {
+      const run = this._lyr?.status === 'synced' && this._lyrPos?.playing &&
+        this._isVisibleOnScreen() && !this.hasAttribute('home');
+      if (run && !this._lyrTimer) this._lyrTimer = setInterval(() => this._lyricTick(), LYRIC_TICK_MS);
+      if (!run && this._lyrTimer) { clearInterval(this._lyrTimer); this._lyrTimer = null; }
     }
 
     // Shows the lyric for the current position (moved on since the last player read): the one line under the
@@ -2594,7 +3199,7 @@
         i = C.lyricIndex(L, pos);
       }
       if (this._view === 'lyrics') this._tickLyricsView(i);
-      if (this._view === 'lyrics' && this.hasAttribute('phone')) this._paintOne(i); // v11.4: one line on the phone
+      if (this._view === 'lyrics' && this.hasAttribute('phone') && !this._fs) this._paintOne(i);
       if (this.hasAttribute('lyf')) this._tickLyf(i);
       if (this.hasAttribute('pgdown')) this._tickPgLyr(i); // v11.7
       if (this._view !== 'cassette' || !L || !p || !C) { this._setLyric(''); return; }
@@ -2681,7 +3286,7 @@
         this._showControls('mouse');
       });
       card.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && this._ctlMode() === 'auto') this._hideControls(); });
-      [['pv', 'prev'], ['pp', 'play'], ['nx', 'next']].forEach(([cls, what]) => {
+      [['pv', 'prev'], ['nx', 'next']].forEach(([cls, what]) => {
         this._els.ctl.querySelector('.' + cls).addEventListener('click', (e) => {
           e.stopPropagation();
           this._control(what);
@@ -2699,19 +3304,20 @@
       if (this._ctlMode() === 'off') return;
       if (input) this._input = input;
       const ctl = this._els.ctl;
-      if (!ctl.classList.contains('show')) { ctl.classList.add('show'); this.setAttribute('ctl', ''); this._paintControls(); this._progOn(true); }
+      if (!ctl.classList.contains('show')) { ctl.classList.add('show'); this.setAttribute('ctl', ''); this._paintControls(); this._progOn(); }
       this._armHide();
     }
 
     // Hides the controls at once (never in always mode).
     _hideControls() {
       if (this._ctlMode() === 'always') return;
-      if (this._phoneFixed()) return; // v11: phone layout (not full screen) keeps its controls, like Spotify
+      if (this._phoneFixed() || this.hasAttribute('desktop-home-controls') || this.hasAttribute('artist-info')) return; // v11: phone layout (not full screen) keeps its controls, like Spotify
       if ((this._view === 'queue' || this._view === 'connect') && !this.hasAttribute('narrow')) return; // v9: an open panel keeps them up
       clearTimeout(this._hideTimer);
       this._els.ctl.classList.remove('show');
       this.removeAttribute('ctl');
-      this._progOn(false);
+      if (this._fs && this.hasAttribute('phone') && !this._els.menu.hidden) this._closeMenu();
+      this._progOn();
       this._tipHide();
     }
 
@@ -2726,7 +3332,8 @@
     _armHide() {
       clearTimeout(this._hideTimer);
       const mode = this._ctlMode();
-      if (mode === 'always' || mode === 'off' || this._phoneFixed()) return;
+      if (mode === 'always' || mode === 'off' || this._phoneFixed() || this.hasAttribute('desktop-home-controls') || this.hasAttribute('artist-info')) return;
+      if (this._fs && this.hasAttribute('phone') && this._view === 'lyrics') return;
       const ms = mode === 'auto' && this._input === 'mouse' ? HIDE_MOUSE_MS : HIDE_TOUCH_MS;
       this._hideTimer = setTimeout(() => {
         if (mode === 'auto' && !this._lastPlaying) return; // paused / nothing loaded: stay up
@@ -2734,41 +3341,191 @@
       }, ms);
     }
 
-    // Runs play/pause, next or previous on the player the cassette follows.
-    _control(what) {
-      const src = this._src();
-      if (what === 'play' && !(src && src.hasTrack) && this._lastSong()) { this._resumeLast(); return; } // v11.14: Jump back in
+    // A missing title alone does not mean the player is idle.
+    _canResumeLast(src) {
+      if (src?.playing || src?.hasTrack) return false;
+      const id = src?.entity || this._entityId();
+      return !id || ['off', 'idle', 'standby'].includes(this._hass?.states[id]?.state);
+    }
+
+    // Keep buffering separate from playback time. A buffering stream still offers Pause.
+    _canPause(src) {
+      return !!src && (src.playing || this._hass?.states[src.entity]?.state === 'buffering');
+    }
+
+    // Wires every play / pause button so a tap remembers what was shown and sends one confirmed play or pause (_requestTransport).
+    _bindTransport() {
+      const E = this._els;
+      const toggles = [E.play, E.mPlay, E.lfpp, E.hmMP, E.tnSs, E.tnHit];
+      this._transportButtons = toggles;
+      for (const button of toggles) {
+        // Capture what was displayed at pointer-down, before HA can repaint the button.
+        const intent = () => ({
+          entity: this._syncedPlayer,
+          play: !(button === E.tnHit ? E.tnSs : button).classList.contains('on'),
+        });
+        let press;
+        button.addEventListener('pointerdown', (e) => {
+          if (e.isPrimary && e.button === 0) press = intent();
+        });
+        button.addEventListener('pointercancel', () => { press = null; });
+        button.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const action = e.detail && press ? press : intent();
+          press = null;
+          const src = this._src();
+          if (action.entity !== src?.entity) { this._syncPlayer(); return; }
+          this._control('play', src, action.play);
+          if (button === E.play) this._armHide();
+        });
+      }
+    }
+
+    // Ends a pending play / pause: clears its timer and busy state, and shows a message if there is one.
+    _finishTransport(message) {
+      const pending = this._transport;
+      if (!pending) return;
+      this._transport = null;
+      clearTimeout(pending.timer);
+      for (const button of pending.buttons) button.removeAttribute('aria-busy');
+      if (message) this._toast(message);
+    }
+
+    // A fingerprint of the song a player reports, used to tell a confirmed play / pause from a song change.
+    _transportTrack(state) {
+      const a = state.attributes;
+      if (!a.media_content_id && !a.media_title) return null;
+      return JSON.stringify([a.media_content_id, a.media_title, a.media_artist, a.media_album_name,
+        a.media_track_number, a.queue_item_id, a.active_queue]);
+    }
+
+    // A resolved service call only acknowledges receipt. Confirm using the same HA entity.
+    _checkTransport() {
+      const p = this._transport;
+      if (!p) return;
+      const state = this._hass?.states[p.id];
+      if (!this.isConnected) return this._finishTransport();
+      if (!state || ['unknown', 'unavailable'].includes(state.state)) {
+        return this._finishTransport('Player unavailable. Check the connection.');
+      }
+      if (p.play ? state.state === 'playing' : ['paused', 'idle', 'off', 'standby'].includes(state.state)) {
+        return this._finishTransport();
+      }
+      if (this._entityId() !== p.id || this._transportTrack(state) !== p.track) return this._finishTransport();
+      if (state.state !== 'playing') p.retry = false;
+      return state;
+    }
+
+    // Sends play or pause to the followed player once (media_play / media_pause, or the toggle), unless it is already in that state.
+    _requestTransport(src, play) {
+      const id = src.entity, st = this._hass?.states[id];
+      if (this._transport || !this.isConnected || !st || id !== this._entityId()) return;
+      const active = st.state === 'playing' || st.state === 'buffering';
+      if (active === play || ['unknown', 'unavailable'].includes(st.state)) return;
+      const f = st.attributes.supported_features || 0;
+      const explicit = play ? F.PLAY : F.PAUSE;
+      const service = f & explicit ? (play ? 'media_play' : 'media_pause') : 'media_play_pause';
+      if (service === 'media_play_pause' && st.state === 'buffering') {
+        this._toast('Wait for buffering to finish and try again.');
+        return;
+      }
+      const track = this._transportTrack(st);
+      const p = this._transport = { id, play, track, service, started: performance.now(),
+        retry: service === 'media_pause' && !!track && st.state === 'playing' };
+      p.buttons = this._transportButtons ? [...this._transportButtons, this._els.dkKeys[play ? 'play' : 'pause']] : [];
+      for (const button of p.buttons) button.setAttribute('aria-busy', 'true');
+      this._sendTransport(p);
+    }
+
+    // Calls the play / pause action and waits up to 6 s for the player to confirm; shows a message if it never does.
+    async _sendTransport(p) {
+      const timeout = () => {
+        if (this._transport !== p || !this._checkTransport()) return;
+        this._finishTransport(p.play ? 'Player didn’t confirm playback. Try again.' : 'Player didn’t confirm pause. Try again.');
+      };
+      // Never overlap an in-flight call, retry a toggle, or send a delayed command after sleep.
+      p.timer = setTimeout(timeout, 6000);
+      try {
+        await this._hass.callService('media_player', p.service, { entity_id: p.id });
+      } catch (err) {
+        if (this._transport !== p) return;
+        console.warn('[cassette-3d-card]', p.service, 'failed on', p.id, err);
+        this._finishTransport(p.play ? 'Couldn’t start playback on this player.' : 'Couldn’t pause playback on this player.');
+        return;
+      }
+      if (this._transport !== p || !this._checkTransport()) return;
+      clearTimeout(p.timer);
+      p.timer = setTimeout(() => {
+        if (this._transport !== p) return;
+        const state = this._checkTransport();
+        if (!state) return;
+        if (p.retry && state.state === 'playing' && (state.attributes.supported_features & F.PAUSE) &&
+            this._isVisibleOnScreen() && performance.now() - p.started < 4000) {
+          p.retry = false;
+          this._sendTransport(p);
+        } else timeout();
+      }, 2000);
+    }
+
+    _control(what, src = this._src(), play = !this._canPause(src)) {
+      this._resumeAt = null;
+      if (what !== 'play') this._finishTransport();
+      if (what === 'play' && this._transport) {
+        this._checkTransport();
+        if (this._transport) return;
+      }
+      if (what === 'play' && play && this._canResumeLast(src) && this._lastSong()) { this._resumeLast(); return; } // v11.14: Jump back in
+      const restart = this._previousRestart;
+      this._previousRestart = null;
       if (!src) return;
       const S = srcOf(src.key);
+      if (what === 'prev' && src.hasTrack && src.caps?.prev !== false &&
+          src.caps?.seek !== false && this._canSeek && S?.seek) {
+        const track = JSON.stringify([src.key, src.entity, src.title, src.artist, src.album]);
+        const now = performance.now();
+        const repeated = restart?.track === track && now - restart.at <= PREVIOUS_REPEAT_MS;
+        if (!repeated && src.pos >= PREVIOUS_RESTART_SECONDS) {
+          this._previousRestart = { track, at: now };
+          this._seekSeconds(0, src);
+          return;
+        }
+      }
       try {
-        if (S && S.control && !(src.caps && src.caps[what] === false)) S.control(this, src, what);
+        if (S?.control && src.caps?.[what] !== false) S.control(this, src, what === 'play' && !play ? 'pause' : what);
       } catch (e) { console.warn('[cassette-3d-card] control failed', e); }
-      setTimeout(() => this._syncPlayer(), 250);
+      if (what !== 'play') setTimeout(() => this._syncPlayer(), 250);
     }
 
     // Shows play or pause, and dims the buttons when there is nothing to control.
     _paintControls(src) {
       if (!this._els.ctl.classList.contains('show')) return;
       if (src === undefined) src = this._src();
-      const none = !src, playing = !!(src && src.playing);
+      const none = !src, playing = this._canPause(src);
       this._els.play.classList.toggle('on', playing);
       this._els.play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
       const caps = (src && src.caps) || {};
-      const L0 = !(src && src.hasTrack) ? this._lastSong() : null; // v11.14: nothing on: the last song, ready to resume
+      const L0 = this._canResumeLast(src) ? this._lastSong() : null; // v11.14: nothing on: the last song, ready to resume
       [[this._els.play, 'play'], [this._els.prev, 'prev'], [this._els.next, 'next']].forEach(([b, k]) => { b.disabled = (k === 'play' && L0) ? false : none || caps[k] === false; });
-      // now-playing row: cover, title, artist, Lossless for FLAC
+      // Now-playing row: cover, title, artist, and file format.
       const E = this._els, has = !!(src && src.hasTrack);
       const art = has ? this._artFor(src) : L0 ? L0.art || '' : '';
       E.np.classList.toggle('ghost', !!L0); // v11.14
       if (E.npArt.dataset.src !== art) { E.npArt.dataset.src = art; if (art) E.npArt.src = art; else E.npArt.removeAttribute('src'); }
       E.npArt.hidden = !art;
+      E.npCover.disabled = !has || !this._albumSleeveAvailable();
       const title = has ? src.title : L0 ? L0.t : 'Not playing', artist = has ? src.artist : L0 ? L0.a || '' : '';
       this._setMq(E.npTitle, title);
       this._setMq(E.npArtist, artist);
       this._paintPhone(src, art, title, artist, playing);
-      // quality: Lossless (FLAC, green) or the MP3 bitrate (grey), read once per song
+      // Detect the file format and keep the existing MP3 bitrate readout.
       const file = has ? fileOf(src) : '', url = has ? urlOf(src) : '';
-      const flac = /\.flac(\?|$)/i.test(file) || /\.flac(\?|$)/i.test(url);
+      const format = this._trackFormat(has ? src : null, file, url);
+      const flac = format === 'FLAC';
+      const hideSticker = !format || !art || this._qualityTrack.dismissed;
+      for (const sticker of E.formatStickers) {
+        if (sticker.textContent !== format) sticker.textContent = format;
+        sticker.hidden = hideSticker;
+      }
       const mp3 = !flac && (/\.mp3(\?|$)/i.test(file) || /\.mp3(\?|$)/i.test(url)) && url;
       const want = flac ? 'Lossless' : '';
       E.npQ.classList.toggle('ll', flac);
@@ -2780,7 +3537,7 @@
         }
       } else {
         this._kbpsFor = null;
-        E.npQ.textContent = want; E.npQ.hidden = !want;
+        E.npQ.textContent = want; E.npQ.hidden = !want || !E.npSticker.hidden;
       }
       // v9: shuffle and repeat, progress bar and volume
       this._paintModes(src);
@@ -2788,12 +3545,84 @@
       this._paintVolume(src);
     }
 
+    // The quality label under the song (MP3 bitrate, Lossless, the file type) from the player or Music Assistant.
+    _trackFormat(src, file, url) {
+      if (!src) { this._qualityTrack = null; return ''; }
+      const attrs = this._hass?.states[src.entity]?.attributes;
+      const key = JSON.stringify([src.entity, attrs?.media_content_id, src.title, src.artist]);
+      if (key !== this._qualityTrack?.key) this._qualityTrack = { key };
+      const quality = this._qualityTrack;
+      const formatLabel = (value) => {
+        const type = String(value || '').toLowerCase().split(';')[0].trim().replace(/^audio\/(?:x-)?/, '');
+        if (type === 'mpeg') return 'MP3';
+        if (type === 'mp4') return 'M4A';
+        if (type === 'wave' || type === 'vnd.wave') return 'WAV';
+        return /^(?:flac|mp3|aac|m4a|alac|wav|aiff|ogg|opus|wma|dsf|dff)$/.test(type) ? type.toUpperCase() : '';
+      };
+      const knownFormat = [file, url, attrs?.media_content_id]
+        .map((value) => formatLabel(value?.match(/\.([a-z0-9]+)(?:[?#]|$)/i)?.[1]))
+        .find(Boolean) || formatLabel(attrs?.media_content_type);
+      if (!quality.requested) {
+        const ma = maQueuePlayer(this._hass, src.entity);
+        if (ma) {
+          quality.requested = true;
+          this._songInfo(ma, src).then((info) => {
+            if (this._qualityTrack !== quality || !info) return;
+            quality.trackInfo = info;
+            quality.format = formatLabel(info.format);
+            if (!this.isConnected) return;
+            const current = this._src();
+            if (quality.format && !knownFormat) this._paintControls(current);
+            this._paintDevice(current);
+            if (this.hasAttribute('home')) this._paintHomeMini(current);
+          });
+        }
+      }
+      return knownFormat || quality.format || '';
+    }
+
+    // Where the song comes from (Spotify, Qobuz, SomaFM, a local file …) for the label under the song.
+    _trackSourceName(src) {
+      if (!src?.hasTrack) return '';
+      const attrs = this._hass?.states[src.entity]?.attributes;
+      const key = JSON.stringify([src.entity, attrs?.media_content_id, src.title, src.artist]);
+      const info = this._qualityTrack?.key === key ? this._qualityTrack.trackInfo : null;
+      const candidates = [info?.provider, info?.uri, attrs?.media_content_id, attrs?.media_channel,
+        attrs?.app_name, attrs?.source, this._hass?.entities?.[src.entity]?.platform];
+      if ([src.title, src.artist, ...candidates].some((value) => /\bsoma[ -]?fm\b/i.test(value || ''))) return 'SomaFM';
+      const providers = [
+        [/^spotify(?:$|[\s:_/-])/, 'Spotify'], [/^qobuz(?:$|[\s:_/-])/, 'Qobuz'],
+        [/^(?:filesystem(?:_local|_smb)?|local|file)(?:$|[\s:_/-])/, 'Local'],
+        [/^(?:tidal)(?:$|[\s:_/-])/, 'TIDAL'], [/^(?:deezer)(?:$|[\s:_/-])/, 'Deezer'],
+        [/^(?:apple[ _-]?music)(?:$|[\s:_/-])/, 'Apple Music'],
+        [/^(?:ytmusic|youtube[ _-]?music)(?:$|[\s:_/-])/, 'YouTube Music'],
+        [/^(?:tunein)(?:$|[\s:_/-])/, 'TuneIn'], [/^(?:radio[ _-]?browser)(?:$|[\s:_/-])/, 'Radio Browser'],
+        [/^(?:plex)(?:$|[\s:_/-])/, 'Plex'], [/^(?:jellyfin)(?:$|[\s:_/-])/, 'Jellyfin'],
+      ];
+      for (const value of candidates) {
+        const label = providers.find(([pattern]) => pattern.test(String(value || '').trim().toLowerCase()));
+        if (label) return label[1];
+      }
+      return '';
+    }
+
     // Puts text in a now-playing line (title or artist) and makes it scroll if it is too long (_fitMq).
-    _setMq(el, text) {
-      if (el.dataset.t === text) return;
+    _setMq(el, text, artist = '') {
+      if (el.dataset.t === text && (el.dataset.artist || '') === artist) return;
       el.dataset.t = text;
-      el.textContent = '';
-      if (text) { const sp = document.createElement('span'); sp.textContent = text; el.appendChild(sp); }
+      el.dataset.artist = artist;
+      el.replaceChildren();
+      if (text || artist) {
+        const line = document.createElement('span');
+        line.textContent = text;
+        if (artist) {
+          const detail = document.createElement('span');
+          detail.className = 'hmmt-artist';
+          detail.textContent = (text ? ' • ' : '') + artist;
+          line.appendChild(detail);
+        }
+        el.appendChild(line);
+      }
       this._fitMq(el);
     }
 
@@ -2801,13 +3630,15 @@
     // back, repeat. Runs as a Web Animation on the line's text; none when the system asks for reduced motion
     // (the line then ends with …).
     _fitMq(el) {
-      const els = el ? [el] : [this._els.npTitle, this._els.npArtist, this._els.mTi]; // v11.15: the queue's mini player too
+      const E = this._els;
+      const els = el ? [el] : [E.npTitle, E.npArtist, E.npDevText, E.mTi, E.hmMT, E.hmMA];
       const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       els.forEach((x) => {
         if (x._mq) { x._mq.cancel(); x._mq = null; }
         x.classList.remove('mq');
         const over = x.scrollWidth - x.clientWidth;
-        if (still || !x.firstChild || !x.clientWidth || over <= 2) return;
+        if (still || !x.firstChild || !x.clientWidth || over <= 2 ||
+            (x === E.hmMT && !this._phoneHome())) return;
         x.classList.add('mq');
         const d = over + 14, hold = 2.5, move = Math.max(1.5, d / 55), T = 2 * (hold + move);
         const at = (v) => ({ transform: `translateX(${v}px)` });
@@ -2828,12 +3659,19 @@
       if (s && s.hasTrack) { this._srcHold = { src: s, at: now }; return s; }
       // v11.17: Music Assistant's browser players go "idle" for about a second between songs; the same player keeps
       // its last song for TRACK_HOLD_MS so the card does not flash "Jump back in" (then it looks again)
+      if (s?.playing && !s.hasTrack) return s;
       const same = s ? s.key === H?.src.key && s.entity === H?.src.entity // the same player, or none chosen while ours is still there
         : !!(H && (H.src.key !== 'entity' || readEntity(this._hass, H.src.entity)));
       if (H && same && now - H.at < TRACK_HOLD_MS) {
         if (!this._holdT) this._holdT = setTimeout(() => { this._holdT = null; this._syncPlayer(); }, TRACK_HOLD_MS - (now - H.at) + 50);
         const P = H.src;
-        return P.playing && P.pos != null ? { ...P, pos: P.dur > 0 ? Math.min(P.dur, P.pos + (now - H.at) / 1000) : P.pos + (now - H.at) / 1000 } : P;
+        const elapsed = P.pos == null || !P.playing ? P.pos : P.pos + (now - H.at) / 1000;
+        const pos = elapsed != null && P.dur > 0 ? Math.min(P.dur, elapsed) : elapsed;
+        if (P.key === 'entity' && this._hass?.states[P.entity]?.state === 'paused') {
+          H.src = { ...P, playing: false, pos: s?.pos ?? pos };
+          return H.src;
+        }
+        return pos === P.pos ? P : { ...P, pos };
       }
       return s;
     }
@@ -2842,22 +3680,98 @@
     _bindExtras() {
       const E = this._els;
       const tap = (el, fn) => el.addEventListener('click', (e) => { e.stopPropagation(); fn(); this._armHide(); });
-      tap(E.mic, () => this._setView(this._view === 'lyrics' ? 'cassette' : 'lyrics'));
-      tap(E.qbtn, () => this._setView(this._view === 'queue' ? 'cassette' : 'queue'));
-      tap(E.cbtn, () => this._setView(this._view === 'connect' ? 'cassette' : 'connect'));
+      tap(E.ctl.querySelector('.phone-lyrics'), () => this._togglePhoneLyrics());
+      tap(E.mic, () => {
+        if (!this._phoneHome()) {
+          if (this._phonePlayerHomeButton()) {
+            if (this._view !== 'cassette') this._setView('cassette');
+            this._dismissPhonePlayer();
+          } else this._setView(this._view === 'lyrics' ? 'cassette' : 'lyrics');
+          return;
+        }
+        if (this._src()?.hasTrack) {
+          this._setView('cassette');
+          this._homeLeave();
+        } else {
+          this._setView('cassette');
+          this._els.home.querySelector('.hmscroll').scrollTop = 0;
+        }
+      });
+      tap(E.qbtn, () => {
+        if (!this._phoneHome()) return this._setView(this._view === 'queue' ? 'cassette' : 'queue');
+        this._setView('cassette');
+        this._els.home.querySelector('.hmsearch').focus();
+      });
+      tap(E.cbtn, () => {
+        const view = this._phoneHome() ? 'queue' : 'connect';
+        if (view === 'queue') this._qtab = 'queue';
+        this._setView(this._view === view ? 'cassette' : view);
+      });
       E.cx.addEventListener('click', () => this._setView('cassette'));
       E.clist.addEventListener('click', (e) => { const row = e.target.closest('.row[data-target]'); if (row) this._connectTo(row.dataset.target); });
-      tap(E.fs, () => this._toggleFs());
+      tap(E.fs, () => {
+        if (this._phoneHome()) return this._setView(this._view === 'connect' ? 'cassette' : 'connect');
+        this._toggleFs();
+      });
       tap(E.shuf, () => this._toggleShuffle());
       tap(E.rep, () => this._cycleRepeat());
       tap(E.vbtn, () => this._toggleMute());
       this._bindBar(E.bar, (f, done, step) => this._seekTo(f, done, step));
-      this._bindBar(E.vbar, (f, done, step) => this._setVolume(f, done, step));
+      this._bindBar(E.vbar, (f, done, step) => this._setVolume(f, done, step, E.vbar));
       E.qx.addEventListener('click', () => this._setView('cassette'));
       E.qdim.addEventListener('click', () => this._setView('cassette'));
       E.tabs.forEach((t) => t.addEventListener('click', () => { this._qtab = t.dataset.tab; this._qsig = null; this._renderQueue(); }));
-      E.qlist.addEventListener('click', (e) => { const row = e.target.closest('.row[data-kind]'); if (row) this._playFromRow(row); });
+      E.qlist.addEventListener('click', (e) => {
+        if (e.target.closest('.queue-edit')) return;
+        const row = e.target.closest('.row[data-kind]');
+        if (row) this._playFromRow(row);
+      });
       this._bindSheetDrag(E.qp, E.qhead);
+      E.qresize.addEventListener('click', () => this._setPhoneQueueExpanded(!this.hasAttribute('queue-expanded')));
+      let queueSwipe;
+      E.card.addEventListener('touchstart', (e) => {
+        if (queueSwipe) this._releaseSheetDrag(E.qp);
+        queueSwipe = null;
+        if (!this.hasAttribute('phone') || this._view !== 'queue' || e.touches.length !== 1) return;
+        const expanded = this.hasAttribute('queue-expanded');
+        if ((expanded && !E.qp.contains(e.target)) ||
+            (E.qhead.contains(e.target) && !E.qclr.contains(e.target))) return;
+        const canExpand = E.qlist.contains(e.target) && !e.target.closest('button, summary');
+        const { identifier, clientX, clientY } = e.touches[0];
+        queueSwipe = { identifier, clientX, clientY, expanded, canExpand, canDragDown: !expanded || E.qlist.scrollTop <= 2 };
+      }, { passive: true });
+      E.card.addEventListener('touchmove', (e) => {
+        const start = queueSwipe;
+        if (!start || e.touches.length !== 1 || this._view !== 'queue') return;
+        const touch = e.touches[0];
+        if (touch.identifier !== start.identifier) return;
+        const dy = touch.clientY - start.clientY;
+        if (Math.abs(dy) < 8 || Math.abs(dy) <= Math.abs(touch.clientX - start.clientX) * 1.4 ||
+            (dy < 0 && (start.expanded || !start.canExpand)) || (dy > 0 && !start.canDragDown)) return;
+        if (e.cancelable) e.preventDefault();
+        this._dragPhoneQueue(dy);
+      }, { passive: false });
+      E.card.addEventListener('touchcancel', () => {
+        if (queueSwipe) this._releaseSheetDrag(E.qp);
+        queueSwipe = null;
+      }, { passive: true });
+      E.card.addEventListener('touchend', (e) => {
+        const start = queueSwipe;
+        queueSwipe = null;
+        if (!start) return;
+        this._releaseSheetDrag(E.qp);
+        if (e.touches.length || !this.hasAttribute('phone') || this._view !== 'queue') return;
+        const touch = [...e.changedTouches].find((point) => point.identifier === start.identifier);
+        if (!touch) return;
+        if (start.expanded !== this.hasAttribute('queue-expanded')) return;
+        const dy = touch.clientY - start.clientY;
+        if (Math.abs(dy) < 55 || Math.abs(dy) <= Math.abs(start.clientX - touch.clientX) * 1.4) return;
+        if (dy < 0 && (start.expanded || !start.canExpand)) return;
+        if (e.cancelable) e.preventDefault();
+        if (dy < 0) this._setPhoneQueueExpanded(true);
+        else if (start.expanded) this._setPhoneQueueExpanded(false);
+        else this._setView('cassette');
+      });
       this._bindSheetDrag(E.cp, E.chead);
       // lyrics: your own scrolling pauses the follow for a moment; a tap on a synced line jumps there,
       // a tap anywhere else shows or hides the controls (the lyrics cover the cassette's tap area)
@@ -2874,22 +3788,65 @@
       this._onKey = (e) => this._key(e);
     }
 
-    // Makes a thin bar draggable (progress or volume): onSet(fraction, done) while dragging and on release; arrow keys step.
+    // One captured gesture per card. A cancelled or superseded drag never commits.
+    _bindDrag(el, start, move, finish) {
+      el.addEventListener('pointerdown', (e) => {
+        if (this._cancelDrag || e.isPrimary === false || e.button > 0) return;
+        const id = e.pointerId, player = this._entityId();
+        const track = () => this._homePlaybackTrack(this._hass?.states[player]);
+        const initial = track();
+        const valid = () => this._entityId() === player && track() === initial;
+        // A high-rate pointer can report several positions between frames. Only
+        // render the newest preview; release always uses its own final coordinates.
+        let preview = 0, latest;
+        const update = (ev) => {
+          if (ev.pointerId !== id) return;
+          latest = ev;
+          if (!preview) preview = requestAnimationFrame(() => {
+            preview = 0;
+            if (valid()) move(latest); else cancel();
+          });
+        };
+        const end = (ev) => {
+          if (ev && ev.pointerId !== id) return;
+          if (preview) cancelAnimationFrame(preview);
+          this._cancelDrag = null;
+          el.removeEventListener('pointermove', update);
+          for (const type of exits) el.removeEventListener(type, end);
+          if (el.hasPointerCapture?.(id)) el.releasePointerCapture(id);
+          finish(ev?.type === 'pointerup' && valid() ? ev : null);
+        };
+        const cancel = () => end(null);
+        const exits = ['pointerup', 'pointercancel', 'lostpointercapture'];
+        e.stopPropagation(); e.preventDefault();
+        try { el.setPointerCapture(e.pointerId); } catch { return; }
+        if (start(e) === false) {
+          if (el.hasPointerCapture?.(id)) el.releasePointerCapture(id);
+          return;
+        }
+        this._cancelDrag = cancel;
+        el.addEventListener('pointermove', update);
+        for (const type of exits) el.addEventListener(type, end);
+      });
+    }
+
+    // Preview during drag and commit only on release. Arrow keys step directly.
     _bindBar(bar, onSet) {
       const frac = (e) => { const r = bar.getBoundingClientRect(); return r.width ? Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) : 0; };
-      bar.addEventListener('pointerdown', (e) => {
-        e.stopPropagation(); e.preventDefault();
-        try { bar.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      this._bindDrag(bar, (e) => {
         bar.classList.add('drag'); clearTimeout(this._hideTimer);
-        this._dragBar = bar; // v11.8: which bar the time bubble goes on (_seekTo)
+        this._dragBar = bar;
         onSet(frac(e), false);
-        const move = (ev) => onSet(frac(ev), false);
-        const up = (ev) => {
-          bar.classList.remove('drag'); this._dragBar = null;
-          bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
-          onSet(frac(ev), true); this._armHide();
-        };
-        bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+      }, (ev) => onSet(frac(ev), false), (ev) => {
+        bar.classList.remove('drag'); this._dragBar = null;
+        this._dragSeek = this._volDrag = null;
+        if (ev) onSet(frac(ev), true);
+        else {
+          bar.classList.remove('show-volume');
+          this._paintProgress();
+          this._paintVolume();
+        }
+        this._armHide();
       });
       bar.addEventListener('click', (e) => e.stopPropagation());
       bar.addEventListener('keydown', (e) => {
@@ -2903,15 +3860,37 @@
     // The song position now (moved on since the last player read) and its length, or null.
     _posNow() {
       const P = this._pos;
-      if ((!P || P.pos == null) && !(this._src() || {}).hasTrack) { const L = this._lastSong(); if (L && L.dur > 0) return { pos: L.pos || 0, dur: L.dur, ghost: true }; } // v11.14
+      if ((!P || P.pos == null) && this._canResumeLast(this._src())) { const L = this._lastSong(); if (L && L.dur > 0) return { pos: L.pos || 0, dur: L.dur, ghost: true }; } // v11.14
       if (!P || P.pos == null) return null;
       const pos = P.pos + (P.playing ? (performance.now() - P.at) / 1000 : 0);
       return { pos: P.dur > 0 ? Math.min(pos, P.dur) : pos, dur: P.dur };
     }
 
-    // Starts or stops moving the progress bar (only while the controls show).
-    _progOn(on) {
-      if (on && !this._progTimer) { this._paintProgress(); this._progTimer = setInterval(() => this._paintProgress(), PROGRESS_MS); }
+    // True when the control bar and its progress bar are showing and need painting.
+    _controlsProgress() {
+      const ctl = this._els.ctl;
+      return !this.hasAttribute('fs-lyrics-expanded') && !ctl.hidden && ctl.classList.contains('show');
+    }
+
+    // One playback clock for the controls, lyrics sheet, Home mini player and deck counter.
+    // Paused seeks and manual winding paint immediately from their event handlers.
+    _progOn() {
+      const E = this._els;
+      const home = this._phoneHome() && E.hmM.classList.contains('on') && !E.hmBar.hidden;
+      const deck = this.hasAttribute('deck') && this._sceneVisible();
+      const on = this._isVisibleOnScreen() && this._pos?.playing &&
+        (this._controlsProgress() || home || deck || this.hasAttribute('lyf'));
+      if (on && !this._progTimer) {
+        this._progTimer = setInterval(() => {
+          if (this._cue || this._dragSeek != null) return;
+          if (this._controlsProgress()) this._paintProgress();
+          else {
+            if (this.hasAttribute('lyf')) this._paintLyfProg();
+            if (this.hasAttribute('deck') && this._sceneVisible()) this._paintDeckTime();
+            if (this._phoneHome() && E.hmM.classList.contains('on')) this._paintHomeMiniProgress(this._posNow());
+          }
+        }, PROGRESS_MS);
+      }
       if (!on && this._progTimer) { clearInterval(this._progTimer); this._progTimer = null; }
     }
 
@@ -2929,11 +3908,16 @@
       E.bar.setAttribute('aria-valuetext', `${cur} of ${tot}`);
       // v11 phone: the queue's mini player bar and the Now playing card's times
       if (E.mBar) E.mBar.style.setProperty('--f', has ? Math.max(0, Math.min(1, pos / P.dur)).toFixed(4) : 0);
+      if (this._phoneHome() && E.hmM.classList.contains('on')) this._paintHomeMiniProgress(P);
       if (this.hasAttribute('lyf')) this._paintLyfProg(); // v11.4
-      if (this.hasAttribute('deck')) this._paintDeckTime(); // v11.5
-      const st = this._view === 'queue' && E.qlist.querySelector('.npc .tm');
-      if (st) { const t = has ? `${cur} / ${tot}` : ''; if (st.textContent !== t) st.textContent = t; } // v11.7b: own line
-      if (st) { const eq = st.parentNode.querySelector('.eq'); if (eq) eq.classList.toggle('on', !!(this._pos && this._pos.playing)); } // v11.15
+      if (this.hasAttribute('deck') && !this.hasAttribute('home')) this._paintDeckTime(); // v11.5
+      const queue = this._view === 'queue' && E.qlist;
+      const eta = queue && queue.querySelector('.queue-remaining');
+      if (eta) {
+        const remaining = has && !P.ghost && Number.isFinite(P.pos) && this._modes(this._src()).repeat === 'off'
+          ? ` · ${fmtTime(+eta.dataset.upcomingSeconds + Math.max(0, P.dur - P.pos))} remaining` : '';
+        if (eta.textContent !== remaining) eta.textContent = remaining;
+      }
     }
 
     // Progress bar dragged / clicked / arrow keys (5 s per press): jumps the song there when released.
@@ -2942,24 +3926,25 @@
       if (!P || !(P.dur > 0) || !this._canSeek) return;
       const sec = step ? Math.max(0, Math.min(P.dur, P.pos + step * 5)) : f * P.dur;
       this._dragSeek = done ? null : sec;
-      if (!done && !step && this._dragBar) this._bubble(this._dragBar, sec); // v11.8
+      if (!done && !step && this._dragBar) this._bubble(this._dragBar, fmtTime(sec)); // v11.8
       this._paintProgress();
       if (done) this._seekSeconds(sec);
     }
 
     // v11.8: the time bubble over a progress bar while it is dragged (Spotify style), so you can land on a spot.
-    _bubble(bar, sec) {
+    _bubble(bar, t) {
       let b = bar.querySelector('.bub');
       if (!b) { b = document.createElement('span'); b.className = 'bub'; b.setAttribute('aria-hidden', 'true'); bar.appendChild(b); }
-      const t = fmtTime(sec);
       if (b.textContent !== t) b.textContent = t;
     }
 
     // Jumps the followed player to `sec` seconds (the tape, progress bar and lyrics follow at once).
-    _seekSeconds(sec) {
-      const src = this._src();
+    _seekSeconds(sec, src = this._src()) {
       const S = src && srcOf(src.key);
-      if (!S || !S.seek || !(sec >= 0) || !this._canSeek) return;
+      if (!S?.seek || !Number.isFinite(sec) || sec < 0 || !this._canSeek || src.caps?.seek === false) return;
+      this._resumeAt = null;
+      this._finishTransport();
+      if (src.dur > 0) sec = Math.min(sec, src.dur);
       try {
         S.seek(this, src, sec);
       } catch (e) { console.warn('[cassette-3d-card] seek failed', e); }
@@ -2979,7 +3964,7 @@
     }
 
     // Volume bar dragged / clicked / arrow keys (5% per press). A speaker gets at most one change every 200 ms.
-    _setVolume(f, done, step) {
+    _setVolume(f, done, step, bar) {
       const src = this._src(), V = this._volInfo(src);
       if (!V.can) return;
       const v = step ? Math.max(0, Math.min(1, V.level + step * 0.05)) : f;
@@ -2988,6 +3973,12 @@
       const now = performance.now();
       if (done || !V.throttle || now - (this._volSent || 0) > 200) { this._volSent = now; this._applyVolume(src, v); }
       this._paintVolume(src, v);
+      if (bar && !this.hasAttribute('phone') && !this.hasAttribute('land')) {
+        this._bubble(bar, `${Math.round(v * 100)}%`);
+        clearTimeout(bar._volumeLabelTimer);
+        bar.classList.add('show-volume');
+        if (done) bar._volumeLabelTimer = setTimeout(() => bar.classList.remove('show-volume'), 850);
+      }
     }
 
     // Sends a volume (0-1) to the followed player.
@@ -3018,9 +4009,18 @@
       if (E.dkVol) E.dkVol.hidden = !V.can; // v11.5: the deck's volume (sideways)
       if (!V.can) return;
       const v = level != null ? level : this._volDrag != null ? this._volDrag : V.level;
+      if (level != null && this.hasAttribute('cd-player') && !this.hasAttribute('home')) {
+        clearTimeout(this._cdVolumeTimer);
+        this._cdVolumeTimer = setTimeout(() => {
+          this._cdVolumeTimer = null;
+          this._refreshCdReadout();
+        }, 1200);
+        this._renderCdDisplay(String(Math.round(v * 99)).padStart(2, '0'), `Volume ${Math.round(v * 100)} percent`);
+      }
       E.vbar.style.setProperty('--f', Math.max(0, Math.min(1, v)).toFixed(3));
       E.vbar.setAttribute('aria-valuenow', Math.round(v * 100));
-      if (E.pct) E.pct.textContent = Math.round(v * 100) + '%';
+      const percent = Math.round(v * 100) + '%';
+      if (E.pct && E.pct.textContent !== percent) E.pct.textContent = percent;
       const icon = v <= 0 ? 'volOff' : v < 0.5 ? 'volLow' : 'volHigh';
       if (E.dkVbar) {
         E.dkVbar.style.setProperty('--f', Math.max(0, Math.min(1, v)).toFixed(3)); E.dkVbar.setAttribute('aria-valuenow', Math.round(v * 100));
@@ -3115,7 +4115,7 @@
       if (on) {
         if (this._tcWas == null) this._tcWas = m.getAttribute('content') || '';
         // (called again as the cover colour fades, so the bar follows it)
-        m.setAttribute('content', (this.hasAttribute('lyf') && this._lyfBg) || (this.hasAttribute('deck') && DECK_BG) || this._els.card.style.background || 'rgb(18,16,22)'); // v11.4: the lyrics sheet's colour; v11.5 the deck's
+        m.setAttribute('content', (this.hasAttribute('lyf') && this._lyfBg) || (this.hasAttribute('deck') && DECK_BG) || this._els.card.style.backgroundColor || 'rgb(18,16,22)'); // v11.4: the lyrics sheet's colour; v11.5 the deck's
       } else if (this._tcWas != null) { m.setAttribute('content', this._tcWas); this._tcWas = null; }
     }
 
@@ -3129,31 +4129,72 @@
     // Shows which full screen state the card is in (attribute + button icon).
     _paintFs() {
       if (!this._els) return;
-      if (this._fs) this.setAttribute('fs', this._fs); else this.removeAttribute('fs');
+      if (this._fs) {
+        this.setAttribute('fs', this._fs);
+        if (this.hasAttribute('phone') && this._view === 'lyrics' && !this.hasAttribute('fs-lyrics-expanded')) {
+          this._setView('cassette');
+        }
+      } else {
+        this.removeAttribute('fs');
+        this._setPhoneFsLyricsExpanded(false);
+      }
       const E = this._els;
-      E.fs.innerHTML = svgIcon(this._fs ? 'fsOff' : 'fsOn');
-      E.fs.setAttribute('aria-label', this._fs ? 'Exit full screen' : 'Full screen');
-      E.fs.setAttribute('aria-pressed', this._fs ? 'true' : 'false');
       const mi = E.menu && E.menu.querySelector('[data-act="fs"]');
-      if (mi) { mi.textContent = this._fs ? 'Exit full screen' : 'Full screen'; mi.hidden = E.fs.hidden; }
+      if (mi) mi.textContent = this._fs ? 'Exit full screen' : 'Full screen';
       if (this.hasAttribute('phone')) { if (this._fs) this._armHide(); else this._showControls(this._input); }
       E.fs.hidden = !(this._fsApi() || this._fs || (this._panel && this._pageFsOk()));
       if (mi) mi.hidden = E.fs.hidden;
-      setTimeout(() => this._arrange(), 60);
+      this._paintHomeNav();
+      setTimeout(() => {
+        this._arrange();
+        if (this.hasAttribute('phone') && this._view === 'lyrics') {
+          this._lyvIdx = -2;
+          this._lyricTick();
+        }
+      }, 60);
     }
 
     // Keys while the card fills the page or is full screen: F full screen, L lyrics, Q queue, Space play / pause,
     // Esc closes the lyrics or queue (then leaves full screen).
     _key(e) {
-      if (!this.isConnected || !this._visible || !(this._panel || this._fs)) return;
+      if (!this.isConnected || !this._visible || this._els.sleeve.open) return;
+      if (e.key === 'Escape' && this.hasAttribute('artist-info') && !e.defaultPrevented) {
+        this._closeDesktopArtistBio(true);
+        e.preventDefault();
+        return;
+      }
+      if (this._desktopHomeKey(e)) return;
+      if (!(this._panel || this._fs)) return;
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.composedPath()[0];
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return;
       const k = e.key;
+      const media = {
+        MediaTrackPrevious: 'prev',
+        MediaPreviousTrack: 'prev',
+        PreviousTrack: 'prev',
+        MediaPlayPause: 'play',
+        MediaPlay: 'play',
+        MediaPause: 'play',
+        MediaTrackNext: 'next',
+        MediaNextTrack: 'next',
+        NextTrack: 'next',
+      };
+      if (Object.hasOwn(media, k)) {
+        const action = media[k], current = this._src();
+        const src = current && action !== 'play' ? this._skipTarget(current, action) : current;
+        const canResume = action === 'play' && k !== 'MediaPause' && this._canResumeLast(src) && !!this._lastSong();
+        if (!canResume && (!src || src.caps?.[action] === false)) return;
+        e.preventDefault();
+        if (!e.repeat && !(k === 'MediaPause' && !this._canPause(src)) && !(k === 'MediaPlay' && this._canPause(src))) {
+          this._control(action, src);
+        }
+        return;
+      }
       if (k === 'f' || k === 'F') this._toggleFs();
-      else if ((k === 'l' || k === 'L') && this._config.lyrics !== false && this._config.extra_buttons !== false) this._setView(this._view === 'lyrics' ? 'cassette' : 'lyrics');
+      else if ((k === 'l' || k === 'L') && this._config.lyrics !== false && this._config.extra_buttons !== false) this._togglePhoneLyrics();
       else if ((k === 'q' || k === 'Q') && this._config.extra_buttons !== false) this._setView(this._view === 'queue' ? 'cassette' : 'queue');
-      else if (k === ' ') { if (t && t.tagName === 'BUTTON') return; this._control('play'); }
+      else if (k === ' ') { if (t?.tagName === 'BUTTON' || e.repeat) return; this._control('play'); }
       else if (k === 'Escape' && this.hasAttribute('lyf')) this._closeLyf(); // v11.4
       else if (k === 'Escape') { if (this._view !== 'cassette') this._setView('cassette'); else if (this._fs === 'page') this._exitFs(); else return; }
       else return;
@@ -3164,14 +4205,17 @@
     // Switches what the card shows: 'cassette', 'lyrics' or 'queue' (lyrics and queue take turns).
     _setView(v) {
       if (v === 'lyrics' && this._config.lyrics === false) v = 'cassette';
+      if (v !== 'lyrics') this._setPhoneFsLyricsExpanded(false);
       const was = this._view;
+      if (v !== 'queue' || was !== 'queue') this._setPhoneQueueExpanded(false);
+      if (was === 'queue' && v !== 'queue') this._releaseSheetDrag(this._els.qp);
       if (v !== 'cassette' && this._els.pg.scrollTop) this._els.pg.scrollTop = 0; // v11.7
       if (v === 'queue') setTimeout(() => this._fitMq(this._els.mTi), 350); // v11.15: measure the mini player's line once the sheet is up
       if (v !== 'lyrics' && this.hasAttribute('lyf')) this._closeLyf(); // v11.4
       this._view = v;
       this.setAttribute('view', v);
       const E = this._els;
-      [[E.mic, 'lyrics'], [E.qbtn, 'queue'], [E.cbtn, 'connect']].forEach(([b, name]) => { b.classList.toggle('on', v === name); b.setAttribute('aria-pressed', v === name ? 'true' : 'false'); });
+      this._paintHomeNav();
       E.qp.inert = v !== 'queue'; E.qp.setAttribute('aria-hidden', v !== 'queue');
       E.cp.inert = v !== 'connect'; E.cp.setAttribute('aria-hidden', v !== 'connect');
       if (v === 'connect') { this._csig = null; this._renderConnect(); this._showControls(this._input); }
@@ -3179,6 +4223,7 @@
       if (v === 'queue') { this._qsig = null; this._renderQueue(); this._showControls(this._input); }
       if (v === 'lyrics' && was !== 'lyrics') { this._lyvKey = null; this._lyvUser = 0; delete this._els.lyOne.dataset.t; this._renderLyrics(); }
       this._arrange();
+      this._run();
       this._lyricTick();
       this._paintTop();
     }
@@ -3192,17 +4237,28 @@
       this.toggleAttribute('narrow', narrow);
       // v11: phone held upright (narrow and taller than wide): the Spotify-style phone layout
       const phone = narrow && h > w * 1.1 && this._config.phone_layout !== false;
-      if (phone !== this.hasAttribute('phone')) this._setPhone(phone);
+      const phoneChanged = phone !== this.hasAttribute('phone');
+      if (phoneChanged) this._setPhone(phone);
+      if (!phone) {
+        this._setPhoneFsLyricsExpanded(false);
+        this._setPhoneQueueExpanded(false);
+      }
+      this.toggleAttribute('compact-phone', phone && !this._fs && h <= COMPACT_PHONE_HEIGHT);
       // v11.2: a phone held sideways (touch screen, short and wide card): cassette left, song and controls right
       const land = !phone && h < 560 && w > h * 1.3 && this._config.phone_layout !== false && COARSE();
-      if (land !== this.hasAttribute('land')) this._setLand(land);
+      const landChanged = land !== this.hasAttribute('land');
+      if (landChanged) this._setLand(land);
+      if (phoneChanged || landChanged) {
+        this._els.npCover.disabled = !this._pos || !this._albumSleeveAvailable();
+        if (!this._albumSleeveAvailable() && this._els.sleeve.open) this._els.sleeve.close();
+      }
       if (!phone && !land && this.hasAttribute('lyf')) this._closeLyf(); // v11.4: the sheet is for phones only
       // v11.5: the Tape Recorder theme (phone layouts only)
       const theme = this._themeName();
       const deck = (phone || land) && theme === 'tape_recorder';
       if (deck !== this.hasAttribute('deck')) this._setDeck(deck);
       if (this._els.pg.scrollTop && !this._pgOk()) { this._els.pg.scrollTop = 0; this.removeAttribute('pgdown'); } // v11.7
-      const ctlH = this._els.ctl.offsetHeight || 0;
+      const ctlH = this._els.ctl.getBoundingClientRect().height;
       const qw = Math.round(Math.min(380, Math.max(300, w * 0.3)));
       this.style.setProperty('--c3d-qw', qw + 'px');
       this.style.setProperty('--c3d-ctl-h', ctlH + 'px');
@@ -3221,44 +4277,134 @@
       // v11.16: the Turntable theme takes the cassette's place (same frame), and the cassette hides
       const show = (phone || land || !(narrow && this._view === 'lyrics')) && !this.hasAttribute('home'); // v11.9: none under the home screen
       const tn = theme === 'turntable';
-      if (tn !== this.hasAttribute('tn')) this._setTn(tn);
+      const tnChanged = tn !== this.hasAttribute('tn');
+      if (tnChanged) this._setTn(tn);
       if (tn) this._placeTn(f, w, h, show);
-      if (!this._tape) return;
-      this._tape.setFrame(f, !this._laidOut);
-      this._laidOut = true;
-      this._tape.setTapeVisible(show && !tn);
+      const cd = theme === 'cd_player';
+      const cdChanged = this.hasAttribute('cd-player') !== cd;
+      this.toggleAttribute('cd-player', cd);
+      if (cd) this._placeCd(f, w, h);
+      const scrolledOut = !!(phone && f && f.y + f.h <= 0);
+      const scrollChanged = this._artScrolledOut !== scrolledOut;
+      this._artScrolledOut = scrolledOut;
+      this._tapeVisible = show && !tn && !cd;
+      this._els.canvas.classList.toggle('no-tape', !this._tapeVisible || scrolledOut);
+      if (this._tape && this._tapeVisible && !scrolledOut) {
+        this._tape.setFrame(f, !this._laidOut || !this._tapeRunning);
+        this._laidOut = true;
+      }
+      if (cdChanged && !cd) {
+        clearTimeout(this._cdCoverTimer);
+        this._cdPlayingTrack = null;
+      }
+      if (cdChanged || tnChanged || scrollChanged || (phoneChanged && this._view === 'queue')) this._run();
+      else if (this._tapeRunning || this._tapeVisible) this._runTape();
     }
 
-    // Phone layout: drag a sheet's (queue or Connect) top edge down to close it.
+    // Phone queue sheet: full height (on) or partly open (off).
+    _setPhoneQueueExpanded(on) {
+      if (this.hasAttribute('queue-expanded') === on) return;
+      this.toggleAttribute('queue-expanded', on);
+      this._els.qresize.setAttribute('aria-expanded', String(on));
+      this._els.qresize.setAttribute('aria-label', on ? 'Collapse queue' : 'Expand queue');
+      this._run();
+    }
+
+    // Moves the phone queue sheet with a finger dragging its header.
+    _dragPhoneQueue(dy) {
+      const sheet = this._els.qp;
+      const offset = this.hasAttribute('queue-expanded') ? Math.max(0, dy) : Math.max(8 - sheet.offsetTop, dy);
+      sheet.classList.add('drag');
+      sheet.style.setProperty('--drag', `${offset}px`);
+    }
+
+    // Lets a dragged sheet go back to its CSS position.
+    _releaseSheetDrag(sheet) {
+      sheet.classList.remove('drag');
+      sheet.style.removeProperty('--drag');
+    }
+
+    // Drag the header to expand, collapse, or dismiss the portrait queue sheet.
     _bindSheetDrag(qp, head) {
-      let d = null;
+      let drag, suppressHandleClick = false;
+      head.addEventListener('click', (e) => {
+        if (suppressHandleClick && e.detail && e.target === this._els.qresize) e.stopPropagation();
+      }, true);
       head.addEventListener('pointerdown', (e) => {
-        if (!this.hasAttribute('narrow') || e.target.closest('button')) return;
-        d = { y: e.clientY };
-        try { head.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-        qp.classList.add('drag');
+        suppressHandleClick = false;
+        const button = e.target.closest('button');
+        if (!this.hasAttribute('narrow') || e.button !== 0 || (button && button !== this._els.qresize)) return;
+        const portraitQueue = qp === this._els.qp && this.hasAttribute('phone');
+        drag = { id: e.pointerId, y: e.clientY, x: e.clientX, portraitQueue, handle: !!button };
+        try { (button || head).setPointerCapture(e.pointerId); } catch (err) { /* inactive pointer */ }
       });
-      head.addEventListener('pointermove', (e) => { if (d) qp.style.setProperty('--drag', Math.max(0, e.clientY - d.y) + 'px'); });
+      head.addEventListener('pointermove', (e) => {
+        if (drag?.id !== e.pointerId) return;
+        const dy = e.clientY - drag.y;
+        if (Math.abs(dy) < 6) return;
+        if (drag.handle) suppressHandleClick = true;
+        if (drag.portraitQueue) this._dragPhoneQueue(dy);
+        else {
+          qp.classList.add('drag');
+          qp.style.setProperty('--drag', `${Math.max(0, dy)}px`);
+        }
+      });
       const end = (e) => {
-        if (!d) return;
-        const dy = Math.max(0, e.clientY - d.y);
-        d = null; qp.classList.remove('drag'); qp.style.removeProperty('--drag');
-        if (dy > 90) this._setView('cassette');
+        if (drag?.id !== e.pointerId) return;
+        const { portraitQueue, x, y } = drag;
+        drag = null;
+        this._releaseSheetDrag(qp);
+        if (e.type !== 'pointerup') return;
+        const dy = e.clientY - y;
+        if (portraitQueue && Math.abs(dy) > Math.abs(e.clientX - x) * 1.4) {
+          if (dy < -55) this._setPhoneQueueExpanded(true);
+          else if (dy > 55) {
+            if (this.hasAttribute('queue-expanded')) this._setPhoneQueueExpanded(false);
+            else this._setView('cassette');
+          }
+        } else if (!portraitQueue && dy > 90) this._setView('cassette');
       };
-      head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
+      for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) head.addEventListener(event, end);
     }
 
     // Adds the playing song to Recently played (once it actually plays) and fills in its cover when known.
     _noteRecent(src) {
-      if (!src || !src.hasTrack || !src.title) return;
+      if (!src || !src.hasTrack || !src.title) {
+        this._recentKey = null;
+        this._recentEntry = null;
+        return;
+      }
       const S = srcOf(src.key);
       const id = (S && S.recentId && safe(() => S.recentId(this, src))) || '';
-      const key = src.key + '|' + id + '|' + src.title;
+      const key = JSON.stringify([src.key, id, src.title, src.artist || '']);
       if (key !== this._recentKey && src.playing) {
         this._recentKey = key;
-        recent.add({ src: src.key, id: id == null ? '' : String(id), title: src.title, artist: src.artist || '', art: '', at: Date.now() });
+        this._recentEntry = recent.add({ src: src.key, id: String(id), title: src.title, artist: src.artist || '', art: '', at: Date.now() });
+        this._recentArtCandidate = null;
+        this._recentArtAttempts = 0;
+        this._recentArtRetryAt = 0;
       }
-      if (key === this._recentKey && this._artUrl) recent.setArt(this._artUrl);
+      const entry = this._recentEntry;
+      if (key !== this._recentKey || !entry || !src.playing) return;
+      const ma = maQueuePlayer(this._hass, src.entity);
+      if (ma) {
+        if ((entry.artVerified && entry.uri) || this._recentArtAttempts >= 3 || Date.now() < this._recentArtRetryAt) return;
+        this._recentArtAttempts++;
+        this._recentArtRetryAt = Date.now() + 3000;
+        this._songInfo(ma, src).then((info) => {
+          if (!info) return;
+          recent.setUri(entry, info.uri);
+          recent.setArt(entry, info.art);
+        });
+        return;
+      }
+      // Store a stable image URL only. A player proxy can point to a different album later.
+      const { a } = entAttrs(this, src);
+      const art = a.entity_picture || a.entity_picture_local || '';
+      if (entry.artVerified || !art || /(?:media_player_proxy|proxy_image|^blob:)/i.test(art)) return;
+      const candidate = this._recentArtCandidate;
+      if (candidate?.art !== art) this._recentArtCandidate = { art, at: Date.now() };
+      else if (Date.now() - candidate.at >= 2000) recent.setArt(entry, art);
     }
 
     // The queue for the followed song, from its source: { sig, context, current, next: [{ title, artist, art, key,
@@ -3274,10 +4420,11 @@
       const src = this._src(), E = this._els, tab = this._qtab || 'queue';
       E.tabs.forEach((t) => { const on = t.dataset.tab === tab; t.classList.toggle('on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
       const data = tab === 'queue' ? this._queueData(src) : null;
+      if (data?.current) data.current.art = this._artFor(src) || data.current.art;
       const R = recent.all();
       const phone = this.hasAttribute('phone');
       const sig = (phone ? 'p|' + (src && src.playing) + '|' + this._modes(src).shuffle + '|' : '') +
-        (tab === 'queue' ? `q|${data ? data.sig : 'none'}|${this._artUrl || ''}` : `r|${R.length}|${R[0] && R[0].title}|${R[0] && R[0].art}`);
+        (tab === 'queue' ? `q|${data ? data.sig : 'none'}|${data?.current?.art || ''}` : `r|${JSON.stringify(R.map((r) => [r.src, r.id, r.title, r.artist, r.art]))}`);
       if (sig === this._qsig) return;
       this._qsig = sig;
       const keep = E.qlist.scrollTop;
@@ -3294,17 +4441,36 @@
       if (tab === 'queue') {
         if (!data || !data.current) { msg(src ? 'Nothing is queued in this player.' : 'Play something to see its queue.'); return; }
         head('Now playing');
-        this._row(E.qlist, { ...data.current, art: this._artUrl || data.current.art }, 'cur');
-        if (data.next.length) { head('Next from: ' + data.context); data.next.forEach((it) => this._row(E.qlist, it)); }
+        this._row(E.qlist, data.current, 'cur');
+        this._appendQueueSummary(E.qlist, data);
+        this._paintProgress();
+        if (data.next.length) { head(this.hasAttribute('land') ? 'Next up' : 'Next from: ' + data.context); data.next.forEach((it) => this._row(E.qlist, it)); }
         else msg(data.none || 'Nothing after this song.'); // v10.1: no "Next from" heading over an empty list
       } else {
         if (!R.length) { msg('Songs you play here will show up in this list.'); return; }
         R.forEach((r) => {
           const can = this._recentPlayable(r);
-          this._row(E.qlist, { title: r.title, artist: r.artist, art: r.art, kind: can ? 'r' + r.src : null, v: r.id }, can ? '' : 'gone');
+          const row = this._row(E.qlist, { title: r.title, artist: r.artist, art: r.art, kind: can ? 'r' + r.src : null, v: r.id }, can ? '' : 'gone');
+          this._markTrackCandidate(row, { name: r.title, artist: r.artist, uri: r.uri });
         });
       }
       E.qlist.scrollTop = keep;
+    }
+
+    // Adds "n upcoming tracks" and the time left in the queue under the list.
+    _appendQueueSummary(list, data) {
+      if (data.upcomingCount == null) return;
+      const summary = document.createElement('p');
+      summary.className = 'queue-summary';
+      const count = data.upcomingCount;
+      summary.textContent = `${count} upcoming track${count === 1 ? '' : 's'}`;
+      if (data.upcomingSeconds != null) {
+        const remaining = document.createElement('span');
+        remaining.className = 'queue-remaining';
+        remaining.dataset.upcomingSeconds = data.upcomingSeconds;
+        summary.append(remaining);
+      }
+      list.append(summary);
     }
 
     // One queue row: cover, title, artist. Rows with a kind can be tapped to play.
@@ -3312,19 +4478,81 @@
       const row = document.createElement('div');
       row.className = 'row' + (cls ? ' ' + cls : '');
       if (it.kind) { row.dataset.kind = it.kind; row.dataset.v = it.v; row.setAttribute('role', 'button'); row.tabIndex = 0; }
+      if (it.kind === 'maQueue') {
+        row.dataset.player = it.player;
+        row.setAttribute('aria-label', `Play ${it.title || 'Untitled'}${it.artist ? ' by ' + it.artist : ''}`);
+      }
       const art = document.createElement('div'); art.className = 'art';
       const tx = document.createElement('div'); tx.className = 'tx';
       const ti = document.createElement('div'); ti.className = 'ti'; ti.textContent = it.title || 'Untitled';
       const ar = document.createElement('div'); ar.className = 'ar'; ar.textContent = it.artist || '';
       tx.append(ti, ar); row.append(art, tx);
       if (it.dur > 0) { const du = document.createElement('div'); du.className = 'du'; du.textContent = fmtTime(it.dur); row.appendChild(du); } // v11: length (phone)
+      if (list === this._els.qlist && it.edits?.length) this._appendQueueEdit(row, it);
       list.appendChild(row);
       // cover: known already (song or album), else read from the file once the row is on the page
       const qa = window.__m3NowPlaying && window.__m3NowPlaying.queueArt;
       const known = it.art || (qa && ((it.key && qa.byKey.get(it.key)) || (it.group && qa.byGroup.get(it.group)))) || '';
       if (known) this._setRowArt(art, known);
       else if (it.fetch && qa) this._wantArt(art, it, qa);
-      if (it.kind) row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._playFromRow(row); } });
+      if (it.kind) row.addEventListener('keydown', (e) => {
+        if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this._playFromRow(row); }
+      });
+      return row;
+    }
+
+    // Adds the ⋯ menu to a queue row: Move to next / Remove (needs the mass_queue integration's actions).
+    _appendQueueEdit(row, item) {
+      const menu = document.createElement('details');
+      menu.className = 'queue-edit';
+      const toggle = document.createElement('summary');
+      toggle.textContent = '⋯';
+      toggle.setAttribute('aria-label', `Queue actions for ${item.title || 'Untitled'}`);
+      const actions = document.createElement('div');
+      for (const action of item.edits) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = action === 'remove_queue_item' ? 'Remove' : 'Move to next';
+        button.addEventListener('click', async () => {
+          const src = this._src(), hass = this._hass;
+          if (this._queueJumpPending || !src || maQueuePlayer(hass, src.entity) !== item.player ||
+              !hass.services?.mass_queue?.[action]) return;
+          this._queueJumpPending = true;
+          button.disabled = true;
+          try {
+            await hass.callService('mass_queue', action, { entity: item.player, queue_item_id: item.queueItemId });
+            menu.open = false;
+            this._maq = null;
+            this._qsig = null;
+            this._renderQueue();
+          } catch (err) {
+            this._toast('Couldn’t update the queue.');
+            console.warn('[cassette-3d-card] queue edit failed', err);
+          } finally {
+            button.disabled = false;
+            this._queueJumpPending = false;
+          }
+        });
+        actions.append(button);
+      }
+      menu.append(toggle, actions);
+      // Keep editing controls separate from the row's play target.
+      if (item.kind) {
+        row.removeAttribute('role');
+        row.removeAttribute('aria-label');
+        row.removeAttribute('tabindex');
+        const track = document.createElement('div');
+        track.className = 'queue-track-target';
+        track.setAttribute('role', 'button');
+        track.setAttribute('aria-label', `Play ${item.title || 'Untitled'}${item.artist ? ' by ' + item.artist : ''}`);
+        track.tabIndex = 0;
+        track.append(...row.childNodes);
+        track.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._playFromRow(row); }
+        });
+        row.append(track);
+      }
+      row.append(menu);
     }
 
     // Puts a cover picture in a queue row.
@@ -3366,13 +4594,34 @@
 
     // Plays the song in a tapped row: a queue row (kind = source key) or a Recently played row (kind = 'r' + key).
     _playFromRow(row) {
+      this._cancelPlaybackRequest();
       const kind = row.dataset.kind, v = row.dataset.v;
+      if (kind === 'maQueue') { this._playQueueItem(row.dataset.player, v); return; }
       try {
         const Q = srcOf(kind), R = kind[0] === 'r' ? srcOf(kind.slice(1)) : null;
         if (Q && Q.playRow) Q.playRow(this, v);
         else if (R && R.playRecent) R.playRecent(this, v);
       } catch (e) { console.warn('[cassette-3d-card] could not play that song', e); }
       setTimeout(() => { this._qsig = null; this._syncPlayer(); }, 300);
+    }
+
+    // Jumps a Music Assistant queue to a queued song (music_assistant.play_queue_item).
+    async _playQueueItem(player, queueItemId) {
+      const hass = this._hass, src = this._src();
+      if (!player || !queueItemId || !src || maQueuePlayer(hass, src.entity) !== player) return;
+      if (this._queueJumpPending) return;
+      this._queueJumpPending = true;
+      try {
+        await hass.callService('music_assistant', 'play_queue_item', { entity_id: player, queue_item_id: queueItemId });
+        this._maq = null;
+        this._qsig = null;
+        this._syncPlayer();
+      } catch (err) {
+        this._toast('Couldn’t play this queued track.');
+        console.warn('[cassette-3d-card] queue: play failed', err);
+      } finally {
+        this._queueJumpPending = false;
+      }
     }
 
     // ---------- v9: shuffle and repeat ----------
@@ -3428,6 +4677,17 @@
     _setPhone(on) {
       const E = this._els;
       this.toggleAttribute('phone', on);
+      const searchArea = E.home.querySelector('.hmsearch-area');
+      const refresh = searchArea.querySelector('.hmrefresh');
+      const results = E.home.querySelector('.hmresults');
+      if (on) {
+        searchArea.prepend(refresh);
+        E.hmB.querySelector('.hmrecent').after(searchArea, results);
+      } else {
+        searchArea.appendChild(refresh);
+        E.home.querySelector('.hmtools').prepend(searchArea);
+        E.home.querySelector('.hmfixed').appendChild(results);
+      }
       if (on) E.cvs.appendChild(E.vol); else E.ext.insertBefore(E.vol, E.fs);
       // v11.7: on the phone the controls live in the page that scrolls up (.pg .pgs); elsewhere back in the card
       if (on) E.pgs.appendChild(E.ctl); else { E.pg.scrollTop = 0; E.pg.parentNode.insertBefore(E.ctl, E.pg); }
@@ -3475,9 +4735,17 @@
       const top = tb.height ? Math.round(tb.bottom - C.top) : 0;
       this.style.setProperty('--c3d-top-h', top + 'px');
       this.style.setProperty('--c3d-nav-h', (nav.height ? Math.max(0, Math.round(C.bottom - nav.top)) : 0) + 'px');
-      const pl = (this._gl || 0) / w;
-      // the whole height (the backdrop then runs behind the top bar too); the cassette sits in the middle of it
-      return { x: 0.01 + pl, y: 0, w: 0.49 - pl, h: 1, m: Math.max(0.42, (top * 2 + 12) / h) };
+      // Center the artwork in the same usable vertical space as the controls.
+      const rightColumn = w * 0.51;
+      const left = (this._gl || 0) + Math.max(14, Math.min(26, w * 0.035));
+      const right = rightColumn - Math.max(18, Math.min(28, w * 0.04));
+      const bottomInset = Math.max(0, parseFloat(getComputedStyle(E.ctl).paddingBottom) || 0);
+      const artworkTop = top + 10;
+      const artworkHeight = Math.max(1, h - top - bottomInset - 20);
+      return {
+        x: left / w, y: artworkTop / h,
+        w: Math.max(1, right - left) / w, h: artworkHeight / h, m: 0.58,
+      };
     }
 
     // v11.3: sideways, Home Assistant keeps the page clear of the notch and rounded corners on both sides, so a
@@ -3499,7 +4767,7 @@
       this.style.marginRight = rr ? -rr + 'px' : '';
       this.style.setProperty('--c3d-padl', l + 'px');
       this.style.setProperty('--c3d-padr', rr + 'px');
-      requestAnimationFrame(() => { if (this._tape) this._tape.fit(); this._arrange(); });
+      requestAnimationFrame(() => this._arrange());
     }
 
     // v11.2: shares the song (the phone's share sheet): "Title – Artist".
@@ -3519,8 +4787,7 @@
       const topEl = this._fs ? E.fsx : E.top, tb = topEl.getBoundingClientRect();
       const top = Math.max(0, (tb.height ? tb.bottom - C.top : 0) + 4);
       this.style.setProperty('--c3d-top-b', Math.round(top) + 'px'); // v11.9: where the home screen starts
-      if (this._view === 'lyrics') {
-        // v11.4: bigger, now the lyrics are one line; v11.6: but always leaves the line ~120px (short cards)
+      if (this._view === 'lyrics' && !this._fs) {
         const ctlH = E.ctl.offsetHeight || 300;
         const ch = Math.max(90, Math.min(h * 0.3, w * 0.6, h - ctlH - top - 6 - 40 - 10 - 120));
         this.style.setProperty('--c3d-lyv-top', Math.round(top + ch + 6) + 'px');
@@ -3529,8 +4796,13 @@
       }
       const sy = this._pgOk() ? E.pg.scrollTop : 0; // v11.7: the cassette scrolls up with the page
       const npTop = E.np.getBoundingClientRect().top - C.top + sy;
-      const avail = Math.max(h * 0.25, npTop - top - 10);
-      return { x: 0, y: (top - sy) / h, w: 1, h: Math.min(1 - top / h, avail / h), m: 0.5 };
+      const compact = this.hasAttribute('compact-phone');
+      const avail = compact ? Math.max(1, npTop - top - 8) : Math.max(h * 0.25, npTop - top - 10);
+      const artworkHeight = Math.min(h - top, avail);
+      if (this._fs && this._view === 'lyrics') {
+        this.style.setProperty('--c3d-lyv-top', Math.round(top + artworkHeight + 6) + 'px');
+      }
+      return { x: 0, y: (top - sy) / h, w: 1, h: artworkHeight / h, m: 0.5 };
     }
 
     // The phone top bar: "Now playing from" + where (cassette view), "Lyrics · title" (lyrics view).
@@ -3541,18 +4813,17 @@
       const has = !!(src && src.hasTrack);
       let t1 = 'Now playing from', t2 = '', one = false;
       if (this._view === 'lyrics') { t1 = 'Lyrics'; t2 = has ? src.title : ''; one = true; }
-      else if (src) t2 = src.key === 'entity' ? niceName(src.name) : src.key === 'ipod' ? 'iPod' : src.key === 'webamp' ? 'Winamp' : '';
+      else if (src) t2 = niceName(src.name);
       if (!t2 && !one) t1 = 'Now playing';
       E.top.classList.toggle('one', one && !!t2);
       if (E.t1.textContent !== t1) E.t1.textContent = t1;
       if (E.t2.textContent !== t2) E.t2.textContent = t2;
       // the chevron closes an open view; on the cassette it goes back a page (hidden when there is none);
       // v11.11: on the phone player with Music Assistant it is the Home button instead (hidden on the home screen)
-      const homeBtn = this._homeAvail() && this._view === 'cassette' && !this._fs;
-      const ic = homeBtn ? 'home' : 'chevDown';
-      if (E.tdn.dataset.ic !== ic) { E.tdn.dataset.ic = ic; E.tdn.innerHTML = svgIcon(ic); }
+      const homeBtn = this._canDismissPhonePlayer();
+      if (E.tdn.dataset.ic !== 'chevDown') { E.tdn.dataset.ic = 'chevDown'; E.tdn.innerHTML = svgIcon('chevDown'); }
       E.tdn.style.visibility = this.hasAttribute('home') ? 'hidden' : homeBtn || this._view !== 'cassette' || history.length > 1 ? '' : 'hidden';
-      E.tdn.setAttribute('aria-label', homeBtn ? 'Home' : this._view !== 'cassette' ? 'Close' : 'Back');
+      E.tdn.setAttribute('aria-label', homeBtn ? 'Back to Home' : this._view !== 'cassette' ? 'Close' : 'Back');
     }
 
     // The phone extras that follow the song: top bar and the queue sheet's mini player.
@@ -3564,7 +4835,7 @@
       if (E.mArt.dataset.src !== art) { E.mArt.dataset.src = art; if (art) E.mArt.src = art; else E.mArt.removeAttribute('src'); }
       E.mArt.hidden = !art;
       // v11.15: title and artist on one line ("Title • Artist") that scrolls when it is too long
-      this._setMq(E.mTi, artist ? `${title} • ${artist}` : title);
+      this._setMq(E.mTi, title, artist);
       E.mPlay.classList.toggle('on', playing);
       E.mPlay.setAttribute('aria-label', playing ? 'Pause' : 'Play');
       E.mPlay.disabled = !src; E.mNext.disabled = !src || (src.caps && src.caps.next === false);
@@ -3576,28 +4847,111 @@
       const E = this._els;
       const on = (el, fn) => el.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
       on(E.tdn, () => {
-        if (E.tdn.dataset.ic === 'home') { this._homeManual = true; this._paintHome(); return; } // v11.11
+        if (this._dismissPhonePlayer()) return;
         if (this._view !== 'cassette') this._setView('cassette');
         else if (this._fs) this._exitFs();
         else if (history.length > 1) history.back();
       });
+      let swipe;
+      E.card.addEventListener('touchstart', (e) => {
+        const target = e.composedPath()[0];
+        swipe = null;
+        if (!this._canDismissPhonePlayer() || E.pg.scrollTop > 2 || !E.menu.hidden || e.touches.length !== 1 ||
+            target?.closest?.('button, a, input, [role="slider"], .tn-grab, .pgc')) return;
+        const touch = e.touches[0];
+        swipe = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+      }, { passive: true });
+      E.card.addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
+      E.card.addEventListener('touchend', (e) => {
+        const start = swipe;
+        swipe = null;
+        if (!start || e.touches.length || E.pg.scrollTop > 2) return;
+        const touch = [...e.changedTouches].find((point) => point.identifier === start.id);
+        if (!touch) return;
+        const down = touch.clientY - start.y;
+        if (down >= 56 && down > Math.abs(touch.clientX - start.x) * 1.5) this._dismissPhonePlayer();
+      }, { passive: true });
       on(E.more, () => { if (E.menu.hidden) this._openMenu(); else this._closeMenu(); });
       on(E.menu, (e) => {
         const act = e.target.closest('[data-act]');
         if (!act) return;
         this._closeMenu();
-        if (act.dataset.act === 'recent') { this._qtab = 'recent'; this._qsig = null; if (this._view === 'queue') this._renderQueue(); else this._setView('queue'); }
         if (act.dataset.act === 'fs') this._toggleFs();
-        if (act.dataset.act === 'theme') this._setTheme(act.dataset.v); // v11.5; v11.16: a choice of three
-        if (act.dataset.act === 'finish') this._setFinish(this._tnFinish() === 'silver' ? 'black' : 'silver'); // v11.16
+        if (act.dataset.act === 'home' && this._desktopHomeAvailable()) {
+          this._homeManual = true;
+          this._setView('cassette');
+          this._paintHome();
+        }
+        if (act.dataset.act === 'themereset') this._setTheme(null); // v11.22: back to the card's theme option
+        if (act.dataset.act === 'theme') {
+          if (act.dataset.v === 'turntable' && this._themeName() === 'turntable') {
+            this._setFinish(this._nextTnFinish());
+          } else if (act.dataset.v === 'cd_player' && this._themeName() === 'cd_player') {
+            this._setCdFinish(this._cdFinish(true));
+          } else {
+            this._setTheme(act.dataset.v);
+          }
+        }
       });
       on(E.dmore, () => { if (E.menu.hidden) this._openMenu(); else this._closeMenu(); }); // v11.16: desktop ⋯
       E.card.addEventListener('pointerdown', (e) => { if (!E.menu.hidden && !e.composedPath().some((n) => n === E.menu || n === E.more || n === E.dkMore || n === E.dmore)) this._closeMenu(); });
+      this._bindPhoneFullscreenDrag();
+      const expandedLyrics = () => this.hasAttribute('fs-lyrics-expanded') && !this.hasAttribute('lyf');
+      const closeLyrics = () => {
+        this._setView('cassette');
+        this._showControls('touch');
+      };
+      let lyricsSwipe;
+      let lyricsSlide;
+      E.lyv.addEventListener('touchstart', (e) => {
+        lyricsSwipe = null;
+        if (!expandedLyrics() || e.touches.length !== 1 || e.target.closest('button') ||
+            (E.lyvScroll.contains(e.target) && E.lyvScroll.scrollTop > 2)) return;
+        const touch = e.touches[0];
+        lyricsSwipe = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+      }, { passive: true });
+      E.lyv.addEventListener('touchcancel', () => { lyricsSwipe = null; }, { passive: true });
+      E.lyv.addEventListener('touchend', (e) => {
+        const start = lyricsSwipe;
+        lyricsSwipe = null;
+        if (!start || !expandedLyrics() || e.touches.length) return;
+        const touch = [...e.changedTouches].find((point) => point.identifier === start.id);
+        if (!touch) return;
+        const down = touch.clientY - start.y;
+        if (down < 56 || down <= Math.abs(touch.clientX - start.x) * 1.5) return;
+        if (e.cancelable) e.preventDefault();
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !E.lyv.animate) {
+          closeLyrics();
+        } else if (!lyricsSlide) {
+          lyricsSlide = E.lyv.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(105%)' }],
+            { duration: 280, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'forwards' });
+          lyricsSlide.finished.then(() => {
+            if (expandedLyrics()) closeLyrics();
+          }, () => {}).finally(() => { lyricsSlide.cancel(); lyricsSlide = null; });
+        }
+      });
+      let lyricsTap;
+      E.card.addEventListener('pointerdown', (e) => {
+        if (this.hasAttribute('fs-lyrics-expanded') && e.isPrimary) lyricsTap = { x: e.clientX, y: e.clientY };
+      }, true);
+      E.card.addEventListener('pointercancel', () => { lyricsTap = null; }, true);
+      E.card.addEventListener('click', (e) => {
+        const start = lyricsTap;
+        lyricsTap = null;
+        if (!expandedLyrics() || e.target.closest('button, a, input, [role="slider"]')) return;
+        if (e.detail && (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        closeLyrics();
+      }, true);
       on(E.fsx, () => this._exitFs());
       on(E.shr, () => this._share());
-      on(E.qdn, () => this._setView('cassette'));
+      on(E.qmini.querySelector('.mopen'), () => {
+        if (!this.hasAttribute('phone') || this._view !== 'queue') return;
+        this._setView('cassette');
+        this._homeLeave();
+      });
       on(E.mPrev, () => this._control('prev')); // v11.15
-      on(E.mPlay, () => this._control('play'));
       on(E.mNext, () => this._control('next'));
       on(E.qclr, () => this._clearQueue());
       // the queue button opens the Queue tab on the phone (Recently played is in the ⋯ menu); runs before the toggle
@@ -3608,6 +4962,7 @@
     // Opens the ⋯ menu (Recently played, Full screen) under its button.
     _openMenu() {
       const E = this._els;
+      E.menu.querySelector('[data-act="home"]').hidden = !this._desktopHomeAvailable() || this.hasAttribute('home');
       E.menu.hidden = false;
       E.more.setAttribute('aria-expanded', 'true');
       E.dmore.setAttribute('aria-expanded', 'true');
@@ -3619,9 +4974,24 @@
         b.setAttribute('aria-checked', String(b.dataset.v === th));
         b.hidden = b.dataset.v === 'tape_recorder' && !small;
       });
-      const fin = E.menu.querySelector('[data-act="finish"]');
-      fin.hidden = th !== 'turntable';
-      fin.setAttribute('aria-checked', String(this._tnFinish() === 'silver'));
+      for (const [value, title, finish, next] of [
+        ['turntable', 'Turntable', this._tnFinish(), this._nextTnFinish()],
+        ['cd_player', 'CD Player', this._cdFinish(), this._cdFinish(true)],
+      ]) {
+        const button = E.menu.querySelector(`[data-v="${value}"]`);
+        const action = th === value ? 'Switch to ' + (next === 'neo_blue' ? 'Neon Blue' : next.replaceAll('_', ' ')) : 'Select ' + title;
+        const label = finish === 'neo_blue' ? 'Neon Blue' : niceName(finish);
+        button.textContent = title + ' · ' + label;
+        button.title = action;
+        button.setAttribute('aria-label', button.textContent + '. ' + action);
+      }
+      // v11.22: "Use card theme (…)" shows while this browser has its own theme pick
+      let picked = null;
+      try { picked = localStorage.getItem(THEME_KEY); } catch (e) { picked = this._themeNow || null; }
+      const reset = E.menu.querySelector('[data-act="themereset"]');
+      const cardTheme = { default: 'Cassette', tape_recorder: 'Tape Recorder', turntable: 'Turntable', cd_player: 'CD Player' }[this._config.theme] || 'Cassette';
+      reset.hidden = !picked;
+      reset.textContent = `Use card theme (${cardTheme})`;
       const first = E.menu.querySelector('button:not([hidden])');
       if (first) first.focus({ preventScroll: true });
     }
@@ -3635,46 +5005,42 @@
       if (E.dmore) E.dmore.setAttribute('aria-expanded', 'false');
     }
 
-    // Clears what Music Assistant plays next (asks first): media_player.clear_playlist on its queue player.
+    // Clears the Music Assistant queue (asks first): media_player.clear_playlist on its queue player; the music stops too.
     _clearQueue() {
       const src = this._src(), ma = src && src.key === 'entity' ? maQueuePlayer(this._hass, src.entity) : null;
       if (!ma) return;
-      if (!window.confirm('Clear the queue? The song playing now keeps playing.')) return;
+      if (!window.confirm('Clear the queue? This also stops the song playing now.')) return;
       this._call('clear_playlist', {}, ma);
       this._maq = null;
       setTimeout(() => { this._qsig = null; this._renderQueue(); }, 800);
     }
 
-    // The queue sheet's header on the phone: "Queue" + where it plays from (or "Recently played"); Clear all for
+    // The queue sheet's header on the phone: "Queue" (or "Recently played"); Clear all for
     // Music Assistant queues with songs after this one.
     _paintQueueHead(tab, data, src) {
       const E = this._els;
       E.qt1.textContent = tab === 'queue' ? 'Queue' : 'Recently played';
-      E.qt2.textContent = tab === 'queue' && data && data.context ? 'Now Playing From ' + data.context : '';
+      E.qmini.hidden = tab === 'queue' && !data?.current;
       E.qclr.hidden = !(tab === 'queue' && data && data.next.length && src && src.key === 'entity' && maQueuePlayer(this._hass, src.entity));
     }
 
-    // The phone queue: a Now playing card (little cassette, title, artist, Playing · time), then "Next up (n tracks)"
+    // The phone queue: a Now playing card (little cassette, title, and artist), then "Next up (n tracks)"
     // with a Shuffle switch, then the songs with their length.
     _phoneQueue(data, src) {
-      const E = this._els, L = E.qlist, playing = !!(src && src.playing);
+      const E = this._els, L = E.qlist;
       const card = document.createElement('div'); card.className = 'npc';
       const art = document.createElement('div'); art.className = 'art';
       const tx = document.createElement('div'); tx.className = 'tx';
       const k = document.createElement('div'); k.className = 'k'; k.textContent = 'Now playing';
       const ti = document.createElement('div'); ti.className = 'ti'; ti.textContent = data.current.title || 'Untitled';
       const ar = document.createElement('div'); ar.className = 'ar'; ar.textContent = data.current.artist || '';
-      const st = document.createElement('div'); st.className = 'st' + (playing ? ' on' : '');
-      st.innerHTML = `<span class="eq${playing ? ' on' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`; // v11.15: the bars move while it plays
-      st.append(playing ? 'Playing' : 'Paused');
-      const tm = document.createElement('span'); tm.className = 'tm'; st.appendChild(tm);
-      tx.append(k, ti, ar, st); card.append(art, tx); L.appendChild(card);
-      const url = this._artUrl || data.current.art;
+      tx.append(k, ti, ar); card.append(art, tx); L.appendChild(card);
+      const url = data.current.art;
       if (url) this._setRowArt(art, url);
       const M = this._modes(src);
       const hd = document.createElement('div'); hd.className = 'nxh';
       const h = document.createElement('h3'); h.textContent = 'Next up';
-      if (data.next.length) { const n = document.createElement('span'); n.textContent = ` (${data.next.length} track${data.next.length === 1 ? '' : 's'})`; h.appendChild(n); }
+      this._appendQueueSummary(L, data);
       hd.appendChild(h);
       if (M.canShuffle != null ? M.canShuffle : M.can) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'nxs' + (M.shuffle ? ' on' : '');
@@ -3798,13 +5164,14 @@
       const ex = list(this._config.connect_exclude), inc = list(this._config.connect_include);
       // names that a Music Assistant group carries (its Google Cast twin of the same name is a group too)
       const groups = new Set();
-      Object.keys(S).forEach((id) => {
-        const a = id.startsWith('media_player.') ? S[id].attributes || {} : null;
+      const players = playerIds(S);
+      players.forEach((id) => {
+        const a = S[id]?.attributes;
         if (a && (a.mass_player_type === 'group' || (a.group_members || []).length > 1)) groups.add(String(a.friendly_name || '').toLowerCase());
       });
       const byName = new Map();
-      Object.keys(S).forEach((id) => {
-        if (!id.startsWith('media_player.')) return;
+      players.forEach((id) => {
+        if (!S[id]) return;
         const st = S[id], a = st.attributes || {}, reg = R[id] || {}, plat = reg.platform || '';
         if (st.state === 'unavailable' || st.state === 'unknown') return;
         if (!inc.has(id) && (ex.has(id) || reg.hidden || /_\d+$/.test(id) || CONNECT_SKIP.has(plat) || !((a.supported_features || 0) & PLAY_MEDIA))) return;
@@ -3817,14 +5184,8 @@
       return [...byName.values()].sort((x, y) => x.name.localeCompare(y.name));
     }
 
-    // The source that runs the Connect panel: the followed song's source, else the iPod when its card is on the page
-    // (so you can pick a speaker before playing), else the media player source.
-    _connectSource(src) {
-      const S = src && srcOf(src.key);
-      if (S && S.device) return S;
-      const ip = SOURCES.list.get('ipod');
-      return ip && ip.device && safe(() => ip.device(this, null)) ? ip : entitySource;
-    }
+    // Connect lists and switches Home Assistant media players.
+    _connectSource() { return entitySource; }
 
     // The Music Assistant queue for the song on `ma` (cached per song): { status: loading | ok | error, name, next, sig }.
     // Starts a read when there is none for this song (or the last one is over a minute old, so edits made elsewhere
@@ -3834,9 +5195,10 @@
       if (Q && Q.key === key && (Q.status === 'loading' || now - Q.at < 60000)) return Q;
       const keep = Q && Q.key === key && Q.status === 'ok' ? Q : null; // keep showing the old list while it refreshes
       this._maq = keep ? { ...keep, at: now } : { key, status: 'loading', at: now };
+      const request = this._maq;
       maQueue(this._hass, ma).then((r) => ({ key, status: 'ok', at: Date.now(), ...r }), () => ({ key, status: 'error', at: Date.now() }))
         .then((q) => {
-          if (!this._maq || this._maq.key !== key) return;
+          if (this._maq !== request) return;
           this._maq = q; this._qsig = null; this._renderQueue();
           if (this._pgOn()) { this._pgqSig = null; this._paintPg(); } // v11.7
         });
@@ -3857,7 +5219,7 @@
       const L = E.clist;
       L.textContent = '';
       const msg = (t, cls) => { const m = document.createElement('p'); m.className = 'msg' + (cls ? ' ' + cls : ''); m.textContent = t; L.appendChild(m); };
-      E.ctitle.textContent = phone ? 'Connect to a device' : 'Connect';
+      E.ctitle.textContent = 'Connect';
       if (phone) { this._phoneConnect(L, S, cur, others, locked, got, playing, msg); return; }
       if (cur) {
         const box = document.createElement('div'); box.className = 'now';
@@ -3891,11 +5253,21 @@
       return row;
     }
 
-    // Switches the device: the source moves its music there (the iPod) or follows that player (media players).
-    _connectTo(id) {
+    // Move the queue when possible, then follow the chosen player.
+    async _connectTo(id) {
       const S = this._connectSource(this._src());
-      if (!S.connectTo) return;
-      try { S.connectTo(this, id); } catch (e) { console.warn('[cassette-3d-card] could not switch to', id, e); }
+      if (!S.connectTo || this._connectPending) return;
+      this._connectPending = true;
+      this._finishTransport();
+      try {
+        if (await S.connectTo(this, id) === false) return;
+      } catch (e) {
+        console.warn('[cassette-3d-card] could not switch to', id, e);
+        this._toast('Couldn’t switch playback to that device.');
+        return;
+      } finally {
+        this._connectPending = false;
+      }
       this._csig = null; this._qsig = null;
       this._syncPlayer();
       this._renderConnect();
@@ -3907,12 +5279,23 @@
       const S = this._connectSource(src), cur = safe(() => S.device(this, src));
       const away = !!(cur && cur.kind !== 'browser');
       this._els.cbtn.classList.toggle('away', away);
-      const L0 = !(src && src.hasTrack) ? this._lastSong() : null; // v11.14
-      const t = away && src && src.hasTrack ? 'Playing on ' + cur.name : L0 ? 'Jump back in' + (L0.dev ? ' · ' + L0.dev : '') : '';
+      const L0 = this._canResumeLast(src) ? this._lastSong() : null; // v11.14
+      const desktop = !this.hasAttribute('phone') && !this.hasAttribute('land');
+      const detail = cur && (away || desktop) && src?.hasTrack
+        ? 'Playing on ' + cur.name : L0 ? 'Jump back in' + (L0.dev ? ' · ' + L0.dev : '') : '';
+      const provider = this._trackSourceName(src);
+      const suffix = desktop && detail && provider ? '· ' + provider : '';
+      const t = suffix ? detail : [detail, provider].filter(Boolean).join(' · ');
       const pill = cur ? (cur.kind === 'browser' ? (cur.name === 'This Browser' ? 'This Browser' : 'This device') : cur.name) : 'Devices';
       if (this._els.cbTxt.textContent !== pill) this._els.cbTxt.textContent = pill;
-      if (this._els.npDev.textContent !== t) this._els.npDev.textContent = t;
-      this._els.npDev.hidden = !t;
+      const { npDev, npDevText, npDevSource } = this._els;
+      const suffixChanged = npDevSource.textContent !== suffix;
+      if (suffixChanged) npDevSource.textContent = suffix;
+      npDevSource.hidden = !suffix;
+      npDev.hidden = !t;
+      const previous = npDevText.dataset.t;
+      this._setMq(npDevText, t);
+      if (suffixChanged && previous === t) this._fitMq(npDevText);
     }
 
     // Draws the lyrics view for the current song: every line (synced), plain text, or a short note.
@@ -3988,7 +5371,6 @@
       const on = (el, fn) => el.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
       E.lyOne.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._openLyf(); } });
       on(E.lfdn, () => this._closeLyf());
-      on(E.lfpp, () => { this._control('play'); });
       on(E.lfshr, () => this._share());
       this._bindBar(E.lfbar, (f, done, step) => this._seekTo(f, done, step));
       ['wheel', 'touchmove', 'pointerdown'].forEach((n) => E.lfsc.addEventListener(n, () => { this._lyfUser = performance.now(); }, { passive: true }));
@@ -4006,7 +5388,7 @@
       this._renderLyf();
       this._paintLyf();
       this._paintLyfProg();
-      if (!this._lyfTimer) this._lyfTimer = setInterval(() => this._paintLyfProg(), PROGRESS_MS);
+      this._run();
       if (this._fs === 'page') this._themeColor(true);
       this._lyricTick();
     }
@@ -4016,7 +5398,7 @@
       const E = this._els;
       this.removeAttribute('lyf');
       E.lyf.inert = true; E.lyf.setAttribute('aria-hidden', 'true');
-      if (this._lyfTimer) { clearInterval(this._lyfTimer); this._lyfTimer = null; }
+      this._run();
       if (this._fs === 'page') this._themeColor(true);
       if (this.hasAttribute('deck') && this._view === 'lyrics') this._setView('cassette'); // v11.5: the deck has no lyrics view
     }
@@ -4064,7 +5446,7 @@
     _paintLyf(src) {
       const E = this._els;
       if (src === undefined) src = this._src();
-      const has = !!(src && src.hasTrack), playing = !!(src && src.playing);
+      const has = !!(src && src.hasTrack), playing = this._canPause(src);
       const t = has ? src.title : 'Not playing', a = has ? src.artist || '' : '';
       if (E.lft1.textContent !== t) E.lft1.textContent = t;
       if (E.lft2.textContent !== a) E.lft2.textContent = a;
@@ -4090,19 +5472,36 @@
 
     // ---------- v11.14: Jump back in (the last song played here) ----------
 
-    // What Music Assistant knows about the song on `ma` (asked once per song, shared): { uri, fav, ctx }.
+    // Reads metadata for the matching Music Assistant queue item and shares the lookup across callers.
     _songInfo(ma, src) {
-      const key = `${ma}|${src.title}|${src.artist}`;
-      if (this._sInfo && this._sInfo.key === key) return this._sInfo.p;
+      const mediaId = this._hass?.states[src.entity]?.attributes?.media_content_id || '';
+      const key = `${ma}|${src.title}|${src.artist}|${mediaId}`;
+      if (this._sInfo?.key === key) return this._sInfo.p;
+      const lookup = { key, p: null };
       let p;
       try {
         p = Promise.resolve(callWithResponse(this._hass, 'music_assistant', 'get_queue', {}, ma)).then((d) => {
-          const mi = d && d.current_item && d.current_item.media_item;
-          return { uri: (mi && mi.uri) || '', fav: !!(mi && mi.favorite === true), ctx: (d && d.name) || '' };
+          const item = d?.current_item, mi = item?.media_item;
+          const normalize = (value) => String(value || '').normalize('NFKC').trim().toLowerCase();
+          const title = normalize(mi?.name);
+          const artist = normalize(src.artist);
+          const queueArtists = (mi?.artists || []).map((a) => normalize(plainArtist(a?.name))).filter(Boolean);
+          if (!title || title !== normalize(src.title) ||
+              (artist && queueArtists.length && !queueArtists.some((name) => artist.includes(name)))) return null;
+          const image = mi.image || mi.album?.image || item.image || '';
+          const art = typeof image === 'string' && !/(?:media_player_proxy|proxy_image|^blob:)/i.test(image) ? image : '';
+          return { uri: mi.uri || '', art, album: mi.album || null, format: item.stream_details?.content_type,
+            provider: item.stream_details?.provider,
+            trackNumber: mi.track_number,
+            fav: mi.favorite === true, ctx: d.name || '' };
         }, () => null);
       } catch (e) { p = Promise.resolve(null); } // never let a failed read stop the update
-      this._sInfo = { key, p };
-      return p;
+      lookup.p = p.then((info) => {
+        if (!info && this._sInfo === lookup) this._sInfo = null;
+        return info;
+      });
+      this._sInfo = lookup;
+      return lookup.p;
     }
 
     // Saves the song playing on a media player (title, artist, cover, the player, Music Assistant's uri, where it
@@ -4120,14 +5519,14 @@
       const L = { t: src.title, a: src.artist || '', art: this._artFor(src) || '', ent: ma || src.entity, dev, pos: P.pos || 0, dur: P.dur || 0,
         cid: a.media_content_id ? String(a.media_content_id) : '', ctype: a.media_content_type || 'music', uri: '', at: now };
       const old = this._lastSong(true);
-      if (old && old.t === L.t && old.a === L.a && old.ent === L.ent) L.uri = old.uri || '';
+      if (old && old.t === L.t && old.a === L.a && old.cid === L.cid && old.ent === L.ent) L.uri = old.uri || '';
       this._lastSaved = { key, playing, pos: L.pos, at: now };
       try { localStorage.setItem(LAST_KEY, JSON.stringify(L)); } catch (e) { /* storage blocked */ }
       this._lastCache = L;
       if (ma && !L.uri) this._songInfo(ma, src).then((i) => {
         if (!i || !i.uri) return;
         const cur = this._lastSong(true);
-        if (cur && cur.t === L.t && cur.ent === L.ent) { cur.uri = i.uri; try { localStorage.setItem(LAST_KEY, JSON.stringify(cur)); } catch (e) { /* blocked */ } this._lastCache = cur; }
+        if (cur && cur.t === L.t && cur.a === L.a && cur.cid === L.cid && cur.ent === L.ent) { cur.uri = i.uri; try { localStorage.setItem(LAST_KEY, JSON.stringify(cur)); } catch (e) { /* blocked */ } this._lastCache = cur; }
       });
     }
 
@@ -4145,26 +5544,44 @@
     // screen's speaker). A Music Assistant player still holding the song just resumes; otherwise Music Assistant
     // plays it again (by uri, else by name and artist), or a media player gets its content id back; then the card
     // jumps to where it was once the song is on (_resumeTick) and follows that player.
-    _resumeLast() {
+    _matchesSaved(song, id) {
+      const player = readEntity(this._hass, id);
+      if (!player || player.title !== song.t || (song.a && player.artist !== song.a)) return false;
+      const cid = this._hass.states[id].attributes.media_content_id;
+      if (cid && (song.cid || song.uri)) return String(cid) === song.cid || String(cid) === song.uri;
+      return !!song.a;
+    }
+
+    // Plays the last song again from where it stopped (Jump back in); tile is the home tile to mark busy.
+    _resumeLast(tile) {
       const L = this._lastSong(), h = this._hass;
       if (!L || !h) return;
       const S = h.states, up = (x) => !!(x && S[x] && S[x].state !== 'unavailable');
       const tg = up(L.ent) ? L.ent : this._homeTarget();
       if (!tg) { this._setView('connect'); return; }
-      const st = S[tg], a = (st && st.attributes) || {};
-      const same = a.media_title === L.t && (st.state === 'paused' || st.state === 'idle' || st.state === 'on');
+      const st = S[tg];
+      const same = this._matchesSaved(L, tg) && (st.state === 'paused' || st.state === 'idle' || st.state === 'on');
+      this._cancelPlaybackRequest();
+      const pending = tile && this._startHomePlayback(tile, tg, L.t);
+      const request = this._playRequest = pending?.request || {};
       let job;
       if (same) job = this._hass.callService('media_player', 'media_play', { entity_id: tg });
       else if (isMA(h, tg)) {
         const d = L.uri ? { media_id: L.uri, media_type: 'track', enqueue: 'play' } : { media_id: L.t, media_type: 'track', enqueue: 'play', ...(L.a ? { artist: L.a } : {}) };
         job = this._hass.callService('music_assistant', 'play_media', { ...d, entity_id: tg });
       } else if (L.cid) job = this._hass.callService('media_player', 'play_media', { entity_id: tg, media_content_id: L.cid, media_content_type: L.ctype || 'music' });
-      else { this._toast("Can't play that song again here"); return; }
-      this._resumeAt = L.pos > 5 && (!L.dur || L.pos < L.dur - 8) ? { t: L.t, pos: L.pos, until: Date.now() + 30000 } : null;
-      this._homeManual = false;
-      const mine = [this._picked, this._config.entity].some((c) => c && S[c] && (c === tg || maTwin(h, c) === tg));
+      else {
+        if (pending) this._finishHomePlayback("Couldn’t start playback.");
+        else this._toast("Can't play that song again here");
+        return;
+      }
+      this._resumeAt = L.pos > 5 && (!L.dur || L.pos < L.dur - 8) ? { song: L, target: tg, pos: L.pos, until: Date.now() + 30000 } : null;
+      if (!pending) this._homeManual = false;
+      const mine = this._entityId() === tg;
       if (!mine) { this._picked = tg; this._auto = null; try { localStorage.setItem(FOLLOW_KEY, tg); } catch (e) { /* blocked */ } }
       Promise.resolve(job).then(() => setTimeout(() => this._syncPlayer(), 600), (e) => {
+        if (this._playRequest !== request) return;
+        if (pending && this._homePlayback === pending) this._finishHomePlayback("Couldn’t start playback. Try again.");
         this._resumeAt = null; this._toast("Couldn't play it again"); console.warn('[cassette-3d-card] resume failed', e);
       });
     }
@@ -4174,10 +5591,12 @@
       const R = this._resumeAt;
       if (!R) return;
       if (Date.now() > R.until) { this._resumeAt = null; return; }
-      if (!(src && src.hasTrack && src.playing && src.title === R.t)) return;
+      if (!src?.hasTrack || !src.playing || !this._canSeek) return;
+      if (src.entity !== R.target) { this._resumeAt = null; return; }
+      if (this._hass.states[R.target]?.state !== 'playing' || !this._matchesSaved(R.song, R.target)) return;
       this._resumeAt = null;
       const P = this._posNow();
-      if (this._canSeek && (!P || Math.abs((P.pos || 0) - R.pos) > 4)) this._seekSeconds(R.pos);
+      if (this._canSeek && (!P || Math.abs((P.pos || 0) - R.pos) > 4)) this._seekSeconds(R.pos, src);
     }
 
     // ---------- v11.12: like (Music Assistant favourites) ----------
@@ -4190,8 +5609,14 @@
       const ma = maQueuePlayer(h, src.entity), E = h.entities || {};
       const dev = ma && E[ma] && E[ma].device_id;
       if (!dev) return null;
-      const btn = Object.keys(E).find((id) => id.startsWith('button.') && E[id].device_id === dev && E[id].platform === 'music_assistant' &&
-        (E[id].translation_key === 'favorite_now_playing' || /favorite_current_song/.test(id)));
+      // the button for this device is looked up again only when the device or Home Assistant's entity registry changes
+      let L = this._likeBtn;
+      if (!L || L.dev !== dev || L.reg !== E) {
+        const found = Object.keys(E).find((id) => id.startsWith('button.') && E[id].device_id === dev && E[id].platform === 'music_assistant' &&
+          (E[id].translation_key === 'favorite_now_playing' || /favorite_current_song/.test(id)));
+        L = this._likeBtn = { dev, reg: E, btn: found || null };
+      }
+      const btn = L.btn;
       return btn && h.states[btn] && h.states[btn].state !== 'unavailable' ? [ma, btn] : null;
     }
 
@@ -4252,16 +5677,64 @@
     // Shown on the phone (upright, not the Tape Recorder or full screen) and on wide screens (v11.10) when the
     // followed player has no song for a few seconds, Music Assistant is installed, and `home` is not false; it stays
     // under the Queue / Connect panels (not the lyrics). Otherwise the empty cassette stays (and sideways on a phone).
+    _desktopHomeAvailable() {
+      return !this.hasAttribute('phone') && !this.hasAttribute('land') && !this.hasAttribute('deck') &&
+        this._config.home !== false && !!this._hass?.config?.components?.includes('music_assistant');
+    }
+
+    // Whether the home screen should cover the player now (Music Assistant installed, home not false, no song or opened with the Home button).
     _homeWanted(src) {
       const h = this._hass, phone = this.hasAttribute('phone');
       if (this._config.home === false || this.hasAttribute('land') || this.hasAttribute('deck') || this._view === 'lyrics' || (phone && this._fs)) return false;
       if (!(h && h.config && (h.config.components || []).indexOf('music_assistant') >= 0)) return false;
-      if (phone && this._homeManual) return true; // v11.11: opened with the Home button
-      return !(src && src.hasTrack);
+      if (this._homeManual || this._homePlayback) return true;
+      if (phone) return !src?.hasTrack && !this._stayOnPhonePlayer;
+      return !src?.hasTrack && !this._stayOnDesktopPlayer;
     }
 
     // v11.11: the phone has a Home button (top left on the player): upright layout, not the Tape Recorder, Music
     // Assistant installed and `home` not false.
+    _canDismissPhonePlayer() {
+      return this._homeAvail() && this._pgOk();
+    }
+
+    // Phone: slides the player down and away to the home screen (swipe down, or the Home button); false when not allowed.
+    _dismissPhonePlayer() {
+      if (this._phoneDismiss) return true;
+      if (!this._canDismissPhonePlayer()) return false;
+      const openHome = () => {
+        if (!this.isConnected || !this._canDismissPhonePlayer()) return;
+        this._homeManual = true;
+        this._paintHome();
+      };
+      const E = this._els;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof E.card.animate !== 'function') {
+        openHome();
+        return true;
+      }
+
+      const distance = Math.min(200, E.card.clientHeight * 0.35);
+      const animations = [E.top, E.ctl, E.pg, E.canvas, E.tn].map((layer) => layer.animate([
+        { translate: '0 0', opacity: 1 },
+        { translate: `0 ${distance * 0.35}px`, opacity: 1, offset: 0.42 },
+        { translate: `0 ${distance}px`, opacity: 0 },
+      ], { duration: 280, easing: 'cubic-bezier(.32, .08, .2, 1)', fill: 'forwards' }));
+      this._phoneDismiss = animations;
+      Promise.allSettled(animations.map((animation) => animation.finished)).then((results) => {
+        if (this._phoneDismiss !== animations) return;
+        this._phoneDismiss = null;
+        if (results.every((result) => result.status === 'fulfilled')) {
+          openHome();
+          if (this.hasAttribute('home')) E.home.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: 130, easing: 'ease-out',
+          });
+        }
+        animations.forEach((animation) => animation.cancel());
+      });
+      return true;
+    }
+
+    // Whether the phone has a Home button: upright layout, not the Tape Recorder, Music Assistant installed and home not false.
     _homeAvail() {
       const h = this._hass;
       return this._config.home !== false && this.hasAttribute('phone') && !this.hasAttribute('deck') &&
@@ -4271,73 +5744,406 @@
     // Wires the home screen: the speaker button opens Connect; a tile plays its song, playlist or album.
     _bindHome() {
       const E = this._els;
+      const browser = E.home.querySelector('.hmbrowse');
+      browser.querySelector('.hmbback').addEventListener('click', () => this._backHomeBrowse());
+      browser.querySelector('.hmb-layout').addEventListener('click', () => {
+        const view = this._homeBrowse;
+        if (!view?.phoneShelf || view.item) return;
+        view.list = !view.list;
+        this._drawHomeBrowse();
+      });
+      browser.querySelector('.hmbmore').addEventListener('click', () => {
+        const view = this._homeBrowse;
+        if (!view) return;
+        if (view.item) this._loadHomePreview(view);
+        else this._loadHomeShelf(view);
+      });
+      const browseSearch = browser.querySelector('.hmbsearch');
+      browseSearch.addEventListener('input', () => {
+        const view = this._homeBrowse;
+        if (!view || view.item) return;
+        view.query = browseSearch.value.trim();
+        this._resetHomeShelf(view, 250);
+      });
+      browser.querySelector('.hmbsort').addEventListener('change', (e) => {
+        const view = this._homeBrowse;
+        if (!view || view.item) return;
+        view.sort = e.target.value;
+        this._resetHomeShelf(view);
+      });
+      E.home.querySelector('.hmgrid-more').addEventListener('click', () => this._loadPhoneHomeGrid());
+      const filters = E.home.querySelector('.hmfilters');
+      filters.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-filter]');
+        if (!chip) return;
+        const previous = this._homeFilter || 'all';
+        this._homeFilter = chip.dataset.filter;
+        filters.querySelectorAll('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b === chip)));
+        this._homeDraw();
+        if (this.hasAttribute('phone') && previous !== this._homeFilter) {
+          E.home.querySelector('.hmscroll').scrollTop = 0;
+        }
+      });
+      const search = E.home.querySelector('.hmsearch');
+      const clearSearch = E.home.querySelector('.hmsearch-clear');
+      const updateSearch = () => {
+        this._homeQuery = search.value.trim().toLowerCase();
+        clearSearch.hidden = !search.value;
+        this._homeDraw();
+      };
+      search.addEventListener('input', updateSearch);
+      clearSearch.addEventListener('click', () => {
+        search.value = '';
+        updateSearch();
+        search.focus();
+      });
+      const sort = E.home.querySelector('.hmsort');
+      sort.addEventListener('click', () => {
+        this._homeAlphabetical = !this._homeAlphabetical;
+        sort.textContent = this._homeAlphabetical ? 'A–Z' : 'Recently played';
+        sort.setAttribute('aria-pressed', String(this._homeAlphabetical));
+        this._homeDraw();
+      });
+      E.home.querySelector('.hmrefresh').addEventListener('click', () => this._homeLoad());
       E.hmP.addEventListener('click', (e) => { e.stopPropagation(); this._setView('connect'); });
+      const panel = E.home.querySelector('.hmpanel');
+      const toggle = panel.querySelector('.hmpanel-toggle');
+      const setCollapsed = (collapsed) => {
+        panel.classList.toggle('collapsed', collapsed);
+        toggle.setAttribute('aria-expanded', String(!collapsed));
+        const label = collapsed ? 'Expand shortcuts' : 'Collapse shortcuts';
+        toggle.setAttribute('aria-label', label);
+        toggle.title = label;
+      };
+      try { setCollapsed(localStorage.getItem(HOME_PANEL_KEY) === 'true'); }
+      catch (e) { setCollapsed(false); }
+      toggle.addEventListener('click', () => {
+        const collapsed = !panel.classList.contains('collapsed');
+        setCollapsed(collapsed);
+        try { localStorage.setItem(HOME_PANEL_KEY, String(collapsed)); } catch (e) { /* storage blocked */ }
+      });
+      panel.querySelector('.hmpanel-device').addEventListener('click', () => this._setView('connect'));
+      this._drawHomePins();
       E.hmB.addEventListener('click', (e) => {
         e.stopPropagation();
         const t = e.target.closest('[data-i]');
-        if (t) this._homePlay(t);
+        if (!t) return;
+        const it = this._homeItems?.[+t.dataset.i];
+        if (e.target.closest('.hmtile-play') && this._canPreviewHomeItem(it)) this._openHomePreview(it, e.target);
+        else this._homePlay(t, it);
       });
       E.hmB.addEventListener('keydown', (e) => {
+        if (e.target.closest('button')) return;
         const t = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-i]');
         if (t) { e.preventDefault(); this._homePlay(t); }
       });
       E.home.addEventListener('pointerdown', (e) => e.stopPropagation());
       // v11.11: the mini player: play / pause, or back to the player
-      E.hmMP.addEventListener('click', (e) => { e.stopPropagation(); this._control('play'); });
+      E.hmNow.addEventListener('click', () => this._homeLeave());
+      const trackInfo = E.np.querySelector('.tx');
+      const openDesktopPlayer = (e) => {
+        if (!this.matches('[home][desktop-home-controls]:not([phone])')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this._homeLeave();
+      };
+      E.npCover.addEventListener('click', (e) => {
+        if (this.matches('[home][desktop-home-controls]:not([phone])')) openDesktopPlayer(e);
+        else if (!this.hasAttribute('home') && this._view === 'cassette') {
+          e.stopPropagation();
+          this._openAlbumSleeve();
+        }
+      });
+      E.sleeve.addEventListener('close', () => { if (!E.sleeve.open) this._sleeveRequest = null; });
+      E.npSticker.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this._qualityTrack) this._qualityTrack.dismissed = true;
+        for (const sticker of E.formatStickers) sticker.hidden = true;
+        if (!E.npCover.disabled) E.npCover.focus({ preventScroll: true });
+      });
+      trackInfo.addEventListener('click', openDesktopPlayer);
+      trackInfo.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') openDesktopPlayer(e);
+      });
       E.hmM.addEventListener('click', (e) => { e.stopPropagation(); this._homeLeave(); });
       E.hmM.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === E.hmM) { e.preventDefault(); this._homeLeave(); } });
     }
 
-    // Shows or hides the home screen (after 3 s without a song, so it does not flash between songs) and fills it.
+    // Opens Home after playback settles. A paused desktop track can open Home immediately.
     _paintHome(src) {
+      if (this._phoneDismiss) return;
       if (src === undefined) src = this._src();
+      if (src?.playing) { this._stayOnDesktopPlayer = false; this._stayOnPhonePlayer = false; }
+      const pending = this._homePlayback;
+      if (pending) {
+        const st = this._hass?.states[pending.target];
+        const changed = this._homePlaybackTrack(st) !== pending.track;
+        const linkedPlayer = src?.key === 'entity' && src.entity !== pending.target &&
+          maTwin(this._hass, src.entity) === pending.target;
+        const linkedState = linkedPlayer && this._hass.states[src.entity];
+        const linkedStarted = linkedState?.state === 'playing' &&
+          (!pending.linkedBefore?.playing || this._homePlaybackTrack(linkedState) !== pending.linkedBefore.track);
+        if ((st?.state === 'playing' && (changed || !pending.wasPlaying)) || linkedStarted) {
+          this._finishHomePlayback();
+          this._homeManual = false;
+        }
+      }
       const want = this._homeWanted(src), now = Date.now();
+      const delay = this.hasAttribute('phone') ? 3000 : src?.hasTrack ? 0 : 1000;
       if (!want) { this._homeSince = 0; if (this.hasAttribute('home')) this._setHome(false); return; }
       if (!this._homeSince) this._homeSince = now;
-      if (!this.hasAttribute('home') && !this._homeManual && now - this._homeSince < 3000) return;
+      if (!this.hasAttribute('home') && !this._homeManual && now - this._homeSince < delay) return;
       if (!this.hasAttribute('home')) this._setHome(true);
+      const showControls = this._desktopHomeAvailable() && this._ctlMode() !== 'off';
+      const changedControls = this.hasAttribute('desktop-home-controls') !== showControls;
+      this.toggleAttribute('desktop-home-controls', showControls);
+      this._els.home.classList.toggle('no-track', !src?.hasTrack);
+      const { home, hmNow } = this._els;
+      const nowPlayingRow = home.querySelector(this.hasAttribute('phone') ? '.hmfilterbar' : '.hmh');
+      if (hmNow.parentElement !== nowPlayingRow) {
+        if (this.hasAttribute('phone')) nowPlayingRow.append(hmNow);
+        else this._els.hmP.before(hmNow);
+      }
+      this._els.hmNow.classList.toggle('playing', !!src?.playing);
+      this._els.hmNow.querySelector('.eq').classList.toggle('on', !!src?.playing);
+      if (changedControls) {
+        const trackInfo = this._els.np.querySelector('.tx');
+        if (showControls) {
+          trackInfo.setAttribute('role', 'button');
+          trackInfo.setAttribute('tabindex', '0');
+          trackInfo.setAttribute('aria-label', 'Open Now Playing');
+          this._els.npCover.setAttribute('aria-label', 'Open Now Playing');
+          this._els.npCover.removeAttribute('aria-haspopup');
+        } else {
+          for (const name of ['role', 'tabindex', 'aria-label']) trackInfo.removeAttribute(name);
+          this._els.npCover.setAttribute('aria-label', 'Open album sleeve');
+          this._els.npCover.setAttribute('aria-haspopup', 'dialog');
+        }
+      }
+      if (showControls) this._showControls();
+      else if (changedControls) this._armHide();
       this._paintHomeMini(src);
+      this._paintHomeNav(src);
       const E = this._els, hr = new Date().getHours();
-      const g = hr >= 5 && hr < 12 ? 'Good morning' : hr >= 12 && hr < 18 ? 'Good afternoon' : 'Good evening';
-      if (E.hmG.textContent !== g) E.hmG.textContent = g;
+      const greeting = hr >= 5 && hr < 12 ? 'Good morning' : hr >= 12 && hr < 18 ? 'Good afternoon' : 'Good evening';
+      const name = this._hass?.user?.name?.trim();
+      const text = name ? `${greeting}, ${name}` : greeting;
+      if (E.hmG.textContent !== text) E.hmG.textContent = text;
       const tg = this._homeTarget(), S = this._hass.states;
       const tbh = thisBrowser(this._hass);
       const n = tg ? (tbh && tg === tbh.ma ? 'This Browser' : niceName((S[tg].attributes || {}).friendly_name || tg)) : 'Choose a speaker';
-      if (E.hmPT.textContent !== n) E.hmPT.textContent = n;
-      if (!this._home || now - this._home.at > HOME_TTL) this._homeLoad();
-      else this._homeDraw();
+      if (E.hmPT.textContent !== n) {
+        E.hmPT.textContent = n;
+        E.hmP.setAttribute('aria-label', tg ? 'Playback device: ' + n + '. Change speaker' : 'Choose a speaker');
+      }
+      const device = E.home.querySelector('.hmpanel-device');
+      const deviceName = device.querySelector('span');
+      if (deviceName.textContent !== n) {
+        deviceName.textContent = n;
+        device.title = 'Playback device: ' + n;
+        device.setAttribute('aria-label', device.title);
+      }
+      if (this._homeBrowse && !this._desktopHomeAvailable() &&
+          !(this._phoneHome() && this._homeBrowse.phoneShelf)) this._closeHomeBrowse();
+      if (!this._homeBrowse) this._homeDraw();
+      this._updateHomePlayLabels(n);
+      const ttl = this._home && this._home.err ? 60000 : HOME_TTL;
+      if (!this._home || now - this._home.at >= ttl) this._homeLoad();
     }
 
     // v11.11: the mini player at the bottom of a home screen opened with the Home button while a song is on: cover,
     // title, artist and play / pause; a tap on it goes back to the player.
     _paintHomeMini(src) {
-      const E = this._els, show = !!(this._homeManual && this.hasAttribute('phone') && src && src.hasTrack);
+      const E = this._els, show = !!(src?.hasTrack && (this._homeManual || this._desktopHomeAvailable()));
+      const opening = show && !E.hmM.classList.contains('on');
       E.hmM.classList.toggle('on', show);
-      if (!show) return;
-      const art = this._artUrl || '', playing = !!src.playing;
+      if (!show) {
+        this._fitMq(E.hmMT);
+        this._fitMq(E.hmMA);
+        return;
+      }
+      const art = this._artFor(src), playing = !!src.playing;
       if (E.hmMI.dataset.src !== art) { E.hmMI.dataset.src = art; if (art) E.hmMI.src = art; else E.hmMI.removeAttribute('src'); }
       E.hmMI.hidden = !art;
-      if (E.hmMT.textContent !== (src.title || '')) E.hmMT.textContent = src.title || '';
-      const ar = src.artist || '';
-      if (E.hmMA.textContent !== ar) E.hmMA.textContent = ar;
-      E.hmMP.classList.toggle('on', playing);
-      E.hmMP.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+      const phone = this._phoneHome();
+      this._setMq(E.hmMT, src.title || '', phone ? src.artist || '' : '');
+      if (opening) this._fitMq(E.hmMT);
+      const device = phone ? niceName(src.name) : '';
+      const playback = device ? `${playing ? 'Playing on' : 'Paused on'} ${device}` : '';
+      const provider = this._trackSourceName(src);
+      const detail = [phone ? playback : src.artist, provider].filter(Boolean).join(' · ');
+      this._setMq(E.hmMA, detail);
+      if (opening) this._fitMq(E.hmMA);
+      this._paintHomeMiniProgress(this._posNow());
+      const pause = this._canPause(src);
+      E.hmMP.classList.toggle('on', pause);
+      E.hmMP.setAttribute('aria-label', pause ? 'Pause' : 'Play');
+    }
+
+    // The thin progress bar on the home screen's mini player.
+    _paintHomeMiniProgress(position) {
+      const bar = this._els.hmBar;
+      const known = this._phoneHome() && position?.dur > 0 && !position.ghost;
+      bar.hidden = !known;
+      if (known) bar.style.setProperty('--f', Math.max(0, Math.min(1, position.pos / position.dur)).toFixed(4));
     }
 
     // v11.11: leaves a home screen opened with the Home button (back to the player).
     _homeLeave() {
+      const src = this._src();
+      if (this.hasAttribute('phone') && !src?.hasTrack) this._stayOnPhonePlayer = true;
+      if (this._desktopHomeAvailable() && !src?.playing) this._stayOnDesktopPlayer = true;
       this._homeManual = false;
-      this._paintHome();
+      this._paintHome(src);
     }
 
     // Turns the home screen on or off (the cassette hides under it; the page under the player is off meanwhile).
+    _phoneHome() { return this.hasAttribute('home') && this.hasAttribute('phone'); }
+
+    // Whether the phone player shows its Home button (not on the home screen or in full screen).
+    _phonePlayerHomeButton() {
+      return !this._phoneHome() && !this._fs && this._homeAvail();
+    }
+
+    // Phone lyrics button: opens the lyrics view (expanded in full screen) or goes back to the player.
+    _togglePhoneLyrics() {
+      if (this._view === 'lyrics') this._setView('cassette');
+      else {
+        if (this._fs && this.hasAttribute('phone') && !this.hasAttribute('deck')) this._setPhoneFsLyricsExpanded(true);
+        this._setView('lyrics');
+      }
+    }
+
+    // Phone full screen: lyrics fill the screen and the controls are set aside (on), or back (off).
+    _setPhoneFsLyricsExpanded(on) {
+      if (on === this.hasAttribute('fs-lyrics-expanded')) return;
+      this.toggleAttribute('fs-lyrics-expanded', on);
+      this._els.ctl.inert = on;
+      this._progOn();
+      this._lyvIdx = -2;
+      if (on) {
+        clearTimeout(this._hideTimer);
+        this._closeMenu();
+      }
+    }
+
+    // Phone full screen: drag the controls up to expand the lyrics, down to put them back.
+    _bindPhoneFullscreenDrag() {
+      const ctl = this._els.ctl;
+      let drag = null;
+      const available = () => this._fs && this.hasAttribute('phone') && !this.hasAttribute('deck') &&
+        !this.hasAttribute('fs-lyrics-expanded') && !this.hasAttribute('lyf') && this._els.menu.hidden &&
+        (this._view === 'cassette' || this._view === 'lyrics');
+      const reset = () => {
+        drag = null;
+        ctl.style.removeProperty('--phone-fs-drag');
+      };
+      ctl.addEventListener('pointerdown', (e) => {
+        if (drag || !e.isPrimary || e.button !== 0 || !available() ||
+            e.target.closest('button, a, input, [role="slider"]')) return;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        try { ctl.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+      });
+      ctl.addEventListener('pointermove', (e) => {
+        if (drag?.id !== e.pointerId) return;
+        if (!available()) { reset(); return; }
+        const down = e.clientY - drag.y, across = Math.abs(e.clientX - drag.x);
+        if (down > 8 && down > across * 1.5) {
+          ctl.style.setProperty('--phone-fs-drag', `${Math.min(down, 120)}px`);
+        } else {
+          ctl.style.removeProperty('--phone-fs-drag');
+        }
+      });
+      ctl.addEventListener('pointerup', (e) => {
+        if (drag?.id !== e.pointerId) return;
+        const down = e.clientY - drag.y, across = Math.abs(e.clientX - drag.x);
+        reset();
+        if (available() && down >= 56 && down > across * 1.5) this._exitFs();
+      });
+      for (const event of ['pointercancel', 'lostpointercapture']) {
+        ctl.addEventListener(event, (e) => { if (drag?.id === e.pointerId) reset(); });
+      }
+    }
+
+    // Shows, dims or ticks the phone's lyrics button for the song's lyrics.
+    _paintPhoneLyricsButton() {
+      const button = this._els.ctl.querySelector('.phone-lyrics');
+      const lyrics = this._lyr;
+      const available = !!(lyrics?.lines?.length && ['synced', 'plain'].includes(lyrics.status));
+      const loading = !!this._lyrKey && !lyrics;
+      const open = this._view === 'lyrics';
+      button.hidden = !this.hasAttribute('phone') || this.hasAttribute('home') ||
+        this.hasAttribute('deck') || this._config.lyrics === false || this._config.extra_buttons === false;
+      button.disabled = !available && !open;
+      button.classList.toggle('available', available || loading);
+      button.classList.toggle('on', open && (available || loading));
+      button.setAttribute('aria-pressed', String(open));
+      button.setAttribute('aria-label', open ? 'Hide lyrics' : available ? 'Show lyrics' : loading ? 'Loading lyrics' : 'Lyrics unavailable');
+    }
+
+    // The phone's bottom buttons: on the home screen Home / Search / Queue / Devices, on the player Lyrics (or Home) / Queue / Connect / Full screen.
+    _paintHomeNav(src) {
+      const active = this._phoneHome(), E = this._els;
+      const playerHome = this._phonePlayerHomeButton();
+      if (src === undefined && active) src = this._src();
+      const track = !!src?.hasTrack;
+      const fullScreen = this._fs ? 'Exit full screen' : 'Full screen';
+      const nav = [
+        [E.mic, track ? 'Now Playing' : 'Home', track ? 'play' : 'home', playerHome ? 'Home' : 'Lyrics', playerHome ? 'home' : 'mic', playerHome ? null : 'lyrics'],
+        [E.qbtn, 'Search', 'search', 'Queue', 'queue', 'queue'],
+        [E.cbtn, 'Queue', 'queue', 'Connect', 'connect', 'connect'],
+        [E.fs, 'Devices', 'connect', fullScreen, this._fs ? 'fsOff' : 'fsOn', null],
+      ];
+      for (const [button, homeLabel, homeIcon, playerLabel, playerIcon, view] of nav) {
+        const label = active ? homeLabel : playerLabel;
+        const icon = active ? homeIcon : playerIcon;
+        if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+        if (button.dataset.navIcon !== icon || !button.querySelector('svg')) {
+          button.querySelector('svg')?.remove();
+          button.insertAdjacentHTML('afterbegin', svgIcon(icon));
+          button.dataset.navIcon = icon;
+        }
+        const pressed = active
+          ? (button === E.mic && !track && this._view === 'cassette') ||
+            (button === E.cbtn && this._view === 'queue') || (button === E.fs && this._view === 'connect')
+          : view ? this._view === view : !!this._fs;
+        button.classList.toggle('on', pressed);
+        button.setAttribute('aria-pressed', String(pressed));
+      }
+      E.mic.hidden = !active && !playerHome && this._config.lyrics === false;
+      this._paintPhoneLyricsButton();
+      E.fs.hidden = !active && !(this._fsApi() || this._fs || (this._panel && this._pageFsOk()));
+    }
+
+    // Turns the home screen on or off (with a new search prompt each time it opens).
     _setHome(on) {
+      if (on && !this.hasAttribute('home')) {
+        const search = this._els.home.querySelector('.hmsearch');
+        const prompts = HOME_SEARCH_PROMPTS.filter((prompt) => prompt !== search.placeholder);
+        search.placeholder = prompts[Math.floor(Math.random() * prompts.length)];
+      }
       this.toggleAttribute('home', on);
-      if (!on) this._homeManual = false;
+      this._paintHomeNav();
+      if (!on) {
+        this._closeHomeBrowse();
+        this._els.hmM.classList.remove('on');
+        this._fitMq(this._els.hmMT);
+        this._fitMq(this._els.hmMA);
+        this._homeManual = false;
+        if (this.hasAttribute('desktop-home-controls')) {
+          this.removeAttribute('desktop-home-controls');
+          this._els.npCover.setAttribute('aria-label', 'Open album sleeve');
+          this._els.npCover.setAttribute('aria-haspopup', 'dialog');
+          const trackInfo = this._els.np.querySelector('.tx');
+          for (const name of ['role', 'tabindex', 'aria-label']) trackInfo.removeAttribute(name);
+          this._armHide();
+        }
+      }
       if (on && this._els.pg.scrollTop) { this._els.pg.scrollTop = 0; this.removeAttribute('pgdown'); }
       this._homeSig = null;
       this._arrange();
       this._paintTop(); // v11.11: the Home button hides on the home screen
+      this._run();
     }
 
     // The Music Assistant player the home screen plays on: the one picked in Connect or set in `entity` (its Music
@@ -4355,7 +6161,7 @@
       if (tb && tb.ma) return tb.ma;
       const t = ok(last) && maTwin(h, last);
       if (t && ok(t)) return t;
-      const all = Object.keys(S).filter((id) => id.startsWith('media_player.') && isMA(h, id) && ok(id) && !(R[id] || {}).hidden);
+      const all = playerIds(S).filter((id) => S[id] && isMA(h, id) && ok(id) && !(R[id] || {}).hidden);
       all.sort((a, b) => (S[a].state === 'off') - (S[b].state === 'off') || Date.parse(S[b].last_changed || 0) - Date.parse(S[a].last_changed || 0));
       return all[0] || null;
     }
@@ -4363,126 +6169,1209 @@
     // Asks Music Assistant for the library lists (playlists, albums, radio: most recently played first), once per
     // HOME_TTL. Its config entry id comes from Home Assistant (config entries, else a Music Assistant player's entry).
     async _homeLoad() {
+      // v11.21: stale-while-revalidate + progressive sections.
+      // Keep the last good library visible while refreshing, and let each
+      // category render as soon as its own Music Assistant request completes.
       if (this._homeBusy) return;
       this._homeBusy = true;
+      const refresh = this._els.home.querySelector('.hmrefresh');
+      refresh.disabled = true;
       const h = this._hass;
+      const startedAt = Date.now();
+      const shelves = { playlist: 'playlists', album: 'albums', artist: 'artists', podcast: 'podcasts', radio: 'radio' };
+      const timeout = (promise, ms, label) => {
+        let timer;
+        const deadline = new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(label + ' timed out')), ms);
+        });
+        return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+      };
+      const draw = () => {
+        this._homeRevision = (this._homeRevision || 0) + 1;
+        if (this.hasAttribute('home') && !this._homeBrowse) this._homeDraw();
+      };
       try {
         if (!this._maEntry) {
-          const es = await h.callWS({ type: 'config_entries/get', domain: 'music_assistant' }).catch(() => []);
+          // Resolve the config entry once per card instance. Avoid an entity
+          // registry round-trip unless config_entries/get has no usable entry.
+          const es = await timeout(
+            h.callWS({ type: 'config_entries/get', domain: 'music_assistant' }).catch(() => []),
+            10000, 'Music Assistant discovery'
+          );
           const e = (es || []).find((x) => x.state === 'loaded') || (es || [])[0];
           this._maEntry = e ? e.entry_id : null;
           if (!this._maEntry) {
             const id = Object.keys(h.entities || {}).find((x) => x.startsWith('media_player.') && isMA(h, x));
-            const r = id && await h.callWS({ type: 'config/entity_registry/get', entity_id: id }).catch(() => null);
-            this._maEntry = (r && r.config_entry_id) || null;
+            if (id) {
+              const r = await timeout(
+                h.callWS({ type: 'config/entity_registry/get', entity_id: id }).catch(() => null),
+                10000, 'Music Assistant entity lookup'
+              );
+              this._maEntry = (r && r.config_entry_id) || null;
+            }
           }
         }
         if (!this._maEntry) throw new Error('no Music Assistant entry');
-        const lib = (media_type) => h.callWS({ type: 'call_service', domain: 'music_assistant', service: 'get_library',
-          service_data: { config_entry_id: this._maEntry, media_type, order_by: 'last_played_desc', limit: 12 }, return_response: true })
-          .then((r) => ((r && r.response && r.response.items) || []), () => []);
-        const [playlists, albums, radio] = await Promise.all([lib('playlist'), lib('album'), lib('radio')]);
-        this._home = { at: Date.now(), playlists, albums, radio };
+
+        // Preserve any previously loaded categories. This prevents a refresh
+        // from blanking the screen and allows independent category rendering.
+        const previous = this._home || {};
+        const next = {
+          at: previous.at || startedAt,
+          playlists: previous.playlists || [],
+          albums: previous.albums || [],
+          radio: previous.radio || [],
+          err: false,
+          loading: true,
+          artists: previous.artists || [],
+          podcasts: previous.podcasts || [],
+          pending: Object.keys(shelves).length
+        };
+        this._home = next;
+        draw();
+
+        const lib = async (media_type) => {
+          const response = await timeout(
+            h.callWS({
+              type: 'call_service',
+              domain: 'music_assistant',
+              service: 'get_library',
+              service_data: {
+                config_entry_id: this._maEntry,
+                media_type,
+                order_by: 'last_played_desc',
+                limit: HOME_SHELF_LIMIT
+              },
+              return_response: true
+            }),
+            15000,
+            'Music Assistant ' + media_type + ' request'
+          );
+          return (response && response.response && response.response.items) || [];
+        };
+
+        // Each category updates the UI independently. Promise.allSettled keeps
+        // one failed/slow category from hiding successful categories.
+        const jobs = Object.keys(shelves).map(async (type) => {
+          try {
+            const items = await lib(type);
+            if (this._home !== next) return;
+            next[shelves[type]] = items;
+            next.pending = Math.max(0, (next.pending || 1) - 1);
+            next.loading = next.pending > 0;
+            draw();
+          } catch (err) {
+            console.warn('[cassette-3d-card] home: ' + type + ' load failed', err);
+            next.err = true;
+            next.pending = Math.max(0, (next.pending || 1) - 1);
+            next.loading = next.pending > 0;
+            draw();
+          }
+        });
+        await Promise.allSettled(jobs);
+        if (this._home === next) { next.at = Date.now(); next.loading = false; }
       } catch (e) {
-        this._home = { at: Date.now() - HOME_TTL + 60000, playlists: [], albums: [], radio: [], err: true }; // try again in a minute
+        console.warn('[cassette-3d-card] home: library load failed', e);
+        // Retain cached data on transient errors. Only show the error state
+        // when there is no successful data to fall back to.
+        if (!this._home || !(this._home.playlists || []).length &&
+            !(this._home.albums || []).length && !(this._home.radio || []).length && !(this._home.artists || []).length && !(this._home.podcasts || []).length) {
+          this._home = {
+            at: Date.now(),
+            playlists: [], albums: [], radio: [], err: true
+          };
+        } else {
+          this._home.at = Date.now();
+          this._home.err = true;
+        }
+      } finally {
+        refresh.disabled = false;
+        this._homeBusy = false;
+        draw();
       }
-      this._homeBusy = false;
-      this._homeSig = null;
-      this._homeDraw();
+    }
+
+    // The items pinned to the home screen in this browser (localStorage c3d-home-pins), read once.
+    _homePins() {
+      if (this._pins) return this._pins;
+      let pins;
+      try { pins = JSON.parse(localStorage.getItem(HOME_PINS_KEY)); } catch (e) { /* storage blocked or invalid */ }
+      this._pins = Array.isArray(pins)
+        ? pins.filter((it) => typeof it?.uri === 'string' && typeof it.name === 'string')
+        : [];
+      try {
+        const featured = JSON.parse(localStorage.getItem(LEGACY_HOME_FEATURED_KEY));
+        if (Array.isArray(featured)) {
+          const seen = new Set(this._pins.map((item) => item.uri));
+          for (const item of featured) {
+            const kind = item?.kind || 'playlist';
+            if (typeof item?.uri !== 'string' || typeof item.name !== 'string' ||
+                seen.has(item.uri) || !HOME_PIN_KINDS.includes(kind)) continue;
+            this._pins.push({ ...item, kind });
+            seen.add(item.uri);
+          }
+          localStorage.setItem(HOME_PINS_KEY, JSON.stringify(this._pins));
+          localStorage.removeItem(LEGACY_HOME_FEATURED_KEY);
+        }
+      } catch (e) { /* storage blocked or legacy data invalid */ }
+      return this._pins;
+    }
+
+    // The pin / unpin button for a home-screen item.
+    _homePinButton(item) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'hmpin';
+      button.dataset.uri = item.uri;
+      const pinned = this._homePins().some((entry) => entry.uri === item.uri);
+      button.innerHTML = svgIcon(pinned ? (this.hasAttribute('phone') ? 'pushpin' : 'pinCheck') : 'pinPlus');
+      button.title = (pinned ? 'Unpin ' : 'Pin ') + item.name;
+      button.setAttribute('aria-label', 'Pin ' + item.name);
+      button.setAttribute('aria-pressed', String(pinned));
+      button.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this._toggleHomePin(item, button);
+      });
+      return button;
+    }
+
+    // Puts pinned items first in a list (includeMissing adds pins the list does not have).
+    _pinnedHomeItems(items, kind, includeMissing = false) {
+      const pins = this._homePins().filter((item) => !kind || item.kind === kind);
+      if (!pins.length) return items;
+      const byUri = new Map(items.map((item) => [item.uri, item]));
+      const pinned = [];
+      for (const pin of pins) {
+        const item = byUri.get(pin.uri) || (includeMissing ? pin : null);
+        if (!item) continue;
+        pinned.push(item);
+        byUri.delete(pin.uri);
+      }
+      const pinnedUris = new Set(pinned.map((item) => item.uri));
+      return [...pinned, ...items.filter((item) => !pinnedUris.has(item.uri))];
+    }
+
+    // Pins or unpins an item and redraws the pins panel and the buttons.
+    _toggleHomePin(item, trigger) {
+      const pins = this._homePins();
+      const index = pins.findIndex((it) => it.uri === item.uri);
+      if (index >= 0) pins.splice(index, 1);
+      else pins.push(item);
+      try { localStorage.setItem(HOME_PINS_KEY, JSON.stringify(pins)); } catch (e) { /* storage blocked */ }
+      const panel = this._els.home.querySelector('.hmpanel');
+      const inPanel = panel.contains(trigger);
+      const focused = this.shadowRoot.activeElement === trigger;
+      const shelf = trigger.closest('.hmrow')?.dataset.shelf;
+      this._drawHomePins();
+      if (this._homeBrowse) {
+        if (this._homeBrowse.featured) this._homeBrowse.items = this._madeForYouItems(this._homeBrowse.featuredFilter);
+        this._drawHomeBrowse();
+      } else this._homeDraw();
+      const row = shelf && [...this._els.hmB.querySelectorAll('.hmrow')].find((el) => el.dataset.shelf === shelf);
+      if (row && index < 0) row.scrollLeft = 0;
+      if (inPanel) panel.querySelector('.hmpanel-toggle').focus();
+      else if (focused) {
+        const scope = row || this._els.home.querySelector(this._homeBrowse ? '.hmbrowse' : '.hmb');
+        const pin = [...scope.querySelectorAll('.hmpin')].find((el) => el.dataset.uri === item.uri);
+        (pin || this._els.home.querySelector(this._homeBrowse ? '.hmbback' : '.hmsearch')).focus({ preventScroll: true });
+      }
+    }
+
+    // The pinned items for the Made for you shelf, filtered by kind ('all' for every kind).
+    _madeForYouItems(filter) {
+      const library = new Map();
+      for (const kind of HOME_PIN_KINDS) {
+        for (const item of this._home?.[kind === 'playlist' ? 'playlists' : PHONE_GRID_SHELVES[kind]] || []) library.set(item.uri, item);
+      }
+      return this._homePins().filter((item) => filter === 'all' || item.kind === filter)
+        .map((item) => this._homeShelfItem(library.get(item.uri) || item, item.kind));
+    }
+
+    // Turns a Music Assistant library item into a home tile (name, subtitle, cover, cover provider).
+    _homeShelfItem(item, kind) {
+      const type = { playlist: 'Playlist', artist: 'Artist', podcast: 'Podcast', radio: 'Radio' };
+      const sub = kind === 'album'
+        ? (item.artists || []).map((artist) => plainArtist(artist?.name)).filter(Boolean).join(', ') || item.sub
+        : type[kind];
+      return { kind, name: item.name + (item.version ? ` (${item.version})` : ''), uri: item.uri,
+        image: item.image, coverProvider: this._homeCoverProvider(item, kind), sub };
+    }
+
+    // Which service an album or playlist comes from (spotify, qobuz, local), for the small badge on its cover.
+    _homeCoverProvider(item, kind = item.kind) {
+      if (kind !== 'album' && kind !== 'playlist') return '';
+      const provider = (value) => {
+        if (/^spotify(?:$|[:_-])/i.test(value || '')) return 'spotify';
+        if (/^qobuz(?:$|[:_-])/i.test(value || '')) return 'qobuz';
+        if (/^(?:filesystem(?:_local|_smb)?|local|file)(?:$|[:_-])/i.test(value || '')) return 'local';
+        return '';
+      };
+      const known = item.coverProvider || (item.spotifyBadge ? 'spotify' : '') || provider(item.uri) || provider(item.provider);
+      if (known) return known;
+      const mappings = Array.isArray(item.provider_mappings) ? item.provider_mappings : [];
+      const mapped = mappings.map((mapping) => provider(mapping?.provider_domain) || provider(mapping?.provider_instance)).find(Boolean);
+      if (mapped || mappings.length || (item.uri && !/^library:\/\//i.test(item.uri))) return mapped || '';
+      // Library URIs may identify the provider only in the cover URL.
+      const imageProvider = ({ hostname }) => {
+        if (/(?:^|\.)(?:scdn\.co|spotifycdn\.com)$/i.test(hostname)) return 'spotify';
+        if (/(?:^|\.)qobuz\.com$/i.test(hostname)) return 'qobuz';
+        return '';
+      };
+      return safe(() => {
+        const image = new URL(item.image, document.baseURI);
+        if (!image.pathname.includes('/imageproxy')) return imageProvider(image);
+        const path = image.searchParams.get('path') || image.searchParams.get('url');
+        return provider(image.searchParams.get('provider')) || (path ? imageProvider(new URL(path, image)) : '');
+      }) || '';
+    }
+
+    // Fills a tile's artwork: the cover, or initials on a little tape when there is none, plus the provider badge.
+    _paintHomeArtwork(box, url, label, coverProvider = '') {
+      const words = String(label || '').match(/[\p{L}\p{N}]+/gu) || [];
+      const initials = words.slice(0, 2).map((word) => [...word][0]).join('').toUpperCase();
+      const fallback = document.createElement('span');
+      fallback.className = 'hm-tape-art';
+      fallback.setAttribute('aria-hidden', 'true');
+      fallback.textContent = initials || '♪';
+      box.appendChild(fallback);
+      const badgeLabel = { local: 'Local file', spotify: 'Spotify', qobuz: 'Qobuz' }[coverProvider];
+      if (badgeLabel) {
+        const badge = document.createElement('span');
+        badge.className = 'hm-cover-badge';
+        badge.dataset.provider = coverProvider;
+        badge.title = badgeLabel;
+        badge.innerHTML = svgIcon(coverProvider + 'Badge');
+        box.appendChild(badge);
+      }
+      if (!url) return;
+
+      const image = document.createElement('img');
+      image.alt = '';
+      image.className = 'hm-real-art';
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.onload = () => box.classList.add('has-image');
+      image.onerror = () => { image.remove(); box.classList.remove('has-image'); };
+      image.src = url;
+      box.appendChild(image);
+    }
+
+    // Draws the desktop pins panel (pinned items, or a hint when there are none).
+    _drawHomePins() {
+      const panel = this._els.home.querySelector('.hmpanel');
+      const list = panel.querySelector('.hmpins');
+      const note = panel.querySelector('.hmpin-note');
+      const pins = this._homePins();
+      list.replaceChildren();
+      note.textContent = pins.length ? '' : 'Pin items from your library.';
+      for (const item of pins) {
+        const row = document.createElement('li');
+        const play = document.createElement('button');
+        play.type = 'button';
+        play.className = 'hmpin-play';
+        play.setAttribute('aria-label', 'Play ' + item.name);
+        play.title = item.name;
+        const art = document.createElement('span');
+        art.className = 'hmpin-art';
+        art.classList.toggle('hm-artist-cover', item.kind === 'artist');
+        this._paintHomeArtwork(art, item.image, item.name, this._homeCoverProvider(item));
+        const name = document.createElement('span');
+        name.className = 'hmpin-name';
+        name.textContent = item.name;
+        const type = document.createElement('span');
+        type.className = 'hmpin-type';
+        type.textContent = { playlist: 'Playlist', album: 'Album', artist: 'Artist', radio: 'Radio', podcast: 'Podcast' }[item.kind] || '';
+        const details = document.createElement('span');
+        details.className = 'hmpin-details';
+        details.append(name, type);
+        play.append(art, details);
+        play.addEventListener('click', () => this._homePlay(play, item));
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'hmpin-remove';
+        remove.textContent = '×';
+        remove.title = 'Unpin ' + item.name;
+        remove.setAttribute('aria-label', remove.title);
+        remove.addEventListener('click', () => this._toggleHomePin(item, remove));
+        row.append(play, remove);
+        list.appendChild(row);
+      }
     }
 
     // Draws the home screen: songs played here (2-column tiles), then rows of playlists, albums and radio.
     _homeDraw() {
       const H = this._home, E = this._els;
-      const many = this.hasAttribute('phone') ? 6 : 8; // v11.10: 8 on wide screens
+      const phone = this.hasAttribute('phone');
+      const many = phone ? 8 : 12;
       const JB = this._lastSong(); // v11.14
-      const R = recent.all().filter((r) => r.title).slice(0, many);
-      const sig = (H ? `${H.at}|${R.map((r) => r.title + r.art).join('|')}` : 'loading') + (JB ? `|jb:${JB.t}|${JB.dev}|${Math.round((JB.pos || 0) / 10)}` : '');
+      const filter = this._homeFilter || 'all', query = this._homeQuery || '';
+      const page = this._paintPhoneHomeGridPager(filter);
+      const history = recent.all().filter((r) => r.title);
+      const R = query ? history : history.slice(0, many);
+      const remaining = JB?.dur > 0 ? Math.max(0, Math.ceil(JB.dur - (JB.pos || 0))) : null;
+      const pins = this._homePins();
+      const shelfSig = JSON.stringify([phone, filter, query, !!this._homeAlphabetical, this._homeRevision,
+        pins.map((item) => item.uri), page?.offset]);
+      const sig = JSON.stringify([shelfSig, many, R.map(({ title, artist, art, uri }) => [title, artist, art, uri]), JB?.t, JB?.a, JB?.art, JB?.dev, Math.round((JB?.pos || 0) / 10), remaining]);
       if (sig === this._homeSig) return;
       this._homeSig = sig;
       const B = E.hmB, items = [];
-      B.textContent = '';
+      const redrawShelves = shelfSig !== this._homeShelfSig;
+      const shelfState = new Map();
+      const recentGrid = B.querySelector('.hmrecent');
+      if (redrawShelves) {
+        for (const shelf of B.querySelectorAll('.hmrow[data-shelf]')) shelfState.set(shelf.dataset.shelf, shelf.scrollLeft);
+        for (const child of B.querySelectorAll(':scope > :is(.hmshelfhead, .hmrow)')) child.remove();
+      }
+      B.querySelector(':scope > .hmsg')?.remove();
+      const recentTiles = document.createDocumentFragment();
       this._homeItems = items;
-      const img = (box, url) => {
-        if (!url) return;
-        const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.src = url;
-        im.onerror = () => im.remove();
-        box.appendChild(im);
-      };
       const tile = (it, cls) => {
         const t = document.createElement('div'); t.className = cls; t.tabIndex = 0; t.setAttribute('role', 'button');
         t.dataset.i = items.push(it) - 1;
         t.setAttribute('aria-label', 'Play ' + it.name + (it.sub ? ', ' + it.sub : ''));
-        const a = document.createElement('div'); a.className = 'hma'; img(a, it.image);
-        const pb = document.createElement('span'); pb.className = 'hmpl'; pb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg>'; a.appendChild(pb); // v11.10: hover play (wide screens)
+        const a = document.createElement('div'); a.className = 'hma'; this._paintHomeArtwork(a, it.image, it.kind === 'track' ? it.artist || it.name : it.name, this._homeCoverProvider(it));
+        a.classList.toggle('hm-artist-cover', it.kind === 'artist');
+        const hasPreview = this._canPreviewHomeItem(it);
         const tx = document.createElement('div'); tx.className = 'hmt';
         const b = document.createElement('b'); b.textContent = it.name; tx.appendChild(b);
         if (it.sub && cls !== 'hmq') { const s = document.createElement('span'); s.textContent = it.sub; tx.appendChild(s); }
         t.append(a, tx);
+        if (it.kind === 'track') this._markTrackCandidate(t, it);
+        if (!hasPreview && cls === 'hmc') {
+          const pb = document.createElement('span');
+          pb.className = 'hmpl';
+          pb.innerHTML = svgIcon('play');
+          a.appendChild(pb);
+        }
+        if (it.uri && HOME_PIN_KINDS.includes(it.kind)) {
+          const play = document.createElement('button');
+          play.type = 'button';
+          play.className = 'hmtile-play';
+          play.setAttribute('aria-label', t.getAttribute('aria-label'));
+          t.removeAttribute('tabindex');
+          t.removeAttribute('role');
+          t.removeAttribute('aria-label');
+          t.classList.add('can-pin');
+          if (hasPreview) {
+            play.setAttribute('aria-label', 'Open ' + it.name);
+            const playNow = this._homePlayButton(it, true);
+            playNow.classList.add('hmtile-play-now');
+            playNow.addEventListener('click', (e) => {
+              e.stopPropagation();
+              this._homePlay(t, it);
+            });
+            if (cls === 'hmc') a.appendChild(playNow);
+            else t.appendChild(playNow);
+          }
+          const info = document.createElement('div');
+          info.className = 'hm-pin-info';
+          tx.before(info);
+          info.append(tx, this._homePinButton(it));
+          t.append(play);
+        }
         return t;
       };
       // v11.14: Jump back in: the last song, its speaker and where it got to; tap to carry on
-      if (JB) {
+      if (JB && filter === 'all' && !query) {
         const j = document.createElement('div'); j.className = 'hmjb'; j.tabIndex = 0; j.setAttribute('role', 'button');
         j.dataset.i = items.push({ kind: 'resume', name: JB.t }) - 1;
         j.setAttribute('aria-label', `Jump back in: ${JB.t}${JB.a ? ', ' + JB.a : ''}`);
-        const a = document.createElement('div'); a.className = 'hma'; img(a, JB.art);
+        const a = document.createElement('div'); a.className = 'hma'; this._paintHomeArtwork(a, JB.art, JB.a || JB.t);
         const tx = document.createElement('div'); tx.className = 'hmt';
         const k = document.createElement('small'); k.textContent = 'Jump back in';
         const b = document.createElement('b'); b.textContent = JB.t;
         const sp = document.createElement('span'); sp.textContent = [JB.a, JB.dev].filter(Boolean).join(' · ');
         tx.append(k, b, sp);
+        if (remaining != null) {
+          const time = document.createElement('span');
+          time.className = 'hmjb-time';
+          time.textContent = `${fmtTime(remaining)} left`;
+          tx.appendChild(time);
+        }
         if (JB.dur > 0) { const pr = document.createElement('i'); pr.className = 'hmjp'; pr.style.setProperty('--f', Math.min(1, (JB.pos || 0) / JB.dur).toFixed(3)); tx.appendChild(pr); }
         const go = document.createElement('span'); go.className = 'hmjg'; go.setAttribute('aria-hidden', 'true');
         go.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg>';
         j.append(a, tx, go);
-        B.appendChild(j);
+        recentTiles.appendChild(j);
       }
+      const matches = (...values) => !query || values.some((value) => String(value || '').toLowerCase().includes(query));
+      const sorted = (items) => this._homeAlphabetical
+        ? [...items].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+        : items;
       // recent songs played in this browser (as Spotify's top grid); the playlists fill it when there are few
-      const grid = R.map((r) => ({ kind: 'track', name: r.title, sub: r.artist, artist: r.artist, image: r.art }));
-      if (grid.length < many - 2 && H) (H.playlists || []).slice(0, many - grid.length).forEach((x) => grid.push({ kind: 'playlist', name: x.name, uri: x.uri, image: x.image }));
+      const grid = (filter === 'all' ? R.filter((r) => matches(r.title, r.artist)) : []).map((r) => ({ kind: 'track', name: r.title, sub: r.artist, artist: r.artist, uri: r.uri, image: r.art }));
+      if (filter === 'all' && !query && grid.length < many - 2 && H) sorted(H.playlists || []).slice(0, many - grid.length).forEach((x) => grid.push({ kind: 'playlist', name: x.name, uri: x.uri, image: x.image, coverProvider: this._homeCoverProvider(x, 'playlist') }));
       if (grid.length) {
         const g = document.createElement('div'); g.className = 'hmgrid';
-        grid.forEach((it) => g.appendChild(tile(it, 'hmq')));
-        B.appendChild(g);
+        sorted(grid).forEach((it) => g.appendChild(tile(it, 'hmq')));
+        if (phone) recentTiles.prepend(g);
+        else recentTiles.appendChild(g);
       }
-      const row = (title, list, kind) => {
-        if (!list || !list.length) return;
-        const h = document.createElement('h3'); h.textContent = title; B.appendChild(h);
+      recentGrid.replaceChildren(recentTiles);
+      const shelfStart = items.length;
+      const row = (title, list, kind, shelf = kind) => {
+        if (kind && filter !== 'all' && filter !== kind) return;
+        if (page?.kind === kind) list = [...list, ...page.items];
+        list = (list || []).filter((x) => matches(x.name, ...(x.artists || []).map((a) => a?.name)));
+        if (shelf !== 'featured') list = sorted(list);
+        list = this._pinnedHomeItems(list, kind, shelf !== 'featured' && !query);
+        if (!list.length) return;
+        const head = document.createElement('div'); head.className = 'hmshelfhead';
+        const h = document.createElement('h3'); h.textContent = title;
+        const controls = document.createElement('div'); controls.className = 'hmshelfcontrols';
+        const filteredGrid = filter === kind && Object.hasOwn(PHONE_GRID_SHELVES, kind);
+        head.classList.toggle('hm-grid-heading', filteredGrid);
         const r = document.createElement('div'); r.className = 'hmrow';
-        list.forEach((x) => r.appendChild(tile({ kind, name: x.name + (x.version ? ` (${x.version})` : ''), uri: x.uri, image: x.image,
-          sub: kind === 'album' ? (x.artists || []).map((a) => a && a.name).filter(Boolean).join(', ') : kind === 'playlist' ? 'Playlist' : 'Radio' }, 'hmc')));
+        r.dataset.shelf = shelf;
+        r.classList.toggle('hmrow-filtered', filteredGrid);
+        r.id = this._coverId + '-shelf-' + shelf;
+        const previous = shelfState.get(shelf);
+        const button = (text, label, action) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = text;
+          b.setAttribute('aria-label', label);
+          b.setAttribute('aria-controls', r.id);
+          b.addEventListener('click', action);
+          controls.appendChild(b);
+          return b;
+        };
+        const featured = shelf === 'featured';
+        const more = button('Show all', 'Show all: ' + title,
+          () => this._openHomeShelf(kind, title, more, featured ? list : null));
+        more.className = 'hm-show-all';
+        more.dataset.openShelf = featured ? 'featured' : kind;
+        const scroll = (direction) => {
+          const tile = r.firstElementChild;
+          const step = tile.offsetWidth + (parseFloat(getComputedStyle(r).columnGap) || 0);
+          const distance = Math.max(1, Math.floor(r.clientWidth / step)) * step;
+          r.scrollBy({
+            left: direction * distance,
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+          });
+        };
+        const left = button('‹', 'Scroll left: ' + title, () => scroll(-1));
+        const right = button('›', 'Scroll right: ' + title, () => scroll(1));
+        const paintControls = () => {
+          const end = Math.max(0, r.scrollWidth - r.clientWidth);
+          left.disabled = r.scrollLeft <= 1;
+          right.disabled = r.scrollLeft >= end - 1;
+        };
+        r.addEventListener('scroll', paintControls, { passive: true });
+        r.addEventListener('shelf-resize', paintControls);
+        head.append(h, controls);
+        B.appendChild(head);
+        for (const item of list) r.appendChild(tile(kind ? this._homeShelfItem(item, kind) : item, 'hmc'));
         B.appendChild(r);
+        if (previous) r.scrollLeft = previous;
+        paintControls();
       };
-      if (H) {
-        row('Your playlists', H.playlists, 'playlist');
-        row('Your albums', H.albums, 'album');
-        row('Radio', H.radio, 'radio');
+      if (redrawShelves) {
+        if (!query && pins.length) row(phone ? 'Pins' : 'Made For You', this._madeForYouItems(filter), null, 'featured');
+        if (H) {
+          row('Your playlists', H.playlists, 'playlist');
+          row('Your albums', H.albums, 'album');
+          row('Your artists', H.artists, 'artist');
+          row('Podcasts', H.podcasts, 'podcast');
+          row('Radio', H.radio, 'radio');
+        }
+        this._homeShelfItems = items.slice(shelfStart);
+        this._homeShelfSig = shelfSig;
+      } else {
+        items.push(...this._homeShelfItems);
+        if (shelfStart !== this._homeShelfStart) {
+          B.querySelectorAll('.hmrow > [data-i]').forEach((tile, index) => { tile.dataset.i = shelfStart + index; });
+        }
       }
+      this._homeShelfStart = shelfStart;
       if (!H) { const m = document.createElement('p'); m.className = 'hmsg'; m.textContent = 'Loading your music…'; B.appendChild(m); }
-      else if (!B.children.length) { const m = document.createElement('p'); m.className = 'hmsg'; m.textContent = H.err ? "Couldn't reach Music Assistant." : 'Your Music Assistant library is empty.'; B.appendChild(m); }
+      else if (!items.length && (!query || H.loading || H.err)) { const m = document.createElement('p'); m.className = 'hmsg'; m.textContent = H.loading ? 'Loading your music…' : H.err ? "Couldn't reach Music Assistant." : filter !== 'all' ? 'No matching items.' : 'Your Music Assistant library is empty.'; B.appendChild(m); }
+      this._updateHomePlayLabels();
+      const results = E.home.querySelector('.hmresults');
+      results.textContent = query ? `${items.length} ${items.length === 1 ? 'match' : 'matches'} in loaded items` : '';
+      const pending = this._homePlayback;
+      if (pending && !pending.tile.isConnected) {
+        const index = items.findIndex((item) => this._homeItemKey(item) === pending.itemKey);
+        const tile = index < 0 ? null : B.querySelector(`[data-i="${index}"]`);
+        if (tile) this._markHomePlaybackTile(pending, tile);
+      }
     }
 
     // Plays a tile on the home screen's speaker (Music Assistant play_media: a playlist / album / radio by its uri,
     // a recent song by name and artist), then follows that speaker.
-    _homePlay(el) {
-      const it = (this._homeItems || [])[+el.dataset.i], tg = this._homeTarget();
-      if (!it) return;
-      if (it.kind === 'resume') { el.classList.add('busy'); setTimeout(() => el.classList.remove('busy'), 4000); this._resumeLast(); return; } // v11.14
+    _homePlaybackTrack(state) {
+      const a = state?.attributes;
+      return JSON.stringify([a?.media_content_id, a?.media_title, a?.media_artist]);
+    }
+
+    // Whether a home item opens a track preview (desktop home, albums and playlists).
+    _canPreviewHomeItem(item) {
+      return this._desktopHomeAvailable() && !!item?.uri && ['album', 'playlist'].includes(item.kind);
+    }
+
+    // A Play button for a home item (icon only, or the word).
+    _homePlayButton(item, icon = false) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'hmbplay';
+      button.dataset.playItem = item.name;
+      if (icon) button.innerHTML = svgIcon('play');
+      else button.textContent = 'Play';
+      return button;
+    }
+
+    // Sets every Play button's label to "Play on <speaker>".
+    _updateHomePlayLabels(speaker = this._homeSpeakerName) {
+      this._homeSpeakerName = speaker;
+      const label = speaker && speaker !== 'Choose a speaker' ? 'Play on ' + speaker : 'Play';
+      this._els.home.querySelectorAll('[data-play-item]').forEach((button) => {
+        if (button.dataset.playDestination === label) return;
+        button.dataset.playDestination = label;
+        button.title = label;
+        button.setAttribute('aria-label', label + ': ' + button.dataset.playItem);
+      });
+    }
+
+    // Desktop home keys: / focuses search, Esc clears it or goes back, ← → move between tiles; true when the key was used.
+    _desktopHomeKey(e) {
+      if (!this.hasAttribute('home') || !this._desktopHomeAvailable() ||
+          e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return false;
+      const target = e.composedPath()[0];
+      const editing = target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName || '');
+      const view = this._homeBrowse;
+      const input = this._els.home.querySelector(view && !view.item ? '.hmbsearch' : '.hmsearch');
+      if (e.key === '/' && !editing && !view?.item && this._view === 'cassette' && this._els.menu.hidden) input.focus();
+      else if (e.key === 'Escape' && target === input && input.value) {
+        input.value = '';
+        input.dispatchEvent(new Event('input'));
+      } else if (e.key === 'Escape' && view && this._view === 'cassette' && this._els.menu.hidden) {
+        this._backHomeBrowse();
+      } else if (['ArrowLeft', 'ArrowRight'].includes(e.key) && !editing) {
+        const tile = target?.closest?.('.hmrow .hmc, .hmbgrid > article');
+        if (!tile) return false;
+        const next = e.key === 'ArrowLeft' ? tile.previousElementSibling : tile.nextElementSibling;
+        const control = next?.querySelector('.hmtile-play, .hmbcover, .hmbplay') || next;
+        if (!control) return false;
+        control.focus();
+        control.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      } else return false;
+      e.preventDefault();
+      return true;
+    }
+
+    // Opens a shelf, search or preview pane over the home screen.
+    _showHomeBrowse(view) {
+      const home = this._els.home;
+      const scroll = home.querySelector('.hmscroll');
+      const pane = home.querySelector('.hmbrowse');
+      if (!this._homeBrowse) this._homeScrollBeforeBrowse = scroll.scrollTop;
+      this._homeBrowse = view;
+      scroll.hidden = true;
+      home.querySelector('.hmfixed').hidden = true;
+      pane.hidden = false;
+      pane.scrollTop = 0;
+      pane.querySelector('.hmbtitle').textContent = view.title;
+      pane.querySelector('.hmbtools').hidden = !!view.item || !!view.featured;
+      const back = pane.querySelector('.hmbback');
+      const backLabel = view.parent ? 'Back to ' + view.parent.title : 'Back to Home';
+      const phoneShelf = !!view.phoneShelf && !view.item;
+      pane.classList.toggle('phone-shelf', phoneShelf);
+      if (phoneShelf) back.innerHTML = svgIcon('chevDown');
+      else back.textContent = view.parent ? '‹ ' + backLabel : '‹ Home';
+      back.setAttribute('aria-label', backLabel);
+      const search = pane.querySelector('.hmbsearch');
+      search.value = view.query || '';
+      pane.querySelector('.hmbsort').value = view.sort || 'recent';
+      this._drawHomeBrowse();
+      back.focus({ preventScroll: true });
+    }
+
+    // Closes the browse pane and goes back to the home screen where it was.
+    _closeHomeBrowse() {
+      const view = this._homeBrowse;
+      if (!view) return;
+      clearTimeout(view.searchTimer);
+      if (view.parent) clearTimeout(view.parent.searchTimer);
+      this._homeBrowse = null;
+      const home = this._els.home;
+      home.querySelector('.hmbrowse').hidden = true;
+      const scroll = home.querySelector('.hmscroll');
+      scroll.hidden = false;
+      home.querySelector('.hmfixed').hidden = false;
+      scroll.scrollTop = this._homeScrollBeforeBrowse || 0;
+    }
+
+    // Back one step in the browse pane (preview → shelf → home).
+    _backHomeBrowse() {
+      const view = this._homeBrowse;
+      if (!view) return;
+      if (view.parent) {
+        this._showHomeBrowse(view.parent);
+        const pane = this._els.home.querySelector('.hmbrowse');
+        pane.scrollTop = view.parent.scrollTop || 0;
+        const items = [...pane.querySelectorAll('.hmbcover')];
+        items.find((button) => button.dataset.uri === view.item.uri)?.focus({ preventScroll: true });
+        return;
+      }
+      this._closeHomeBrowse();
+      this._homeDraw();
+      const trigger = view.trigger?.isConnected ? view.trigger : (view.featured || view.kind) && this._els.hmB.querySelector(`[data-open-shelf="${view.featured ? 'featured' : view.kind}"]`);
+      trigger?.focus({ preventScroll: true });
+    }
+
+    // Opens a whole shelf (playlists, albums, artists, podcasts, radio, or the pinned items) to browse and search.
+    _openHomeShelf(kind, title, trigger, featured = null) {
+      const phoneShelf = this._phoneHome();
+      if (!phoneShelf && !this._desktopHomeAvailable()) return;
+      const view = { kind, title, trigger, items: featured || [], phoneShelf, featured: !!featured,
+        featuredFilter: this._homeFilter || 'all', query: '', sort: 'recent', offset: 0, more: !featured };
+      this._showHomeBrowse(view);
+      if (view.more) this._loadHomeShelf(view);
+    }
+
+    // Starts a shelf over (new search or sort), optionally after a short pause while typing.
+    _resetHomeShelf(view, debounce = 0) {
+      clearTimeout(view.searchTimer);
+      view.request = null;
+      view.items = [];
+      view.offset = 0;
+      view.more = true;
+      view.error = '';
+      view.loading = true;
+      this._drawHomeBrowse();
+      if (debounce) view.searchTimer = setTimeout(() => this._loadHomeShelf(view), debounce);
+      else this._loadHomeShelf(view);
+    }
+
+    // A Home Assistant websocket call for the browse pane that gives up after 12 s.
+    async _homeBrowseRequest(payload) {
+      let timer;
+      try {
+        return await Promise.race([
+          this._hass.callWS(payload),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Library request timed out')), 12000); }),
+        ]);
+      } finally { clearTimeout(timer); }
+    }
+
+    // Shows the phone grid's "Show more" button when there are more items to load.
+    _paintPhoneHomeGridPager(kind) {
+      const home = this._els.home;
+      const pager = home.querySelector('.hmgrid-pager');
+      const base = this.hasAttribute('phone') ? this._home?.[PHONE_GRID_SHELVES[kind]] : null;
+      const page = this._phoneHomeGridPages?.get(kind);
+      const active = page?.base === base ? page : null;
+      pager.hidden = !(base?.length >= HOME_SHELF_LIMIT && (active?.more ?? true));
+      const button = pager.querySelector('.hmgrid-more');
+      button.disabled = !!active?.loading;
+      const label = active?.loading ? 'Loading…' : active?.error ? 'Retry' : 'Load more';
+      if (button.textContent !== label) button.textContent = label;
+      const status = pager.querySelector('[role="status"]');
+      const message = active?.error ? 'Couldn’t load more items.' : '';
+      if (status.textContent !== message) status.textContent = message;
+      return active;
+    }
+
+    // Loads the next page of the phone home grid for the chosen filter.
+    async _loadPhoneHomeGrid() {
+      const kind = this._homeFilter;
+      const base = this.hasAttribute('phone') ? this._home?.[PHONE_GRID_SHELVES[kind]] : null;
+      if (!base || base.length < HOME_SHELF_LIMIT) return;
+      const pages = this._phoneHomeGridPages ||= new Map();
+      let page = pages.get(kind);
+      if (page?.base !== base) {
+        page = { base, kind, items: [], offset: base.length, more: true };
+        pages.set(kind, page);
+      }
+      if (page.loading || !page.more) return;
+      page.loading = true;
+      page.error = false;
+      this._paintPhoneHomeGridPager(kind);
+      try {
+        const items = await this._requestLibraryPage(kind, page.offset, 'last_played_desc');
+        const seen = new Set([...base, ...page.items].map((item) => item.uri));
+        for (const item of items) {
+          if (!item?.uri || seen.has(item.uri)) continue;
+          seen.add(item.uri);
+          page.items.push(item);
+        }
+        page.offset += items.length;
+        page.more = items.length >= HOME_BROWSE_LIMIT;
+      } catch (err) {
+        page.error = true;
+      } finally {
+        page.loading = false;
+        if (this.hasAttribute('home') && this._homeFilter === kind && !this._homeBrowse) {
+          const scroll = this._els.home.querySelector('.hmscroll');
+          const top = scroll.scrollTop;
+          this._homeDraw();
+          scroll.scrollTop = top;
+        }
+      }
+    }
+
+    // One page of Music Assistant's library (music_assistant.get_library: kind, offset, order, search).
+    async _requestLibraryPage(kind, offset, orderBy, query) {
+      if (!this._maEntry) throw new Error('Music Assistant entry is unavailable');
+      const response = await this._homeBrowseRequest({
+        type: 'call_service', domain: 'music_assistant', service: 'get_library', return_response: true,
+        service_data: {
+          config_entry_id: this._maEntry, media_type: kind, limit: HOME_BROWSE_LIMIT, offset,
+          order_by: orderBy, ...(query ? { search: query } : {}),
+        },
+      });
+      const items = response?.response?.items;
+      if (!Array.isArray(items)) throw new Error('Music Assistant did not return library items');
+      return items;
+    }
+
+    // Loads the next page of an open shelf and draws it.
+    async _loadHomeShelf(view) {
+      if (this._homeBrowse !== view || view.request || !view.more) return;
+      const request = {};
+      view.request = request;
+      view.loading = true;
+      view.error = '';
+      this._drawHomeBrowse();
+      try {
+        const items = await this._requestLibraryPage(view.kind, view.offset,
+          view.sort === 'name' ? 'name' : 'last_played_desc', view.query);
+        if (view.request !== request) return;
+        const seen = new Set(view.items.map((item) => item.uri));
+        let added = 0;
+        for (const item of items) {
+          if (!item?.uri || seen.has(item.uri)) continue;
+          seen.add(item.uri);
+          added++;
+          const artists = (item.artists || []).map((a) => plainArtist(a?.name)).filter(Boolean).join(', ');
+          view.items.push({ kind: view.kind, uri: item.uri, name: item.name || 'Untitled', image: item.image,
+            sub: artists, coverProvider: this._homeCoverProvider(item, view.kind) });
+        }
+        view.offset += items.length;
+        view.more = items.length >= HOME_BROWSE_LIMIT && added > 0;
+      } catch (e) {
+        if (view.request === request) view.error = 'Couldn’t load library items.';
+      } finally {
+        if (view.request === request) {
+          view.request = null;
+          view.loading = false;
+          if (this._homeBrowse === view) this._drawHomeBrowse();
+        }
+      }
+    }
+
+    // The album sleeve is for computers only (not phone layouts).
+    _albumSleeveAvailable() {
+      return !this.hasAttribute('phone') && !this.hasAttribute('land');
+    }
+
+    // Desktop: opens the album sleeve for the song (cover, album, artist, year, track list).
+    async _openAlbumSleeve(current) {
+      if (!this._albumSleeveAvailable()) return;
+      const src = current || this._src(), sleeve = this._els.sleeve;
+      if (!src?.hasTrack) return;
+      const key = JSON.stringify([this._coverKey(src), this._artFor(src)]);
+      if (sleeve.open && this._sleeveRequest?.key === key) return;
+      const request = { key };
+      this._sleeveRequest = request;
+      this._fillAlbumSleeve(src, sleeve, () => sleeve.open && this._sleeveRequest === request,
+        () => { if (!sleeve.open) sleeve.showModal(); });
+    }
+
+    // The sleeve's "Artist · Year" line.
+    _albumSleeveByline(src, album) {
+      const attrs = this._hass?.states[src.entity]?.attributes;
+      const artists = (album?.artists || []).map((entry) => plainArtist(entry?.name)).filter(Boolean);
+      const year = [album?.year, album?.release_date, attrs?.media_album_year, attrs?.media_album_release_date]
+        .map((value) => /^(\d{4})(?:$|-\d{2}(?:-\d{2})?$)/.exec(String(value ?? ''))?.[1])
+        .find((value) => value && Number(value) > 0);
+      return [artists.join(', ') || src.artist, year].filter(Boolean).join(' · ');
+    }
+
+    // Phone: fills the album card on the page under the player.
+    _paintPhoneAlbumSleeve(src) {
+      const sleeve = this._els.pgSleeve;
+      sleeve.hidden = !src?.hasTrack;
+      if (sleeve.hidden) { this._phoneSleeveKey = null; return; }
+      const attrs = this._hass?.states[src.entity]?.attributes;
+      const key = JSON.stringify([src.entity, attrs?.media_content_id, src.album, src.title, src.artist, attrs?.media_album_year, attrs?.media_album_release_date, this._artFor(src)]);
+      if (this._phoneSleeveKey === key || !this._pgOk()) return;
+      if (!this._phoneSleeveVisible) {
+        if (this._phoneSleevePlaceholder !== key) {
+          this._phoneSleevePlaceholder = key;
+          this._phoneSleeveKey = null;
+          sleeve.querySelector('.sleeve-cover').hidden = true;
+          sleeve.querySelector('.sleeve-title').textContent = src.album || src.title;
+          sleeve.querySelector('.sleeve-artist').textContent = this._albumSleeveByline(src);
+          sleeve.querySelector('.sleeve-tracks').hidden = true;
+          sleeve.querySelector('.sleeve-status').textContent = '';
+        }
+        return;
+      }
+      this._phoneSleeveKey = key;
+      this._phoneSleevePlaceholder = null;
+      this._fillAlbumSleeve(src, sleeve, () => this.isConnected && this._phoneSleeveKey === key);
+    }
+
+    // Fills a sleeve (desktop or phone) with the album and its tracks, marking the one playing.
+    async _fillAlbumSleeve(src, sleeve, isCurrent, show) {
+      const request = {};
+      const cover = sleeve.querySelector('.sleeve-cover');
+      const albumTitle = sleeve.querySelector('.sleeve-title');
+      const artist = sleeve.querySelector('.sleeve-artist');
+      const tracks = sleeve.querySelector('.sleeve-tracks');
+      const status = sleeve.querySelector('.sleeve-status');
+      const paintCover = (url) => {
+        cover.hidden = !url;
+        if (url) cover.src = url;
+        else cover.removeAttribute('src');
+      };
+      cover.onerror = () => {
+        if (cover.getAttribute('src') === request.albumArt && request.fallbackArt && request.albumArt !== request.fallbackArt) {
+          paintCover(request.fallbackArt);
+        } else cover.hidden = true;
+      };
+      request.fallbackArt = this._artFor(src) || '';
+      paintCover(request.fallbackArt);
+      albumTitle.textContent = src.album || src.title;
+      const inline = sleeve === this._els.pgSleeve;
+      artist.textContent = inline ? this._albumSleeveByline(src) : src.artist || '';
+      tracks.replaceChildren();
+      tracks.hidden = true;
+      const ma = src.entity && maQueuePlayer(this._hass, src.entity);
+      status.textContent = ma ? 'Loading album tracks…' : 'Album tracks are unavailable for this player.';
+      show?.();
+      if (!ma) return;
+      try {
+        const song = await this._songInfo(ma, src);
+        if (!isCurrent()) return;
+        const album = song?.album;
+        if (inline) artist.textContent = this._albumSleeveByline(src, album);
+        if (!album?.uri) {
+          status.textContent = 'Album tracks are unavailable for this song.';
+          return;
+        }
+        albumTitle.textContent = album.name || albumTitle.textContent;
+        const artists = (album.artists || []).map((entry) => plainArtist(entry?.name)).filter(Boolean);
+        if (!inline && artists.length) artist.textContent = artists.join(', ');
+        if (album.image) {
+          request.albumArt = album.image;
+          paintCover(album.image);
+        }
+        const children = (await this._albumSleeveTracks(ma, album.uri)).filter((track) => track?.can_play && track.title);
+        if (!isCurrent()) return;
+        for (const track of children) {
+          const row = document.createElement('li');
+          row.textContent = track.title;
+          if (track.media_content_id === song.uri ||
+              [src.title, `${src.artist} - ${src.title}`].includes(track.title)) row.setAttribute('aria-current', 'true');
+          tracks.append(row);
+        }
+        tracks.hidden = !children.length;
+        status.textContent = children.length ? '' : 'No tracks were returned for this album.';
+      } catch (err) {
+        if (isCurrent()) status.textContent = 'Couldn’t load the album tracks.';
+      }
+    }
+
+    // The album's tracks through media_player/browse_media (cached for the last album).
+    _albumSleeveTracks(player, uri) {
+      const key = JSON.stringify([player, uri]);
+      if (this._sleeveTrackCache?.key === key) return this._sleeveTrackCache.promise;
+      const payload = { type: 'media_player/browse_media', entity_id: player,
+        media_content_id: uri, media_content_type: 'album' };
+      const promise = this._homeBrowseRequest(payload).then((result) =>
+        Array.isArray(result?.children) ? result.children : []
+      ).catch((err) => {
+        if (this._sleeveTrackCache?.promise === promise) this._sleeveTrackCache = null;
+        throw err;
+      });
+      this._sleeveTrackCache = { key, promise };
+      return promise;
+    }
+
+    // Opens an album or playlist preview (its tracks) from the home screen.
+    _openHomePreview(item, trigger) {
+      if (!this._canPreviewHomeItem(item)) return;
+      const parent = this._homeBrowse;
+      if (parent) parent.scrollTop = this._els.home.querySelector('.hmbrowse').scrollTop;
+      const view = { item, title: item.name, trigger, parent, items: [] };
+      this._showHomeBrowse(view);
+      this._loadHomePreview(view);
+    }
+
+    // Loads the tracks for an album or playlist preview.
+    async _loadHomePreview(view) {
+      if (this._homeBrowse !== view || view.loading) return;
+      view.loading = true;
+      view.error = '';
+      this._drawHomeBrowse();
+      try {
+        const target = this._homeTarget();
+        if (!target) throw new Error('No Music Assistant player');
+        const result = await this._homeBrowseRequest({
+          type: 'media_player/browse_media', entity_id: target,
+          media_content_id: view.item.uri, media_content_type: view.item.kind,
+        });
+        if (!Array.isArray(result?.children)) throw new Error('Track listing unavailable');
+        view.items = result.children.filter((child) => child?.can_play && child.media_content_id)
+          .map((child) => ({ kind: 'track', name: child.title || 'Untitled', uri: child.media_content_id, image: child.thumbnail }));
+      } catch (e) {
+        view.error = 'Track preview is unavailable for this item.';
+      } finally {
+        view.loading = false;
+        if (this._homeBrowse === view) this._drawHomeBrowse();
+      }
+    }
+
+    // Draws the browse pane: shelf grid, search, sort, preview tracks, Play all, queue buttons, errors.
+    _drawHomeBrowse() {
+      const view = this._homeBrowse;
+      if (!view) return;
+      const pane = this._els.home.querySelector('.hmbrowse');
+      const grid = pane.querySelector('.hmbgrid');
+      const playAll = pane.querySelector('.hmbplayall');
+      const actions = pane.querySelector('.hmbactions');
+      const layout = pane.querySelector('.hmb-layout');
+      layout.hidden = !view.phoneShelf || !!view.item;
+      const showList = !layout.hidden && !!view.list;
+      layout.textContent = showList ? 'Grid' : 'List';
+      layout.setAttribute('aria-label', showList ? 'Switch to grid view' : 'Switch to list view');
+      grid.classList.toggle('shelf-list', showList);
+      const canQueue = this._canPreviewHomeItem(view.item);
+      for (const button of actions.querySelectorAll('[data-enqueue]')) {
+        button.hidden = !canQueue;
+        button.disabled = !!view.queuing;
+        button.onclick = canQueue ? () => this._queueHomePreview(view, button.dataset.enqueue) : null;
+      }
+      pane.querySelector('.hmbqueue-status').textContent = canQueue ? view.queueStatus || '' : '';
+      const more = pane.querySelector('.hmbmore');
+      const focusedLoad = this.shadowRoot.activeElement === more;
+      playAll.hidden = !view.item;
+      if (view.item) {
+        playAll.dataset.playItem = view.item.name;
+        playAll.onclick = () => this._homePlay(playAll, view.item);
+      }
+      grid.classList.toggle('tracks', !!view.item);
+      const items = view.item ? view.items : this._pinnedHomeItems(view.items, view.kind, !view.featured && !view.query && !!view.offset);
+      const pins = this._homePins().map((item) => item.uri).join('|');
+      if (grid._view !== view || grid._length !== items.length || grid._pins !== pins || !items.length) {
+        const appendFrom = grid._view === view && grid._pins === pins && grid._length < items.length
+          && grid._items.every((item, index) => item === items[index]) ? grid._length : 0;
+        if (!appendFrom) grid.replaceChildren();
+        grid._view = view;
+        grid._length = items.length;
+        grid._items = items.slice();
+        grid._pins = pins;
+        items.slice(appendFrom).forEach((item, index) => {
+          const row = document.createElement('article');
+          const play = this._homePlayButton(item, true);
+          play.addEventListener('click', () => this._homePlay(play, item));
+          if (view.item) {
+            const number = document.createElement('span');
+            number.textContent = String(appendFrom + index + 1);
+            row.appendChild(number);
+          } else {
+            const cover = document.createElement('button');
+            cover.type = 'button';
+            cover.className = 'hmbcover';
+            cover.classList.toggle('hm-artist-cover', item.kind === 'artist');
+            cover.dataset.uri = item.uri;
+            const preview = this._canPreviewHomeItem(item);
+            if (preview) {
+              cover.setAttribute('aria-label', 'Open ' + item.name);
+              cover.addEventListener('click', () => this._openHomePreview(item, cover));
+            } else {
+              cover.dataset.playItem = item.name;
+              cover.addEventListener('click', () => this._homePlay(cover, item));
+            }
+            this._paintHomeArtwork(cover, item.image, item.name, this._homeCoverProvider(item));
+            const art = document.createElement('div');
+            art.className = 'hmbcover-wrap';
+            art.append(cover, play);
+            row.appendChild(art);
+          }
+          const name = document.createElement('b');
+          name.textContent = item.name;
+          row.appendChild(name);
+          if (item.sub) {
+            const sub = document.createElement('small');
+            sub.textContent = item.sub;
+            row.appendChild(sub);
+          }
+          if (view.item) row.appendChild(play);
+          const canPin = item.uri && HOME_PIN_KINDS.includes(item.kind);
+          if (!view.item || canPin) {
+            const info = document.createElement('div');
+            info.className = canPin ? 'hm-pin-info' : 'hmb-shelf-info';
+            const text = document.createElement('div');
+            name.before(info);
+            text.append(name);
+            const subtitle = row.querySelector(':scope > small');
+            if (subtitle) text.append(subtitle);
+            info.appendChild(text);
+            if (canPin) {
+              row.classList.add('can-pin');
+              info.appendChild(this._homePinButton(item));
+            }
+          }
+          if (item.kind === 'track') this._markTrackCandidate(row, {
+            ...item, album: view.item?.kind === 'album' ? view.item.name : '',
+          });
+          grid.appendChild(row);
+        });
+      }
+      const status = pane.querySelector('.hmbstatus');
+      status.textContent = view.error || (view.loading ? 'Loading…' : items.length
+        ? view.item ? `${items.length} tracks` : `${items.length} loaded`
+        : view.item ? 'No playable tracks found.' : 'No matching items.');
+      more.hidden = view.item ? !view.error : !view.more;
+      more.disabled = !!view.loading;
+      more.textContent = view.error ? 'Retry' : 'Load more';
+      if (focusedLoad && more.hidden) (grid.querySelector('button') || pane.querySelector('.hmbback')).focus({ preventScroll: true });
+      this._updateHomePlayLabels();
+    }
+
+    // Marks the song playing now in every open list (preview, sleeve).
+    _syncCurrentTrackMarkers(src) {
+      const attrs = src?.entity && this._hass?.states[src.entity]?.attributes;
+      const current = src?.playing && src.hasTrack
+        ? { name: src.title, artist: src.artist, album: src.album, uri: attrs?.media_content_id } : null;
+      const key = JSON.stringify(current);
+      if (this._currentTrackMarkerKey === key) return;
+      this._currentTrackMarkerKey = key;
+      this._currentTrackMarker = current;
+      for (const surface of [this._els.home, this._els.qlist]) {
+        for (const row of surface.querySelectorAll('[data-track-marker]')) this._markTrackCandidate(row, row._trackMarker);
+      }
+    }
+
+    // Remembers a row's song and marks it if it is the one playing.
+    _markTrackCandidate(row, item) {
+      row._trackMarker = item;
+      row.dataset.trackMarker = '';
+      const current = this._currentTrackMarker;
+      const normal = (value) => String(value || '').normalize('NFKC').trim().toLowerCase();
+      const name = normal(item.name), title = normal(current?.name), artist = normal(current?.artist);
+      const matchingUri = item.uri && item.uri === current?.uri;
+      const matchingAlbum = item.album && normal(item.album) === normal(current?.album);
+      const matchingArtist = artist && normal(item.artist || item.sub) === artist;
+      const prefixedTitle = artist && name === `${artist} - ${title}`;
+      if (current && (matchingUri || (title && (prefixedTitle || (name === title && (matchingArtist || matchingAlbum)))))) {
+        row.setAttribute('aria-current', 'true');
+      } else {
+        row.removeAttribute('aria-current');
+      }
+    }
+
+    // A key for a home item (kind, uri, name, artist) to match a tile to what started playing.
+    _homeItemKey(item) {
+      return item && JSON.stringify([item.kind, item.uri || '', item.name, item.artist || '']);
+    }
+
+    // Shows a home tile as busy while its music starts.
+    _markHomePlaybackTile(pending, tile) {
+      pending.tile = tile;
+      tile.classList.add('busy');
+      tile.setAttribute('aria-busy', 'true');
+    }
+
+    // Takes the busy look off a home tile.
+    _clearHomePlaybackTile(tile) {
+      tile.classList.remove('busy');
+      tile.removeAttribute('aria-busy');
+    }
+
+    // Forgets any play / pause, Jump back in or home tile still waiting to start.
+    _cancelPlaybackRequest() {
+      this._finishTransport();
+      this._playRequest = this._resumeAt = null;
+      if (this._homePlayback) this._finishHomePlayback();
+    }
+
+    // Starts a home tile on the speaker and waits (with a timeout) until that speaker plays it.
+    _startHomePlayback(tile, target, name, item = this._homeItems?.[+tile.dataset.i]) {
+      this._finishTransport();
+      const state = this._hass.states[target];
+      const src = this._src();
+      const linked = src?.key === 'entity' && src.entity !== target && maTwin(this._hass, src.entity) === target
+        ? this._hass.states[src.entity] : null;
+      const pending = {
+        target, tile, itemKey: this._homeItemKey(item), track: this._homePlaybackTrack(state), wasPlaying: state?.state === 'playing',
+        linkedBefore: linked && { playing: linked.state === 'playing', track: this._homePlaybackTrack(linked) },
+      };
+      this._resumeAt = null;
+      this._playRequest = pending.request = {};
+      this._homePlayback = pending;
+      this._markHomePlaybackTile(pending, tile);
+      const status = this._els.home.querySelector('.hmstatus');
+      status.classList.add('pending');
+      status.textContent = 'Starting playback… ' + name;
+      pending.timer = setTimeout(() => {
+        if (this._homePlayback !== pending) return;
+        this._playRequest = this._resumeAt = null;
+        this._finishHomePlayback('Your player hasn’t confirmed playback yet.');
+      }, 15000);
+      return pending;
+    }
+
+    // Ends a waiting home tile start (and shows a message if it failed).
+    _finishHomePlayback(message = '') {
+      const pending = this._homePlayback;
+      if (pending) {
+        clearTimeout(pending.timer);
+        this._clearHomePlaybackTile(pending.tile);
+        this._homePlayback = null;
+      }
+      const status = this._els.home.querySelector('.hmstatus');
+      status.classList.remove('pending');
+      status.textContent = message;
+    }
+
+    // Adds a previewed album or playlist to the speaker's queue (play next or add to the end).
+    async _queueHomePreview(view, enqueue) {
+      if (this._homeBrowse !== view || view.queuing) return;
+      const entity = this._homeTarget();
+      if (!entity) { this._setView('connect'); return; }
+      view.queuing = true;
+      view.queueStatus = 'Updating queue…';
+      this._drawHomeBrowse();
+      try {
+        await this._hass.callService('music_assistant', 'play_media', {
+          entity_id: entity, media_id: view.item.uri, media_type: view.item.kind, enqueue,
+        });
+        this._maq = null;
+        view.queueStatus = enqueue === 'next' ? 'Queued to play next.' : 'Added to queue.';
+      } catch (err) {
+        view.queueStatus = 'Couldn’t update the queue. Try again.';
+        console.warn('[cassette-3d-card] home: queue update failed', err);
+      } finally {
+        view.queuing = false;
+        if (this._homeBrowse === view) this._drawHomeBrowse();
+      }
+    }
+
+    _homePlay(el, it = (this._homeItems || [])[+el.dataset.i]) {
+      const tg = this._homeTarget();
+      if (!it || this._homePlayback) return;
+      if (it.kind === 'resume') { this._resumeLast(el); return; }
       if (!tg) { this._setView('connect'); return; }
-      const data = it.uri ? { media_id: it.uri, media_type: it.kind, enqueue: 'replace' } : { media_id: it.name, media_type: 'track', enqueue: 'play' };
+      const data = it.uri ? { media_id: it.uri, media_type: it.kind, enqueue: it.kind === 'track' ? 'play' : 'replace' } : { media_id: it.name, media_type: 'track', enqueue: 'play' };
       if (!it.uri && it.artist) data.artist = it.artist;
-      el.classList.add('busy');
-      setTimeout(() => el.classList.remove('busy'), 4000);
-      this._homeManual = false; // v11.11: back to the player once it plays
+      const pending = this._startHomePlayback(el, tg, it.name, it);
       try { localStorage.setItem(HOME_KEY, tg); } catch (e) { /* blocked */ }
-      Promise.resolve(this._hass.callService('music_assistant', 'play_media', { ...data, entity_id: tg }))
+      Promise.resolve().then(() => this._hass.callService('music_assistant', 'play_media', { ...data, entity_id: tg }))
         .then(() => {
+          if (this._playRequest !== pending.request) return;
           // follow it, unless Connect / entity already points at this speaker (its Music Assistant copy)
           const S = this._hass.states, mine = [this._picked, this._config.entity].some((c) => c && S[c] && maTwin(this._hass, c) === tg);
           if (!mine) { this._picked = tg; this._auto = null; try { localStorage.setItem(FOLLOW_KEY, tg); } catch (e) { /* blocked */ } }
           setTimeout(() => this._syncPlayer(), 600);
-        }, (err) => { el.classList.remove('busy'); console.warn('[cassette-3d-card] home: play failed', err); });
+        }, (err) => {
+          if (this._homePlayback === pending) this._finishHomePlayback('Couldn’t start playback. Try again.');
+          console.warn('[cassette-3d-card] home: play failed', err);
+        });
     }
 
     // ---------- v11.7: the page under the phone player (Spotify style: scroll up for more) ----------
@@ -4527,6 +7416,7 @@
       const down = y > 8;
       if (down !== this.hasAttribute('pgdown')) {
         this.toggleAttribute('pgdown', down);
+        this._paintArtistBio(this._src());
         if (down) { this._pgLyrIdx = -2; this._lyricTick(); }
       }
       this._arrange();
@@ -4537,6 +7427,8 @@
     _paintPg(src) {
       const E = this._els;
       if (src === undefined) src = this._src();
+      this._paintArtistBio(src);
+      this._paintPhoneAlbumSleeve(src);
       // next in queue: the next three songs, each a little cassette you can tap to play
       const data = src ? this._queueData(src) : null;
       const sig = data ? data.sig + '|' + (data.next || []).length : src ? 'none' : 'off';
@@ -4556,6 +7448,132 @@
         if (E.pgdN.textContent !== n) E.pgdN.textContent = n;
         if (E.pgdS.textContent !== sub) E.pgdS.textContent = sub;
       }
+    }
+
+    // Phone page: shows a short Wikipedia biography of the artist once the page is scrolled up (artist_bio).
+    _paintArtistBio(src) {
+      const sheet = this._els.pg.querySelector('.pgartist');
+      const artist = this._config.artist_bio !== false && this._pgOk() && this.hasAttribute('pgdown') && src?.hasTrack
+        ? String(src.artist || '').trim() : '';
+      if (artist === this._pgArtist) return;
+      this._pgArtist = artist;
+      sheet.hidden = true;
+      if (!artist || artist.length > 150 || artist.includes('|')) return;
+
+      this._lookupArtistBio(artist).then((data) => {
+        if (!data || !this.isConnected || this._pgArtist !== artist || !this._pgOk()) return;
+        this._fillArtistBio(sheet, artist, data);
+        sheet.hidden = false;
+      });
+    }
+
+    // Asks Wikipedia for the artist's first sentences and picture; only music pages count (cached per artist).
+    _lookupArtistBio(artist) {
+      let lookup = ARTIST_BIO_CACHE.get(artist);
+      if (!lookup) {
+        const params = new URLSearchParams({
+          action: 'query', origin: '*', format: 'json', formatversion: '2',
+          titles: artist, redirects: '1', prop: 'extracts|pageimages|pageprops|info',
+          exintro: '1', explaintext: '1', exsentences: '3', piprop: 'thumbnail|name',
+          pithumbsize: '640', pilicense: 'free', ppprop: 'disambiguation', inprop: 'url',
+        });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7500);
+        lookup = fetch('https://en.wikipedia.org/w/api.php?' + params, {
+          signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
+        }).then((response) => response.ok ? response.json() : null).then((data) => {
+          const page = data?.query?.pages?.[0];
+          if (!page?.extract || page.missing || page.pageprops?.disambiguation !== undefined) return null;
+          const bio = page.extract.trim();
+          // Exact titles can also belong to places or other people. Require a music-related lead.
+          if (!/\b(singer|songwriter|musician|composer|rapper|band|vocalist|pianist|guitarist|record producer|musical group|saxophonist|music duo|DJ|orchestra|recording artist)\b/i.test(bio)) return null;
+          return { bio, url: page.fullurl, image: page.thumbnail?.source, file: page.pageimage };
+        }).catch(() => {
+          if (ARTIST_BIO_CACHE.get(artist) === lookup) ARTIST_BIO_CACHE.delete(artist);
+          return null;
+        }).finally(() => clearTimeout(timer));
+        ARTIST_BIO_CACHE.set(artist, lookup);
+        if (ARTIST_BIO_CACHE.size > ARTIST_BIO_LIMIT) ARTIST_BIO_CACHE.delete(ARTIST_BIO_CACHE.keys().next().value);
+      }
+
+      return lookup;
+    }
+
+    // Puts the biography, its picture and the Wikipedia link into a bio panel.
+    _fillArtistBio(sheet, artist, data) {
+      sheet.querySelector('.pgartist-name').textContent = artist;
+      sheet.querySelector('.pgartist-bio').textContent = data.bio;
+      const source = sheet.querySelector('.pgartist-source');
+      source.href = data.url;
+      source.hidden = false;
+      const cover = sheet.querySelector('.pgartist-cover');
+      const image = cover.querySelector('img');
+      cover.hidden = !data.image || !data.file;
+      if (cover.hidden) image.removeAttribute('src');
+      else {
+        cover.href = 'https://en.wikipedia.org/wiki/File:' + encodeURIComponent(data.file);
+        image.src = data.image;
+      }
+    }
+
+    // Desktop: the artist info button opens and closes the biography panel.
+    _bindDesktopArtistBio() {
+      const E = this._els;
+      const button = E.ctl.querySelector('.artist-info-toggle');
+      const panel = this.shadowRoot.querySelector('.artist-info-panel');
+      panel.id = this._coverId + '-artist';
+      button.setAttribute('aria-controls', panel.id);
+      button.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.hasAttribute('artist-info')) this._closeDesktopArtistBio(true);
+        else {
+          this.setAttribute('artist-info', '');
+          panel.hidden = false;
+          button.setAttribute('aria-expanded', 'true');
+          this._paintDesktopArtistBio(this._src());
+          if (!panel.hidden) panel.querySelector('.artist-info-close').focus({ preventScroll: true });
+        }
+      });
+      panel.querySelector('.artist-info-close').addEventListener('click', () => this._closeDesktopArtistBio(true));
+      E.card.addEventListener('pointerdown', (e) => {
+        const path = e.composedPath();
+        if (this.hasAttribute('artist-info') && !path.includes(panel) && !path.includes(button)) this._closeDesktopArtistBio();
+      });
+    }
+
+    // Closes the desktop biography panel (and gives focus back to its button).
+    _closeDesktopArtistBio(restoreFocus = false) {
+      if (!this.hasAttribute('artist-info')) return;
+      this.removeAttribute('artist-info');
+      this._desktopArtist = null;
+      const button = this._els.ctl.querySelector('.artist-info-toggle');
+      this.shadowRoot.querySelector('.artist-info-panel').hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+      if (restoreFocus && !button.hidden) button.focus({ preventScroll: true });
+      this._armHide();
+    }
+
+    // Desktop: shows the artist info button when there is an artist to look up, and keeps the panel on the right artist.
+    _paintDesktopArtistBio(src) {
+      const button = this._els.ctl.querySelector('.artist-info-toggle');
+      const desktop = !this.hasAttribute('phone') && !this.hasAttribute('land');
+      const artist = desktop && this._config.artist_bio !== false && src?.hasTrack
+        ? String(src.artist || '').trim() : '';
+      button.hidden = !artist || artist.length > 150 || artist.includes('|');
+      if (button.hidden) { this._closeDesktopArtistBio(); return; }
+      if (!this.hasAttribute('artist-info') || artist === this._desktopArtist) return;
+
+      this._desktopArtist = artist;
+      const panel = this.shadowRoot.querySelector('.artist-info-panel');
+      panel.querySelector('.pgartist-name').textContent = artist;
+      panel.querySelector('.pgartist-bio').textContent = 'Loading biography…';
+      panel.querySelector('.pgartist-cover').hidden = true;
+      panel.querySelector('.pgartist-source').hidden = true;
+      this._lookupArtistBio(artist).then((data) => {
+        if (!this.isConnected || this._desktopArtist !== artist || !this.hasAttribute('artist-info')) return;
+        if (data) this._fillArtistBio(panel, artist, data);
+        else panel.querySelector('.pgartist-bio').textContent = 'No biography found for this artist.';
+      });
     }
 
     // Draws the lyrics card: every line (synced ones follow the song), or plain text; hidden when the song has none.
@@ -4590,14 +7608,20 @@
 
     // The turntable's finish on this browser: the one picked in the ⋯ menu, else the card's turntable_finish option.
     _tnFinish() {
-      let t = null;
+      let t = this._tnFinishChoice;
+      if (t) return t;
       try { t = localStorage.getItem(TN_FINISH_KEY); } catch (e) { /* private mode */ }
-      return t === 'black' || t === 'silver' ? t : this._config.turntable_finish === 'silver' ? 'silver' : 'black';
+      return [t, this._config.turntable_finish].find((finish) => TN_FINISHES.includes(finish)) || 'black';
     }
 
-    // Picks the black or silver finish from the ⋯ menu (kept for this browser).
+    // The turntable finish after the current one (black → silver → oak).
+    _nextTnFinish() {
+      return TN_FINISHES[(TN_FINISHES.indexOf(this._tnFinish()) + 1) % TN_FINISHES.length];
+    }
+
+    // Sets the turntable finish for this browser and redraws.
     _setFinish(name) {
-      try { localStorage.setItem(TN_FINISH_KEY, name); } catch (e) { /* private mode: for this visit only */ }
+      try { localStorage.setItem(TN_FINISH_KEY, name); } catch (e) { this._tnFinishChoice = name; }
       this._paintTn();
     }
 
@@ -4607,7 +7631,7 @@
     }
 
     // True when the user asks for less motion: the record does not turn and the arm jumps.
-    _tnStill() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    _tnStill() { return this._motion.matches; }
 
     // Switches the turntable on or off (host attribute "tn"); the cassette hides while it shows (_arrange).
     _setTn(on) {
@@ -4668,8 +7692,10 @@
       if (src === undefined) src = this._src();
       const E = this._els;
       const S = this._tnS || (this._tnS = { spin: 0, w: 0, a: TN.rest, lift: 0, key: undefined, swap: null, drag: null, last: 0 });
-      E.tn.classList.toggle('silver', this._tnFinish() === 'silver');
-      const has = !!(src && src.hasTrack), L0 = has ? null : this._lastSong();
+      const finish = this._tnFinish();
+      E.tn.classList.toggle('silver', finish === 'silver');
+      E.tn.classList.toggle('oak', finish === 'oak');
+      const has = !!(src && src.hasTrack), L0 = this._canResumeLast(src) ? this._lastSong() : null;
       const title = has ? src.title || '' : L0 ? L0.t || '' : '', artist = has ? src.artist || '' : L0 ? L0.a || '' : '';
       const key = has ? title + '\n' + artist : null;
       if (key !== S.key) {
@@ -4683,30 +7709,42 @@
         S.key = key;
       }
       const playing = !!(has && src.playing);
-      E.tnSs.classList.toggle('on', playing);
-      E.tnSs.setAttribute('aria-label', playing ? 'Stop (pause)' : L0 ? 'Start: jump back in' : 'Start');
+      const pause = this._canPause(src);
+      E.tnSs.classList.toggle('on', pause);
+      E.tnSs.setAttribute('aria-label', pause ? 'Stop (pause)' : L0 ? 'Start: jump back in' : 'Start');
       E.tnSs.disabled = !src && !L0;
       E.tnPlat.classList.toggle('on', playing);
       E.tnPw.classList.toggle('on', has);
       const rpm = this._tnRpm();
+      S.rpm = rpm;
       E.tnSp.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rpm === rpm)));
       E.tnLs.textContent = 'SIDE A · ' + (rpm === '45' ? '45' : '33⅓');
-      const V = this._volInfo(src);
-      const v = this._volDrag != null ? this._volDrag : S.vol && performance.now() - S.vol.at < 1500 ? S.vol.v : V.level || 0;
-      E.tnFd.classList.toggle('off', !V.can);
-      E.tnFd.style.setProperty('--v', v.toFixed(3));
-      E.tnFd.setAttribute('aria-valuenow', Math.round(v * 100));
-      E.tnFd.setAttribute('aria-disabled', String(!V.can));
+      this._paintTnVolume(src);
       const P = this._posNow();
       E.tnGrab.setAttribute('aria-valuemax', P && P.dur > 0 ? Math.round(P.dur) : 0);
       E.tnGrab.setAttribute('aria-valuenow', P ? Math.round(P.pos) : 0);
       this._tnRun();
     }
 
+    // The turntable's VOL fader position and whether it can be used.
+    _paintTnVolume(src) {
+      const S = this._tnS, E = this._els;
+      if (!S) return;
+      const V = this._volInfo(src);
+      const v = this._volDrag != null ? this._volDrag : S.vol && performance.now() - S.vol.at < 1500 ? S.vol.v : V.level || 0;
+      E.tnFd.classList.toggle('off', !V.can);
+      E.tnFd.style.setProperty('--v', v.toFixed(3));
+      E.tnFd.setAttribute('aria-valuenow', Math.round(v * 100));
+      E.tnFd.setAttribute('aria-disabled', String(!V.can));
+    }
+
     // Starts the animation loop (once) while the turntable shows and the card is on screen.
     _tnRun() {
-      if (this._tnRaf || !this.hasAttribute('tn') || !this._visible || document.visibilityState === 'hidden') return;
-      if (this._tnS) this._tnS.last = 0;
+      if (this._tnRaf || !this.hasAttribute('tn') || !this._sceneVisible() || this._els.tn.classList.contains('off')) return;
+      if (this._tnS) {
+        this._tnS.last = this._tnS.nextDraw = 0;
+        this._tnS.mobile = COARSE();
+      }
       this._tnFn = this._tnFn || ((ts) => this._tnTick(ts));
       this._tnRaf = requestAnimationFrame(this._tnFn);
     }
@@ -4716,12 +7754,17 @@
     _tnTick(ts) {
       this._tnRaf = 0;
       const S = this._tnS, E = this._els;
-      if (!S || !this.hasAttribute('tn')) return;
+      if (!S || !this.hasAttribute('tn') || !this._sceneVisible() || E.tn.classList.contains('off')) return;
+      // Keep arm dragging and record swaps at display rate. Pace steady rotation by elapsed time.
+      if (S.mobile && S.drag == null && !S.swap && !this._tnStill()) {
+        if (ts + 1 < S.nextDraw) { this._tnRaf = requestAnimationFrame(this._tnFn); return; }
+        S.nextDraw = nextMobileDraw(ts, S.nextDraw);
+      } else S.nextDraw = 0;
       const dt = S.last ? Math.min(0.05, (ts - S.last) / 1000) : 0;
       S.last = ts;
       const still = this._tnStill(), has = !!this._pos, playing = !!(this._pos && this._pos.playing);
       const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-      let aT = TN.rest, liftT = 0, spinT = playing ? (this._tnRpm() === '45' ? 270 : 200) : 0, dx = 0;
+      let aT = TN.rest, liftT = 0, spinT = playing && !still ? (S.rpm === '45' ? 270 : 200) : 0, dx = 0;
       const sw = S.swap;
       if (sw) { // lift and swing out (0.7 s), slide the record out (0.4 s), new label, slide it in (0.4 s)
         const t = performance.now() - sw.t0;
@@ -4746,13 +7789,22 @@
       const moving = Math.abs(aT - S.a) > 0.3;
       if (moving && !sw) liftT = 1;
       S.lift = still ? liftT : S.lift + (liftT - S.lift) * (1 - Math.exp(-dt / 0.12));
+      if (Math.abs(S.lift - liftT) < 0.0001) S.lift = liftT;
       const spin = S.spin.toFixed(2), a = S.a.toFixed(2);
       E.tnPlat.style.transform = `rotate(${spin}deg)`;
       E.tnRec.style.transform = `translateX(${dx.toFixed(2)}%) rotate(${spin}deg)`;
-      E.tnRec.style.opacity = (1 - Math.min(1, Math.abs(dx) / 115) * 0.9).toFixed(3);
-      E.tnSheen.style.opacity = (1 - Math.min(1, Math.abs(dx) / 30)).toFixed(3);
-      E.tnArm.style.transform = `rotate(${a}deg) scale(${(1 + 0.035 * S.lift).toFixed(4)})`;
-      E.tnArms.style.transform = `translate(${(0.4 + 1.2 * S.lift).toFixed(2)}%, ${(0.8 + 2.4 * S.lift).toFixed(2)}%) rotate(${a}deg)`;
+      if (S.dx !== dx) {
+        S.dx = dx;
+        E.tnRec.style.opacity = (1 - Math.min(1, Math.abs(dx) / 115) * 0.9).toFixed(3);
+        E.tnSheen.style.opacity = (1 - Math.min(1, Math.abs(dx) / 30)).toFixed(3);
+      }
+      if (S.drawnAngle !== a || S.drawnLift !== S.lift) {
+        S.drawnAngle = a; S.drawnLift = S.lift;
+        E.tnArm.style.transform = `rotate(${a}deg) scale(${(1 + 0.035 * S.lift).toFixed(4)})`;
+        const shadowX = ((0.004 + 0.012 * S.lift) * TN.W).toFixed(2);
+        const shadowY = ((0.008 + 0.024 * S.lift) * TN.H).toFixed(2);
+        E.tnArms.setAttribute('transform', `translate(${shadowX} ${shadowY}) rotate(${a} ${TN.px} ${TN.py})`);
+      }
       const busy = S.w > 0 || spinT > 0 || moving || Math.abs(liftT - S.lift) > 0.004 || S.swap || S.drag != null;
       if (busy && this._visible && document.visibilityState !== 'hidden') this._tnRaf = requestAnimationFrame(this._tnFn); // keeps last (dt)
     }
@@ -4773,8 +7825,6 @@
     _bindTn() {
       const E = this._els;
       const on = (el, fn) => el.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
-      on(E.tnSs, () => this._control('play'));
-      on(E.tnHit, () => this._control('play'));
       on(E.tnPw, () => this._setView(this._view === 'connect' ? 'cassette' : 'connect'));
       E.tnSp.forEach((b) => on(b, () => { try { localStorage.setItem(TN_RPM_KEY, b.dataset.rpm); } catch (e) { /* private mode */ } this._paintTn(); }));
       // the volume fader (up = louder)
@@ -4782,20 +7832,15 @@
       const level = (e) => { const r = fd.getBoundingClientRect(); return r.height ? Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height)) : 0; };
       const setVol = (v, done, step) => {
         this._setVolume(v, done, step);
-        const V = this._volInfo(this._src());
+        const src = this._src(), V = this._volInfo(src);
         if (V.can) this._tnS.vol = { v: step ? Math.max(0, Math.min(1, V.level + step * 0.05)) : v, at: performance.now() };
-        this._paintTn();
+        this._paintTnVolume(src);
       };
-      fd.addEventListener('pointerdown', (e) => {
-        e.stopPropagation(); e.preventDefault();
-        try { fd.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-        setVol(level(e), false);
-        const move = (ev) => setVol(level(ev), false);
-        const up = (ev) => {
-          fd.removeEventListener('pointermove', move); fd.removeEventListener('pointerup', up); fd.removeEventListener('pointercancel', up);
-          setVol(level(ev), true);
-        };
-        fd.addEventListener('pointermove', move); fd.addEventListener('pointerup', up); fd.addEventListener('pointercancel', up);
+      const dragVolume = (e) => setVol(level(e), false);
+      this._bindDrag(fd, dragVolume, dragVolume, (e) => {
+        this._volDrag = null;
+        if (e) setVol(level(e), true);
+        else { this._tnS.vol = null; this._paintVolume(); this._paintTnVolume(this._src()); }
       });
       fd.addEventListener('click', (e) => e.stopPropagation());
       fd.addEventListener('keydown', (e) => {
@@ -4813,26 +7858,23 @@
         if (a < 0) a += 360;
         return Math.max(tnAngle(TN.rOut), Math.min(tnAngle(TN.rIn), a));
       };
-      g.addEventListener('pointerdown', (e) => {
+      let arm;
+      this._bindDrag(g, (e) => {
         const P = this._posNow();
-        e.stopPropagation();
-        if (!this._canSeek || !P || !(P.dur > 0) || !this._tnS) return;
-        e.preventDefault();
-        try { g.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-        const S = this._tnS;
-        S.drag = angle(e);
+        if (!this._canSeek || !P || !(P.dur > 0) || !this._tnS) return false;
+        arm = this._tnS;
+        arm.drag = angle(e);
         E.tn.classList.add('drag');
         this._tnBubble(); this._tnRun();
-        const move = (ev) => { S.drag = angle(ev); this._tnBubble(); this._tnRun(); };
-        const up = () => {
-          g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
-          const f = tnFrac(S.drag);
-          S.drag = null;
-          E.tn.classList.remove('drag'); E.tnBub.classList.remove('on');
-          this._seekTo(f, true);
-          this._tnRun();
-        };
-        g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+      }, (ev) => {
+        arm.drag = angle(ev); this._tnBubble(); this._tnRun();
+      }, (ev) => {
+        const f = tnFrac(ev ? angle(ev) : arm.drag);
+        arm.drag = null;
+        E.tn.classList.remove('drag'); E.tnBub.classList.remove('on');
+        if (ev && arm === this._tnS) this._seekTo(f, true);
+        arm = null;
+        this._tnRun();
       });
       g.addEventListener('click', (e) => e.stopPropagation());
       g.addEventListener('keydown', (e) => {
@@ -4843,19 +7885,285 @@
       });
     }
 
+    // The CD player's finish for this browser (menu choice, else cd_finish, else clear); next = the one after it.
+    _cdFinish(next = false) {
+      let saved = this._cdFinishChoice;
+      try { saved = localStorage.getItem(CD_FINISH_KEY) || saved; } catch (e) { /* browser storage is optional */ }
+      const finish = [saved, this._config.cd_finish].find((value) => CD_FINISHES.includes(value)) || 'clear';
+      return next ? CD_FINISHES[(CD_FINISHES.indexOf(finish) + 1) % CD_FINISHES.length] : finish;
+    }
+
+    // Sets the CD player finish for this browser and redraws.
+    _setCdFinish(finish) {
+      try { localStorage.setItem(CD_FINISH_KEY, finish); } catch (e) { this._cdFinishChoice = finish; }
+      this._paintCd(this._src());
+    }
+
+    // Wide desktop panels sit beside the CD. Narrow panels can overlap it.
+    _cdSidePanel() {
+      return (this._view === 'lyrics' || this._view === 'queue') &&
+        !this.hasAttribute('narrow') && !this.hasAttribute('phone') && !this.hasAttribute('land');
+    }
+
+    // Whether the CD player's cover can be seen now (on screen, not under the home screen or a panel).
+    _cdArtworkVisible() {
+      return this._isVisibleOnScreen() && !this.hasAttribute('home') && !this._els.cd.classList.contains('off') &&
+        (this._view === 'cassette' || this._cdSidePanel() ||
+          ((this.hasAttribute('phone') || this.hasAttribute('land')) && (this._view === 'lyrics' || this._view === 'queue')));
+    }
+
+    // Places the CD player in the cassette's frame, keeping its shape.
+    _placeCd(frame, width, height) {
+      const { cd, cdBox, ctl, lyr } = this._els;
+      const small = this.hasAttribute('phone') || this.hasAttribute('land');
+      const above = small ? height : Math.max(height * .5,
+        height - ctl.offsetHeight * .85 - (this._config.lyrics === false ? 0 : lyr.offsetHeight));
+      const left = frame ? frame.x * width : 0;
+      const top = frame ? frame.y * height : 0;
+      const roomWidth = frame ? frame.w * width : width;
+      const roomHeight = frame ? Math.min(frame.h * height, above - top) : above;
+      const size = Math.max(0, Math.floor(Math.min(roomWidth * .86, roomHeight * .94 / CD_CASE_HEIGHT, 520)));
+      const caseHeight = size * CD_CASE_HEIGHT;
+      const y = Math.round(top + (roomHeight - caseHeight) / 2);
+      cdBox.style.left = Math.round(left + (roomWidth - size) / 2) + 'px';
+      cdBox.style.top = y + 'px';
+      cdBox.style.width = size + 'px';
+      const outOfFrame = size < 48 || y + caseHeight <= 0;
+      cd.classList.toggle('off', outOfFrame);
+      cd.inert = outOfFrame || !this.hasAttribute('view') || (this._view !== 'cassette' && !this._cdSidePanel()) ||
+        this.hasAttribute('home') || this.hasAttribute('fs-lyrics-expanded');
+    }
+
+    // Brings the CD player up to date: finish, title, artist, playing, the cover shown at the start of each song, track number.
+    _paintCd(src) {
+      const { cd, cdTitle, cdArtist, cdArt } = this._els;
+      const hasTrack = !!src?.hasTrack;
+      const playing = hasTrack && !!src.playing;
+      cd.classList.toggle('has-track', hasTrack);
+      cd.classList.toggle('playing', playing);
+      const finish = this._cdFinish();
+      if (cd.dataset.finish !== finish) cd.dataset.finish = finish;
+      const title = src?.hasTrack ? src.title || '' : '';
+      const artist = src?.hasTrack ? src.artist || '' : '';
+      const trackKey = this._coverKey(src);
+      if (trackKey !== this._cdPlayingTrack) {
+        this._cdPlayingTrack = trackKey;
+        this._cdPresentedArt = null;
+        clearTimeout(this._cdCoverTimer);
+        cd.classList.remove('cover-preview', 'cover-on', 'track-start');
+      }
+      if (!playing) {
+        if (cd.classList.contains('cover-on')) this._cdPresentedArt = null;
+        clearTimeout(this._cdCoverTimer);
+        cd.classList.remove('cover-on', 'cover-preview', 'track-start');
+      }
+      if (cdTitle.textContent !== title) cdTitle.textContent = title;
+      if (cdArtist.textContent !== artist) cdArtist.textContent = artist;
+      if (!this._cdArtworkVisible()) return;
+      const last = hasTrack ? this._lastSong(true) : null;
+      const sameTrack = last && last.t === title && (last.a || '') === artist &&
+        (last.ent === src.entity || last.ent === maQueuePlayer(this._hass, src.entity));
+      const art = hasTrack ? this._artFor(src) || (sameTrack && last.art) || '' : '';
+      if (cdArt.dataset.src !== art) {
+        cdArt.dataset.src = art;
+        cdArt.hidden = true;
+        if (art) cdArt.src = art;
+        else cdArt.removeAttribute('src');
+      }
+      this._showCdCover();
+      this._paintCdNumber(src);
+    }
+
+    // Metadata can arrive during buffering, and the image can finish after playback starts.
+    // Give the loaded image its own full preview, once per track and artwork change.
+    _showCdCover() {
+      const { cd, cdArt } = this._els;
+      if (!this._cdPlayingTrack || !cd.classList.contains('playing') || !this._cdArtworkVisible()) return;
+      const art = cdArt.hidden ? '' : cdArt.dataset.src;
+      if (art === this._cdPresentedArt || (!art && this._cdPresentedArt != null)) return;
+      this._cdPresentedArt = art;
+      clearTimeout(this._cdCoverTimer);
+      cd.classList.add('cover-on', 'track-start');
+      this._refreshCdReadout();
+      this._cdCoverTimer = setTimeout(() => {
+        cd.classList.remove('cover-on');
+        this._refreshCdReadout();
+        this._cdCoverTimer = setTimeout(() => cd.classList.remove('track-start'), 400);
+      }, CD_COVER_HOLD_MS);
+    }
+
+    // The CD display's track number: from the player, else from Music Assistant (the album's track list); NO with no disc.
+    _paintCdNumber(src) {
+      this._cdBuffering = !!src?.hasTrack && this._hass?.states[src.entity]?.state === 'buffering';
+      if (!src?.hasTrack) {
+        this._cdTrackLookup = null;
+        this._setCdReadout('NO', 'No disc');
+        return;
+      }
+      const attrs = this._hass?.states[src.entity]?.attributes;
+      const track = Number(attrs?.media_track_number ?? attrs?.track_number);
+      if (Number.isSafeInteger(track) && track > 0) {
+        this._cdTrackLookup = null;
+        this._renderCdNumber(track);
+        return;
+      }
+      const ma = src?.hasTrack ? maQueuePlayer(this._hass, src.entity) : null;
+      const key = ma ? JSON.stringify([ma, src.title, src.artist, attrs?.media_content_id]) : null;
+      if (key !== this._cdTrackLookup?.key) {
+        this._cdTrackLookup = { key, attempts: 0, retryAt: 0 };
+        this._renderCdNumber();
+      }
+      this._refreshCdReadout();
+      const lookup = this._cdTrackLookup;
+      if (!ma) return;
+      if (lookup.attempts >= 3 || Date.now() < lookup.retryAt) return;
+      lookup.attempts++;
+      lookup.retryAt = Infinity;
+      this._songInfo(ma, src).then(async (info) => {
+        if (this._cdTrackLookup !== lookup) return;
+        if (!info) {
+          lookup.retryAt = Date.now() + 3000;
+          return;
+        }
+        let number = Number(info.trackNumber);
+        if ((!Number.isSafeInteger(number) || number < 1) && info.album?.uri && info.uri) {
+          const tracks = await this._albumSleeveTracks(ma, info.album.uri);
+          if (this._cdTrackLookup !== lookup) return;
+          const index = tracks.findIndex((item) => item?.media_content_id === info.uri);
+          if (index >= 0 && !tracks.slice(index + 1).some((item) => item?.media_content_id === info.uri)) {
+            number = Number(tracks[index].track_number ?? tracks[index].media_track_number);
+            if ((!Number.isSafeInteger(number) || number < 1) &&
+                !(Number(info.album.total_discs ?? info.album.disc_count) > 1) &&
+                tracks.every((item) => item?.can_play &&
+                  (item.media_content_type === 'track' || /:\/\/track\//.test(item.media_content_id || '')) &&
+                  !(Number(item.disc_number) > 1))) number = index + 1;
+          }
+        }
+        if (Number.isSafeInteger(number) && number > 0) this._renderCdNumber(number);
+      }).catch(() => {
+        if (this._cdTrackLookup === lookup) lookup.retryAt = Date.now() + 3000;
+      });
+    }
+
+    // Shows a track number 01-99 on the CD display, or -- when it is unknown.
+    _renderCdNumber(number) {
+      const valid = Number.isSafeInteger(number) && number >= 1 && number <= 99;
+      this._setCdReadout(valid ? String(number).padStart(2, '0') : '--',
+        valid ? `Album track ${number}` : 'Album track number unavailable');
+    }
+
+    // Sets what the CD display should show (text and its spoken name).
+    _setCdReadout(text, name) {
+      this._cdReadout = [text, name];
+      this._refreshCdReadout();
+    }
+
+    // Shows the CD display's text, or ** (reading disc) while buffering or the cover shows.
+    _refreshCdReadout() {
+      if (this._cdVolumeTimer) return;
+      const cd = this._els.cd;
+      if (this._cdReadout?.[0] !== 'NO' &&
+          (this._cdBuffering || (cd.classList.contains('playing') && cd.classList.contains('cover-on')))) {
+        this._renderCdDisplay('**', 'Reading disc');
+      } else if (this._cdReadout) this._renderCdDisplay(...this._cdReadout);
+    }
+
+    // Draws the CD display's digits as lit segments.
+    _renderCdDisplay(text, name) {
+      const display = this._els.cdNumber;
+      if (display.dataset.number === text && display.getAttribute('aria-label') === name) return;
+      display.dataset.number = text;
+      display.setAttribute('aria-label', name);
+      display.replaceChildren(...[...text].map((char) => {
+        const digit = document.createElement('span');
+        digit.className = 'cd-digit';
+        digit.setAttribute('aria-hidden', 'true');
+        for (const pixel of CD_DIGITS[char].replaceAll(' ', '')) {
+          const dot = document.createElement('i');
+          if (pixel === '1') dot.className = 'lit';
+          digit.appendChild(dot);
+        }
+        return digit;
+      }));
+    }
+
+    // Wires the CD player: tap the disc to show or hide the cover, swipe left for the next song, tap in full screen to show the controls.
+    _bindCd() {
+      const { card, cd, cdBox, cdArt, ctl } = this._els;
+      cdArt.addEventListener('load', () => {
+        if (!cdArt.complete || !cdArt.dataset.src) return;
+        cdArt.hidden = !cdArt.naturalWidth;
+        if (!cdArt.hidden) this._showCdCover();
+      });
+      cdArt.addEventListener('error', () => { cdArt.hidden = true; });
+      const canToggleCover = () => cd.classList.contains('playing') && !cdArt.hidden;
+      // The CD theme hides the canvas, so empty space needs its own tap target in full screen.
+      let wakeTap, swipeStart, movedDisc;
+      const discWindow = cdBox.querySelector('.cd-window');
+      discWindow.addEventListener('pointerdown', (event) => {
+        if (event.pointerType !== 'touch' || !event.isPrimary || cd.inert) return;
+        swipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      });
+      discWindow.addEventListener('pointerup', (event) => {
+        if (event.pointerId !== swipeStart?.id) return;
+        const x = swipeStart.x - event.clientX, y = swipeStart.y - event.clientY;
+        swipeStart = null;
+        movedDisc = Math.hypot(x, y) > 12;
+        if (!cd.inert && x >= 44 && x > Math.abs(y) * 1.5) this._control('next');
+      });
+      discWindow.addEventListener('pointercancel', (event) => {
+        if (event.pointerId === swipeStart?.id) swipeStart = null;
+      });
+      const canWake = () => this.hasAttribute('cd-player') && this._fs && this._view === 'cassette' &&
+        !this.hasAttribute('home') && !this.hasAttribute('lyf') && !ctl.classList.contains('show') &&
+        this._ctlMode() !== 'off';
+      card.addEventListener('pointerdown', (event) => {
+        movedDisc = false;
+        wakeTap = canWake() && event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+      }, true);
+      card.addEventListener('pointercancel', () => { wakeTap = null; }, true);
+      card.addEventListener('click', (event) => {
+        const start = wakeTap;
+        wakeTap = null;
+        if (movedDisc && cdBox.contains(event.target)) {
+          movedDisc = false;
+          event.stopPropagation();
+          return;
+        }
+        if (canToggleCover() && cdBox.contains(event.target)) return;
+        if (!canWake() || !start || event.target.closest('button, a, input, [role="slider"]') ||
+            Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12) return;
+        event.stopPropagation();
+        this._showControls(event.pointerType === 'mouse' ? 'mouse' : 'touch');
+      }, true);
+      cd.addEventListener('click', (event) => {
+        if (canToggleCover()) {
+          event.stopPropagation();
+          clearTimeout(this._cdCoverTimer);
+          const showing = cd.classList.contains('cover-on') || cd.classList.contains('cover-preview');
+          cd.classList.remove('cover-on');
+          cd.classList.toggle('cover-preview', !showing);
+          this._refreshCdReadout();
+          return;
+        }
+        const mode = this._ctlMode();
+        if (mode === 'tap' || (mode === 'auto' && event.pointerType !== 'mouse')) this._toggleControls();
+      });
+    }
+
     // ---------- v11.5: Tape Recorder theme (phone layouts) ----------
 
     // The theme for this browser: the one picked in the ⋯ menu (localStorage), else the card's `theme` option.
     _themeName() {
       let t = null;
-      try { t = localStorage.getItem(THEME_KEY); } catch (e) { /* private mode */ }
-      const ok = (v) => v === 'default' || v === 'tape_recorder' || v === 'turntable'; // v11.16: turntable
+      try { t = localStorage.getItem(THEME_KEY); } catch (e) { t = this._themeNow; }
+      const ok = (v) => ['default', 'tape_recorder', 'turntable', 'cd_player'].includes(v);
       return ok(t) ? t : ok(this._config.theme) ? this._config.theme : 'default';
     }
 
-    // Picks a theme from the ⋯ menu (kept for this browser) and redraws.
+    // Picks a theme from the ⋯ menu (kept for this browser) and redraws; null forgets the pick so the card's theme option applies.
     _setTheme(name) {
-      try { localStorage.setItem(THEME_KEY, name); } catch (e) { /* private mode: for this visit only */ }
+      try { if (name) localStorage.setItem(THEME_KEY, name); else localStorage.removeItem(THEME_KEY); } catch (e) { /* private mode: for this visit only */ } // name null: back to the card's theme option
       this._themeNow = name;
       this._arrange();
       this._syncPlayer();
@@ -4875,6 +8183,7 @@
         this._paintVolume();
         this._deckRun();
       } else if (this._dkRaf) { cancelAnimationFrame(this._dkRaf); this._dkRaf = 0; }
+      this._progOn();
       if (this._fs === 'page') this._themeColor(true);
     }
 
@@ -4916,7 +8225,7 @@
       on(E.dkQ, () => this._setView(this._view === 'queue' ? 'cassette' : 'queue'));
       on(E.dkC, () => this._setView(this._view === 'connect' ? 'cassette' : 'connect'));
       on(E.dkVb, () => this._toggleMute());
-      this._bindBar(E.dkVbar, (f, done, step) => this._setVolume(f, done, step));
+      this._bindBar(E.dkVbar, (f, done, step) => this._setVolume(f, done, step, E.dkVbar));
       this._bindBar(E.dkBar, (f, done, step) => this._seekTo(f, done, step));
       // the keys go down while pressed (CSS .down), so they also work as touch feedback
       Object.values(K).forEach((b) => {
@@ -4929,20 +8238,16 @@
     // REW / FF: a tap skips a song; holding (half a second) winds through the song at CUE_SPEED, and the player
     // jumps there on release. Keyboard Enter / Space skips.
     _bindCue(btn, dir) {
-      let timer = null, held = false, down = false;
+      let timer, held;
       const skip = () => this._control(dir < 0 ? 'prev' : 'next');
-      btn.addEventListener('pointerdown', (e) => {
-        down = true; held = false;
-        try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      this._bindDrag(btn, () => {
+        held = false;
         timer = setTimeout(() => { held = this._cueStart(dir); }, 450);
+      }, () => {}, (ev) => {
+        clearTimeout(timer);
+        if (held) this._cueEnd(!ev);
+        else if (ev) skip();
       });
-      const up = (cancel) => {
-        if (!down) return;
-        down = false; clearTimeout(timer);
-        if (held) this._cueEnd(cancel); else if (!cancel) skip();
-      };
-      btn.addEventListener('pointerup', () => up(false));
-      btn.addEventListener('pointercancel', () => up(true));
       btn.addEventListener('click', (e) => { e.stopPropagation(); if (e.detail === 0) skip(); }); // keyboard
     }
 
@@ -4951,6 +8256,7 @@
       const P = this._posNow();
       if (!P || !(P.dur > 0) || !this._canSeek) return false;
       this._cue = { dir, pos: P.pos, dur: P.dur, at: performance.now() };
+      this._deckRun();
       this._cueTimer = setInterval(() => this._cueTick(), 80);
       return true;
     }
@@ -4971,24 +8277,21 @@
       clearInterval(this._cueTimer); this._cueTimer = null;
       const c = this._cue;
       this._cue = null; this._dragSeek = null;
+      if (c && this.hasAttribute('deck')) this._deckRun();
       if (c && !cancel) this._seekSeconds(c.pos);
       else if (c) this._syncPlayer();
     }
 
-    // PLAY (on) / PAUSE (off): media_play / media_pause on a Home Assistant player (play / pause where it has only
-    // that), the play / pause toggle for the other sources; nothing when it is already so.
+    // The deck keys carry explicit intent even while buffering.
     _deckPlay(on) {
       const src = this._src();
-      if (!src || !!src.playing === on) return;
-      if (src.key === 'entity') {
-        const { f } = entAttrs(this, src);
-        this._call(on ? ((f & F.PLAY) ? 'media_play' : 'media_play_pause') : ((f & F.PAUSE) ? 'media_pause' : 'media_play_pause'), {}, src.entity);
-        setTimeout(() => this._syncPlayer(), 300);
-      } else this._control('play');
+      if (src && this._canPause(src) !== on) this._control('play', src, on);
     }
 
     // STOP: media_stop where the player has it; else pause and back to the start of the song.
     _deckStop() {
+      this._finishTransport();
+      this._resumeAt = null;
       const src = this._src();
       if (!src) return;
       if (src.key === 'entity') {
@@ -5066,22 +8369,28 @@
 
     // Starts the meters' animation loop (about 30 frames a second while the deck shows).
     _deckRun() {
-      if (this._dkRaf || !this.isConnected) return;
+      if (this._dkRaf || !this.hasAttribute('deck') || !this._sceneVisible()) return;
+      const playing = this._pos?.playing && !this._cue;
+      if (this._dkLvl && (!playing || this._motion.matches) &&
+          this._dkLvl.every((level) => level === (playing ? .62 : 0))) return;
+      this._dkLast = 0;
       this._dkFn = this._dkFn || ((ts) => this._deckFrameTick(ts));
       this._dkLvl = this._dkLvl || [0, 0];
       this._dkRaf = requestAnimationFrame(this._dkFn);
     }
 
     // One meters frame: VU needles and LED rows move with a made-up level while music plays (a web page cannot hear
-    // the speaker), fall back when it stops; the time and counter follow every 250 ms.
+    // the speaker), fall back when it stops, then sleep until playback resumes.
     _deckFrameTick(ts) {
-      if (!this.hasAttribute('deck') || !this.isConnected) { this._dkRaf = 0; return; }
-      this._dkRaf = requestAnimationFrame(this._dkFn);
-      if (this._visible === false || ts - (this._dkLast || 0) < 32) return;
+      if (!this.hasAttribute('deck') || !this._sceneVisible()) { this._dkRaf = 0; return; }
+      if (ts - (this._dkLast || 0) < 32) {
+        this._dkRaf = requestAnimationFrame(this._dkFn);
+        return;
+      }
       const dt = Math.min(0.1, (ts - (this._dkLast || ts)) / 1000);
       this._dkLast = ts;
       const E = this._els, P = this._pos, playing = !!(P && P.playing && !this._cue);
-      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const still = this._motion.matches;
       const t = ts / 1000;
       if (!this._dkKick || t > this._dkKick.at) this._dkKick = { at: t + 0.35 + Math.random() * 0.3, v: [0.1 + Math.random() * 0.2, 0.1 + Math.random() * 0.2] };
       this._dkLvl = this._dkLvl.map((lv, c) => {
@@ -5089,16 +8398,21 @@
         if (playing) goal = still ? 0.62 : 0.5 + 0.14 * Math.sin(t * 1.7 + c * 2.1) + 0.08 * Math.sin(t * 5.3 + c) + (this._dkKick.at - t > 0.25 ? this._dkKick.v[c] : 0) + (Math.random() - 0.5) * 0.08;
         goal = Math.max(0, Math.min(1, goal));
         const k = goal > lv ? 14 : 4; // quick to rise, slow to fall, like a real needle
-        return lv + (goal - lv) * Math.min(1, dt * k);
+        const level = lv + (goal - lv) * Math.min(1, dt * k);
+        return still || Math.abs(level - goal) < .001 ? goal : level;
       });
-      E.dkNdl.forEach((n, c) => n.setAttribute('transform', `rotate(${(-52 + this._dkLvl[c] * 98).toFixed(1)} 60 80)`));
+      E.dkNdl.forEach((n, c) => {
+        const transform = `rotate(${(-52 + this._dkLvl[c] * 98).toFixed(1)} 60 80)`;
+        if (n.getAttribute('transform') !== transform) n.setAttribute('transform', transform);
+      });
       E.dkRows.forEach((row, c) => {
         const lit = Math.round(this._dkLvl[c] * row.length * 1.08);
         if (row._lit === lit) return;
         row._lit = lit;
         row.forEach((seg, i) => seg.classList.toggle('on', i < lit));
       });
-      if (ts - (this._dkTime || 0) > 250) { this._dkTime = ts; this._paintDeckTime(); }
+      const moving = !still && (playing || this._dkLvl.some((level) => level > 0));
+      this._dkRaf = moving ? requestAnimationFrame(this._dkFn) : 0;
     }
 
     // The glass button lights up as the pointer comes near, as in the pen.
@@ -5144,9 +8458,9 @@
 /* card: the pen's body becomes the card; height comes from config, or the page in a panel view */
 ha-card {
   position: relative; margin: 0; border: none; border-radius: var(--ha-card-border-radius, 12px);
-  background: var(--ink); color: var(--bone); font-family: var(--t); overflow: hidden;
+  background: var(--c3d-bgc, rgb(18, 16, 22)); color: var(--bone); font-family: var(--t); overflow: hidden;
   display: grid; grid-template-rows: 1fr auto; height: var(--c3d-height, 460px);
-  container-type: size;
+  container: cassette-card / size;
 }
 :host([panel]) ha-card { height: var(--c3d-fill-h, 100%); border-radius: 0; }
 [hidden] { display: none !important; }
@@ -5157,6 +8471,7 @@ ha-card {
 .stage { position: relative; min-height: 0; pointer-events: none; }
 /* card: absolute to the whole card (behind the credit too), not fixed to the window */
 #tape { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; outline: 0; }
+#tape.no-tape { opacity: 0; } /* Keep the existing tap target for controls. */
 #tape:active { cursor: grabbing; }
 #tape:focus-visible { outline: 2px solid var(--lilac); outline-offset: -6px; }
 
@@ -5238,7 +8553,47 @@ ha-card {
 .np .art { flex: none; width: 56px; height: 56px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .12) center / 24px no-repeat;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23bbb' d='M12 3v10.55A4 4 0 1 0 14 17V7h4V3z'/%3E%3C/svg%3E");
   box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
+.np-cover, .hmmini-cover, .qmini .art { position: relative; flex: none; }
+.np .art { border: 0; padding: 0; }
+.ctl .np .art:disabled { opacity: 1; }
+.quality-sticker {
+  position: absolute; z-index: 1; inset-inline-end: 2px; inset-block-end: 3px; display: block;
+  padding: 2px 3px; border: 0; border-radius: 2px; background: #e7d6a9; color: #252017;
+  font: 800 7px/1 var(--t); letter-spacing: .025em;
+  transform: rotate(-6deg); box-shadow: 0 1px 3px #0008;
+}
+.quality-sticker[hidden], img[hidden] + .quality-sticker { display: none; }
+button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.hmmini .quality-sticker, .qmini .quality-sticker { pointer-events: none; }
+.np .art:not(:disabled) { cursor: pointer; }
+.np .art:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .np .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.album-sleeve {
+  width: min(640px, calc(100% - 24px)); max-height: calc(100dvh - 32px);
+  box-sizing: border-box; padding: 16px; border: 1px solid #ffffff26; border-radius: 16px;
+  background: #221e28; color: #fff; font: 500 14px/1.4 var(--t);
+}
+.album-sleeve::backdrop { background: #0009; }
+.album-sleeve header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.album-sleeve h3, .album-sleeve h4 { margin: 0; }
+.album-sleeve header button {
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0;
+  border-radius: 50%; background: #ffffff16; color: #fff; cursor: pointer;
+}
+.album-sleeve header svg { width: 18px; height: 18px; fill: currentColor; }
+.sleeve-body { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
+.sleeve-cover { flex: 0 1 220px; width: min(100%, 220px); aspect-ratio: 1; object-fit: contain; border-radius: 9px; }
+.sleeve-details { flex: 1 1 220px; min-width: 0; }
+.sleeve-title { font-size: 21px; overflow-wrap: anywhere; }
+.sleeve-artist, .sleeve-status { margin: 4px 0 10px; color: #c9becd; }
+.sleeve-status:empty, .sleeve-artist:empty { display: none; }
+.sleeve-tracks { margin: 12px 0 0; padding-inline-start: 28px; }
+.sleeve-tracks li { padding: 6px 3px; border-top: 1px solid #ffffff14; overflow-wrap: anywhere; }
+.sleeve-tracks li[aria-current="true"] { color: #1ed760; }
+@media (max-width: 480px) {
+  .sleeve-cover { margin-inline: auto; }
+  .sleeve-details { flex-basis: 100%; }
+}
 .np .tx { min-width: 0; line-height: 1.25; }
 .np .ti { color: #fff; font: 600 17px/1.25 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np .ar { color: #b3b3b3; font: 500 14px/1.3 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -5257,7 +8612,7 @@ ha-card {
   .ext { justify-self: stretch; justify-content: space-around; }
   .ext .vol { display: none !important; }
 }
-.ctl button {
+.ctl button:not(.quality-sticker) {
   display: grid; place-items: center; padding: 0; border: 0; background: none; color: #fff; cursor: pointer;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform .12s ease, opacity .15s ease, background-color .15s ease;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .45));
@@ -5265,7 +8620,7 @@ ha-card {
 .ctl button svg { display: block; fill: currentColor; }
 .ctl .pv, .ctl .nx { width: 44px; height: 44px; border-radius: 50%; opacity: .85; }
 .ctl .pv svg, .ctl .nx svg { width: 26px; height: 26px; }
-.ctl .pp { width: 60px; height: 60px; border-radius: 50%; background: #fff; color: #000; }
+.ctl button.pp { width: 60px; height: 60px; border-radius: 50%; background: #fff; color: #000; }
 .ctl .pp svg { width: 26px; height: 26px; }
 .ctl .pp .ic-pause { display: none; }
 .ctl .pp.on .ic-play { display: none; }
@@ -5295,7 +8650,7 @@ ha-card {
   padding: 5px 9px; border-radius: 6px; background: #fff; color: #121212; font: 700 14px/1 var(--t); font-variant-numeric: tabular-nums; white-space: nowrap;
   box-shadow: 0 4px 14px rgba(0, 0, 0, .45); opacity: 0; pointer-events: none; transition: opacity .12s ease, transform .12s ease;
 }
-.bar.drag .bub { opacity: 1; transform: translateX(-50%); }
+.bar.drag .bub, :host(:not([phone]):not([land])) .bar.show-volume .bub { opacity: 1; transform: translateX(-50%); }
 .dk .bar .bub { background: #f2efe8; }
 @media (hover: none) { .prog .bar .knob { opacity: 1; } }
 .prog.off .bar { pointer-events: none; opacity: .45; }
@@ -5355,9 +8710,27 @@ ha-card {
 .ql { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 16px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
 .ql h3 { margin: 18px 12px 8px; font: 700 17px/1.25 var(--t); color: #fff; }
 .ql .msg { margin: 18px 12px; color: #b3b3b3; font: 500 14px/1.4 var(--t); }
+.queue-summary { margin: 8px 12px 12px; color: #c5bac9; font: 600 13px/1.4 var(--t); }
+.queue-remaining { font-variant-numeric: tabular-nums; }
+:host([phone]) .queue-summary { margin-inline: 20px; }
 .ql .row { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 6px; outline: none; }
 .ql .row[data-kind] { cursor: pointer; }
 .ql .row[data-kind]:hover { background: rgba(255, 255, 255, .08); }
+.ql .queue-track-target { display: flex; align-items: center; gap: inherit; min-width: 0; flex: 1; }
+.queue-edit { position: relative; flex: none; margin-inline-start: auto; z-index: 1; cursor: default; }
+.queue-edit[open] { z-index: 2; }
+.queue-edit summary { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; list-style: none; cursor: pointer; }
+.queue-edit summary::-webkit-details-marker { display: none; }
+.queue-edit > div { position: absolute; inset-inline-end: 0; bottom: 100%; min-width: 124px; padding: 4px; border-radius: 8px; background: #302c35; box-shadow: 0 6px 18px #0008; }
+.queue-edit button { display: block; width: 100%; padding: 8px; border: 0; border-radius: 4px; background: transparent; color: #fff; font: inherit; text-align: start; cursor: pointer; }
+.queue-edit :is(summary, button):hover { background: #ffffff18; }
+[data-track-marker][aria-current="true"] { box-shadow: inset 3px 0 #1ed760; }
+[data-track-marker][aria-current="true"] :is(b, .ti) { color: #1ed760; }
+:host([land][view="queue"]) .ql [data-track-marker][aria-current="true"] { box-shadow: none; }
+:host(:not([phone]):not([land])[view="queue"]) .ql [data-track-marker][aria-current="true"] { box-shadow: none; }
+:host(:not([phone]):not([land])) :is(.hmq, .hmc, .hmbgrid button, .hmpin-play, .ql .row, .queue-track-target, .queue-edit summary, .queue-edit button):focus-visible {
+  outline: 2px solid #fff; outline-offset: -2px;
+}
 .ql .row .art { flex: none; width: 48px; height: 48px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .1) center / 22px no-repeat;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23999' d='M12 3v10.55A4 4 0 1 0 14 17V7h4V3z'/%3E%3C/svg%3E"); }
 .ql .row .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -5403,7 +8776,6 @@ ha-card {
 .lyv .ln.past { color: rgba(255, 255, 255, .62); }
 .lyv .ln.cur { color: #fff; }
 .lyv .ln[data-t] { cursor: pointer; }
-.lyv .ln[data-t]:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .lyv.plain .ln { color: rgba(255, 255, 255, .85); }
 .lyv .note { margin: 0 0 1em; color: #b3b3b3; font: 600 18px/1.4 var(--t); }
 :host([narrow]) .lyv .ln { font-size: 26px; }
@@ -5423,7 +8795,12 @@ ha-card {
 .cp .msg.tip { margin-top: 26px; font-size: 13px; }
 /* the Connect button is green while music plays on a speaker; the row under the title says where */
 .ctl .ext button.cb.away { color: #1ed760; }
-.np .dev { color: #1ed760; font: 500 13px/1.3 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np .dev { display: flex; align-items: center; color: #1ed760; font: 500 13px/1.3 var(--t); min-width: 0; }
+.np .dev > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.np .dev > .dev-source { flex: none; }
+.np .dev > svg { display: block; flex: none; width: 1em; height: 1em; }
+.np.ghost .dev > svg { display: none; }
+:host(:not([phone]):not([land])) .np .dev { gap: 5px; }
 @media (prefers-reduced-motion: reduce) { .qp, .qdim, .lyv, .lyv .ln { transition: none !important; } }
 
 /* card (v8): one line of synced lyrics in a fixed place above the controls (Spotify style, Geist SemiBold).
@@ -5460,8 +8837,17 @@ ha-card {
   display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; position: absolute; z-index: 3; left: 0; right: 0; top: 0;
   padding: calc(8px + var(--c3d-safe-top, 0px)) 10px 4px; color: #fff; pointer-events: none;
 }
-:host([phone][fs]) .top { display: none; }
-.top button, .fsx, .qtop button { pointer-events: auto; display: grid; place-items: center; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:host([phone][fs]) .top :is(.tdn, .tt) { display: none; }
+:host([phone][fs]) .top .more { grid-column: 3; transition: opacity .25s ease, visibility 0s; }
+:host([phone][fs]:not([ctl])) .top .more {
+  opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s;
+}
+:host([phone][fs][fs-lyrics-expanded]) .top .more,
+:host([phone][fs]) ha-card:has(.ctl[hidden]) .top .more {
+  opacity: 0; visibility: hidden; transition: none;
+}
+.top button, .qtop button { display: grid; }
+.top button, .fsx, .qtop button { pointer-events: auto; place-items: center; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .top button { width: 48px; height: 48px; border-radius: 50%; }
 .top button svg { width: 28px; height: 28px; fill: currentColor; }
 .top .more svg { width: 26px; height: 26px; }
@@ -5482,7 +8868,7 @@ ha-card {
 /* the controls: a column at the bottom (song row, progress, buttons, bottom row), no gradient */
 :host([phone]) .ctl {
   display: flex; flex-direction: column; align-items: stretch; gap: 0; background: none; transform: none;
-  padding: 0 22px calc(10px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px));
+  padding: 0 22px calc(2px + max(env(safe-area-inset-bottom, 0px), var(--c3d-bot, 0px)));
 }
 :host([phone]) .np { order: 1; justify-self: auto; width: 100%; gap: 16px; margin-bottom: 18px; }
 :host([phone]) .np .art { width: 84px; height: 84px; border-radius: 6px; }
@@ -5491,9 +8877,6 @@ ha-card {
 :host([phone]) .np .q { display: none; }
 :host([phone]) .np .dev { display: flex; align-items: center; gap: 6px; margin-top: 3px; font: 600 16px/1.35 var(--t); }
 :host([phone]) .np .dev[hidden] { display: none; }
-:host([phone]) .np .dev::before { content: ""; flex: none; width: 15px; height: 17px; background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 11a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 11a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'/%3E%3C/svg%3E") center / contain no-repeat; }
 :host([phone]) .mid { order: 2; flex-direction: column-reverse; gap: 16px; width: 100%; }
 :host([phone]) .prog { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "bar bar" "cur tot"; row-gap: 2px; }
 :host([phone]) .prog .bar { grid-area: bar; height: 24px; }
@@ -5510,26 +8893,28 @@ ha-card {
 :host([phone]) .ctl .pv svg, :host([phone]) .ctl .nx svg { width: 38px; height: 38px; }
 :host([phone]) .ctl .sh, :host([phone]) .ctl .rp { width: 48px; height: 48px; margin: 0 -6px; color: rgba(255, 255, 255, .85); }
 :host([phone]) .ctl .sh svg, :host([phone]) .ctl .rp svg { width: 30px; height: 30px; }
+:host([phone]) .ctl .sh.on, :host([phone]) .ctl .rp.on { color: #1ed760; }
 :host([phone]) .ext { order: 3; justify-self: auto; justify-content: space-between; width: 100%; margin-top: 18px; padding: 0 4px; }
 :host([phone]) .ctl .ext button { width: 52px; height: 52px; color: rgba(255, 255, 255, .85); }
-:host([phone]) .ctl .ext button svg { width: 30px; height: 30px; }
+:host([phone]) .ctl .ext button svg { flex: none; width: 30px; height: 30px; }
 :host([phone]) .ctl .ext button.on::after { display: none; }
 :host([phone]) .ctl .ext button.on, :host([phone]) .ctl .ext button.cb.away { color: #1ed760; }
 /* full screen on the phone: no top bar or bottom row, a small exit button, a bigger song title, a glassy play button */
 :host([phone][fs]) .fsx {
-  display: grid; position: absolute; z-index: 3; top: calc(16px + var(--c3d-safe-top, 0px)); right: 18px; width: 54px; height: 54px; border-radius: 14px;
-  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .14); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  display: grid; position: absolute; z-index: 3; top: calc(8px + var(--c3d-safe-top, 0px)); left: 10px;
+  width: 48px; height: 48px; border-radius: 50%;
   transition: opacity .25s ease, visibility 0s;
 }
 :host([phone][fs]:not([ctl])) .fsx { opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s; }
-.fsx svg { width: 26px; height: 26px; fill: #fff; }
+.fsx svg { width: 28px; height: 28px; fill: currentColor; }
 :host([phone][fs]) .ext { display: none; }
 :host([phone][fs]) .ctl { padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px)); }
-:host([phone][fs]) .np .art { display: none; }
+:host([phone][fs]:not([deck])) .ctl { touch-action: none; translate: 0 var(--phone-fs-drag, 0px); }
+:host([phone][fs]) .np-cover { display: none; }
 :host([phone][fs]) .np .ti { font-size: 30px; }
 :host([phone][fs]) .np .ar { font-size: 22px; margin-top: 4px; }
 :host([phone][fs]) .np .dev { width: max-content; max-width: 100%; margin-top: 10px; padding: 5px 10px; border-radius: 8px; background: rgba(30, 215, 96, .13); }
-:host([phone][fs]) .ctl .pp { background: rgba(255, 255, 255, .13); color: #fff; border: 1px solid rgba(255, 255, 255, .22); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+:host([fs]:not([phone])) .ctl .pp { background: rgba(255, 255, 255, .13); color: #fff; border: 1px solid rgba(255, 255, 255, .22); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 /* sheets on the phone: the bottom buttons stay usable (the controls sit above the sheets; the song row and the
    progress / play buttons hide while a sheet is open) */
 :host([phone][view="queue"]) .ctl, :host([phone][view="connect"]) .ctl { z-index: 6; }
@@ -5540,16 +8925,41 @@ ha-card {
 :host([phone][view="queue"]) .np, :host([phone][view="queue"]) .mid, :host([phone][view="connect"]) .np, :host([phone][view="connect"]) .mid { visibility: hidden; }
 :host([phone]) .qdim { bottom: var(--c3d-nav-h, 0px); }
 :host([phone]) .qp { left: 0; right: 0; border-radius: 24px 24px 0 0; border: 0; border-top: 1px solid rgba(255, 255, 255, .1); }
-:host([phone]) .qp.qu { top: calc(8px + var(--c3d-safe-top, 0px)); bottom: var(--c3d-nav-h, 0px); height: auto; background: rgba(22, 22, 22, .96); }
-:host([phone]) .qp.cp { bottom: var(--c3d-nav-h, 0px); height: min(68%, calc(100% - var(--c3d-nav-h, 0px) - 40px)); background: rgba(30, 30, 30, .96); }
+:host([phone]) .qp:is(.qu, .cp) {
+  background: rgba(33, 31, 36, .58);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25); backdrop-filter: blur(16px) saturate(1.25);
+}
+:host([phone]) .qp.qu {
+  top: max(39%, calc(8px + var(--c3d-safe-top, 0px)));
+  bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--c3d-bot, 0px)));
+  left: 8px; right: 8px; height: auto; border: 1px solid #ffffff24; border-radius: 28px;
+}
+:host([phone][view="queue"]) .qp.qu {
+  transition: top .32s cubic-bezier(.2, .8, .2, 1), bottom .32s cubic-bezier(.2, .8, .2, 1),
+    transform .32s cubic-bezier(.2, .8, .2, 1), opacity .25s ease, background-color .25s ease;
+}
+:host([phone][queue-expanded]) .qp.qu {
+  top: calc(8px + var(--c3d-safe-top, 0px));
+}
+:host([phone]:is([view="queue"], [view="connect"])) .qdim { background: #0006; }
+:host([phone][view="queue"]) .qdim { bottom: 0; }
+:host([phone][view="queue"]) .ctl .ext { visibility: hidden; pointer-events: none; }
+.qresize { display: none; }
+:host([phone]) .qresize {
+  display: grid; place-items: center; position: absolute; top: 0; left: 50%;
+  transform: translateX(-50%); width: 64px; height: 22px; border: 0; padding: 0; background: none;
+  cursor: grab; touch-action: none;
+}
+.qresize::before { content: ""; width: 34px; height: 4px; border-radius: 2px; background: #ffffff55; }
+
+:host([phone]) .qp.cp { bottom: var(--c3d-nav-h, 0px); height: min(68%, calc(100% - var(--c3d-nav-h, 0px) - 40px)); }
 :host([phone]) .qu .tabs, :host([phone]) .qu .qx { display: none; }
-:host([phone]) .qu .qh { padding: 20px 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
-:host([phone]) .qtop { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; align-items: center; flex: 1; }
-.qtop .qdn { width: 48px; height: 48px; }
-.qtop .qdn svg { width: 28px; height: 28px; fill: #fff; }
-.qtop .qtt { text-align: center; min-width: 0; }
+:host([phone]) .qu .qh { padding: 18px 10px 4px; }
+:host([phone]) .qtop { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; flex: 1; min-height: 32px; padding-inline: 8px; }
+:host([phone]) .qu .ql > .msg { margin: 6px 18px; }
+:host([phone]) .qu .npc { margin-top: 6px; }
+.qtop .qtt { min-width: 0; }
 .qtop .qt1 { display: block; color: #fff; font: 700 16px/1.4 var(--t); text-transform: uppercase; letter-spacing: .08em; }
-.qtop .qt2 { display: block; color: rgba(255, 255, 255, .65); font: 500 14px/1.4 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qtop .qclr { justify-self: end; padding: 8px 6px; color: rgba(255, 255, 255, .78); font: 600 15px/1.2 var(--t); }
 .qtop .qclr[hidden] { display: none; }
 /* queue songs as little cassettes: the cover is the label */
@@ -5561,10 +8971,21 @@ ha-card {
 :host([phone]) .ql .row .art img, .npc .art img { position: absolute; left: 7%; top: 10%; width: 86%; height: 32%; object-fit: cover; border-radius: 2px; }
 :host([phone]) .ql .row .art::before, :host([phone]) .ql .row .art::after, .npc .art::before, .npc .art::after {
   content: ""; position: absolute; top: 48%; width: 26%; aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(circle, rgba(15, 15, 15, .95) 0 28%, #e6e6e6 31% 58%, rgba(0, 0, 0, .35) 61% 100%);
+  background:
+    radial-gradient(circle closest-side, #211d1e 0 50%, transparent 52% 71%, #f7f7f7 74% 90%, #211d1e 93%),
+    repeating-conic-gradient(from -8deg, #f7f7f7 0deg 16deg, #211d1e 16deg 60deg);
 }
 :host([phone]) .ql .row .art::before, .npc .art::before { left: 14%; }
 :host([phone]) .ql .row .art::after, .npc .art::after { right: 14%; }
+@media (prefers-reduced-motion: no-preference) {
+  :host([phone][view="queue"]) .qu .npc .art::before,
+  :host([phone][view="queue"]) .qu .npc .art::after {
+    animation: c3d-queue-reel 2s linear infinite paused;
+  }
+  :host([phone][view="queue"]) .qu:has(.qmini .mpp.on) .npc .art::before,
+  :host([phone][view="queue"]) .qu:has(.qmini .mpp.on) .npc .art::after { animation-play-state: running; }
+}
+@keyframes c3d-queue-reel { to { transform: rotate(1turn); } }
 :host([phone]) .ql { padding: 4px 0 12px; }
 :host([phone]) .ql .row { gap: 16px; padding: 9px 20px; border-radius: 0; }
 :host([phone]) .ql .row:first-of-type { background: rgba(255, 255, 255, .06); }
@@ -5575,14 +8996,13 @@ ha-card {
 .npc { display: flex; align-items: center; gap: 18px; margin: 16px 16px 6px; padding: 16px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .05); }
 .npc .art { flex: none; width: 140px; height: 90px; border-radius: 8px; }
 .npc .tx { min-width: 0; }
-.npc .k { color: rgba(255, 255, 255, .65); font: 600 13px/1.4 var(--t); text-transform: uppercase; letter-spacing: .06em; }
-.npc .ti { color: #fff; font: 700 24px/1.25 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.npc .k { color: #fff; font: 600 13px/1.4 var(--t); text-transform: uppercase; letter-spacing: .06em; }
+.npc .ti { color: #1ed760; font: 700 24px/1.25 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .npc .ar { color: rgba(255, 255, 255, .7); font: 500 18px/1.35 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.npc .st { display: flex; align-items: center; gap: 6px; margin-top: 12px; color: rgba(255, 255, 255, .65); font: 500 15px/1.3 var(--t); }
-.npc .st.on { color: #1ed760; }
-.npc .st { flex-wrap: wrap; }
-.npc .st .tm { flex-basis: 100%; margin-top: 2px; color: rgba(255, 255, 255, .65); font-variant-numeric: tabular-nums; } /* v11.7b: the time on its own line */
-.npc .st .tm:empty { display: none; }
+@container cassette-card (max-width: 360px) {
+  :host([phone]) .npc { gap: 12px; }
+  :host([phone]) .npc .art { width: 112px; height: 72px; }
+}
 .nxh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 20px 8px; }
 .nxh h3 { margin: 0; color: #fff; font: 700 16px/1.3 var(--t); text-transform: uppercase; letter-spacing: .04em; }
 .nxh h3 span { color: rgba(255, 255, 255, .6); font-weight: 500; text-transform: none; letter-spacing: 0; }
@@ -5598,7 +9018,7 @@ ha-card {
 @media (prefers-reduced-motion: reduce) { .eq.on i { animation: none; height: 70%; } }
 /* the queue sheet's mini player */
 :host([phone]) .qmini { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto auto auto; align-items: center; gap: 14px; position: relative; flex: none;
-  padding: 12px 18px 16px; border-top: 1px solid rgba(255, 255, 255, .1); background: rgba(18, 18, 18, .98); }
+  padding: 12px 18px 16px; }
 .qmini .art { width: 60px; height: 60px; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .1); }
 .qmini .art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .qmini .ti { color: #fff; font: 600 17px/1.3 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -5614,6 +9034,9 @@ ha-card {
 .qmini button svg { width: 26px; height: 26px; fill: currentColor; }
 .qmini .mpp { background: #fff; color: #000; width: 42px; height: 42px; }
 .qmini .mpp svg { width: 20px; height: 20px; }
+.qmini .mopen { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; border-radius: 0; }
+.qmini .mopen:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.qmini :is(.mpv, .mpp, .mnx) { position: relative; z-index: 2; }
 .qmini .mpp .ic-pause { display: none; } .qmini .mpp.on .ic-play { display: none; } .qmini .mpp.on .ic-pause { display: block; }
 .qmini button[disabled] { opacity: .35; }
 .qmini .mbar { position: absolute; left: 92px; right: 18px; bottom: 8px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .25); --f: 0; }
@@ -5656,12 +9079,12 @@ ha-card {
 :host([phone]) .lyv .ln.past { color: rgba(255, 255, 255, .55); }
 :host([phone]) .lyv .ln.cur { color: #fff; text-shadow: 0 0 18px rgba(255, 255, 255, .25); }
 :host([phone]) .lyv.synced::before { content: "Lyrics synced to song"; position: absolute; z-index: 1; top: -4px; right: 22px; color: rgba(255, 255, 255, .55); font: 500 12px/1 var(--t); }
-:host([phone][view="lyrics"]) .np .art { width: 64px; height: 64px; }
-:host([phone][view="lyrics"]) .np .ti { font-size: 21px; }
-:host([phone][view="lyrics"]) .np .ar { font-size: 17px; }
-:host([phone][view="lyrics"]) .np { margin-bottom: 12px; }
-:host([phone][view="lyrics"]) .ctl .pp { width: 72px; height: 72px; }
-:host([phone][view="lyrics"]) .ext { margin-top: 12px; }
+:host([phone]:not([fs])[view="lyrics"]) .np .art { width: 64px; height: 64px; }
+:host([phone]:not([fs])[view="lyrics"]) .np .ti { font-size: 21px; }
+:host([phone]:not([fs])[view="lyrics"]) .np .ar { font-size: 17px; }
+:host([phone]:not([fs])[view="lyrics"]) .np { margin-bottom: 12px; }
+:host([phone]:not([fs])[view="lyrics"]) .ctl .pp { width: 72px; height: 72px; }
+:host([phone]:not([fs])[view="lyrics"]) .ext { margin-top: 12px; }
 
 /* ---------- v11.2: phone held sideways (attribute land: touch screen, card short and wide) ----------
    Top bar across, the cassette on the left half, and on the right: the song row (with Share), the progress bar,
@@ -5672,6 +9095,8 @@ ha-card {
   display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; position: absolute; z-index: 3; left: 0; right: 0; top: 0;
   padding: calc(4px + var(--c3d-safe-top, 0px)) calc(14px + var(--c3d-padr, 0px)) 0 calc(14px + var(--c3d-padl, 0px)); color: #fff; pointer-events: none;
 }
+:host([land]:not([fs])) .top .tdn { display: none; }
+:host([land]) .top .tt { grid-column: 2; }
 :host([land]) .top .t2 { display: flex; align-items: center; justify-content: center; gap: 8px; }
 :host([land]) .top .t2::before { content: ""; flex: none; width: 13px; height: 16px; background: #1ed760;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 11a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -5681,8 +9106,8 @@ ha-card {
 :host([land]) .lyr { display: none; }
 :host([land]) .ctl {
   display: flex; flex-direction: column; justify-content: center; gap: 0; background: none; transform: none;
-  left: 51%; right: calc(22px + var(--c3d-padr, 0px)); top: var(--c3d-top-h, 56px); bottom: 0; justify-content: safe center;
-  padding: 0 0 calc(10px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px));
+  left: 51%; right: calc(clamp(12px, 2.6cqw, 22px) + var(--c3d-padr, 0px)); top: var(--c3d-top-h, 56px); bottom: 0; justify-content: safe center;
+  padding: 0 0 calc(8px + max(env(safe-area-inset-bottom, 0px), var(--c3d-bot, 0px)));
 }
 :host([land]) .np { order: 1; width: 100%; gap: 18px; margin-bottom: 16px; justify-self: auto; }
 :host([land]) .np .art { width: 76px; height: 76px; border-radius: 6px; }
@@ -5692,9 +9117,6 @@ ha-card {
 :host([land]) .np .q { display: none; }
 :host([land]) .np .dev { display: flex; align-items: center; gap: 6px; margin-top: 3px; font: 600 16px/1.35 var(--t); }
 :host([land]) .np .dev[hidden] { display: none; }
-:host([land]) .np .dev::before { content: ""; flex: none; width: 14px; height: 16px; background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 11a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 11a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'/%3E%3C/svg%3E") center / contain no-repeat; }
 :host([land]) .np .shr { display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
 :host([land]) .np .shr[hidden] { display: none; }
 :host([land]) .np .shr svg { width: 28px; height: 28px; fill: currentColor; }
@@ -5713,6 +9135,7 @@ ha-card {
 :host([land]) .ctl .pv svg, :host([land]) .ctl .nx svg { width: 34px; height: 34px; }
 :host([land]) .ctl .sh, :host([land]) .ctl .rp { width: 44px; height: 44px; margin: 0 -6px; color: rgba(255, 255, 255, .85); }
 :host([land]) .ctl .sh svg, :host([land]) .ctl .rp svg { width: 28px; height: 28px; }
+:host([land]) .ctl .sh.on, :host([land]) .ctl .rp.on { color: #1ed760; }
 :host([land]) .ext { order: 3; justify-self: auto; width: 100%; justify-content: space-between; gap: 6px; margin-top: 14px; }
 :host([land]) .ext .vol { display: none !important; }
 :host([land]) .ctl .ext button { flex: none; width: 44px; height: 48px; color: rgba(255, 255, 255, .85); }
@@ -5750,8 +9173,8 @@ ha-card {
 :host([land]) .lyv .ln.past { color: rgba(255, 255, 255, .55); }
 /* v11.3: short sideways cards (M3's menu bar and Control Strip take height): everything a size smaller */
 @container (max-height: 420px) {
-  :host([land]) .np { margin-bottom: 8px; gap: 14px; }
-  :host([land]) .np .art { width: 58px; height: 58px; }
+  :host([land]) .np { margin-bottom: 8px; gap: 10px; }
+  :host([land]) .np .art { width: clamp(44px, 8cqw, 56px); height: clamp(44px, 8cqw, 56px); }
   :host([land]) .np .ti { font-size: 20px; }
   :host([land]) .np .ar { font-size: 16px; }
   :host([land]) .np .dev { font-size: 14px; margin-top: 1px; }
@@ -5767,6 +9190,7 @@ ha-card {
   :host([land]) .ext { margin-top: 8px; }
   :host([land]) .ctl .ext button { height: 42px; }
   :host([land]) .ctl .ext .mic, :host([land]) .ctl .ext .cb { height: 44px; padding: 0 10px; border-radius: 12px; }
+  :host([land]) .ctl .ext .mic { min-width: 68px; }
   :host([land]) .ctl .ext .mic svg, :host([land]) .ctl .ext .cb svg { width: 22px; height: 22px; }
   :host([land]) .ext .cb .pl { font-size: 14px; }
   :host([land]) .ext .pl { font-size: 12px; }
@@ -5784,6 +9208,37 @@ ha-card {
   display: block; position: absolute; left: 26px; right: 26px; top: 40px; bottom: calc(var(--c3d-ctl-h, 300px) + 10px);
   overflow: hidden; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
 }
+:host([phone][fs][fs-lyrics-expanded]) .ctl.show {
+  opacity: 0; visibility: hidden; pointer-events: none; transition: none;
+}
+:host([phone][fs][fs-lyrics-expanded]) .lyv {
+  inset-inline: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  border-radius: 14px; overflow: hidden;
+  background: var(--c3d-lyf-bg, rgb(122, 60, 200));
+}
+:host([phone][fs]) .lyv .one { display: none; }
+.lyv-card-title { display: none; }
+:host([phone][fs][fs-lyrics-expanded]) .lyv-card-title {
+  display: block; position: absolute; inset-block-start: 16px; inset-inline-start: 16px;
+  margin: 0; color: #fff; font: 700 17px/1.3 var(--t);
+}
+:host([phone][fs][fs-lyrics-expanded]) .lyv .sc {
+  display: block; inset: 56px 0 0; padding: 0 16px 40px;
+  touch-action: pan-y; background: transparent;
+  --fade: linear-gradient(#000 calc(100% - 36px), transparent);
+  -webkit-mask-image: var(--fade); mask-image: var(--fade);
+}
+:host([phone][fs][fs-lyrics-expanded]) .lyv .ln {
+  margin: 0 0 .55em; color: var(--c3d-lyf-up, rgba(0, 0, 0, .8));
+  font: 700 24px/1.25 var(--t); letter-spacing: -.01em;
+  text-shadow: none;
+}
+:host([phone][fs][fs-lyrics-expanded]) .lyv .ln.past { color: rgba(255, 255, 255, .8); }
+:host([phone][fs][fs-lyrics-expanded]) .lyv .ln.cur,
+:host([phone][fs][fs-lyrics-expanded]) .lyv.plain .ln { color: #fff; }
+:host([phone][fs]) .lyv .lyx { top: 6px; right: 8px; width: 32px; height: 32px; }
+:host([phone][fs][fs-lyrics-expanded]) .lyv .lyx { top: 10px; right: 16px; width: 36px; height: 36px; background: #0003; }
+:host([phone][fs][fs-lyrics-expanded]) .lyv.synced::before { content: none; }
 :host([phone]) .lyv .one:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 6px; }
 :host([phone]) .lyv .one .ln {
   position: absolute; left: 0; right: 0; top: 50%; margin: 0; color: #fff; font: 700 30px/1.25 var(--t); letter-spacing: -.015em;
@@ -6087,9 +9542,40 @@ ha-card {
 .pgc > section[hidden] { display: none; }
 .pgh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .pgh h3 { margin: 0; color: #fff; font: 700 17px/1.3 var(--t); }
+.pgsleeve .sleeve-body { flex-wrap: nowrap; align-items: center; gap: 12px; }
+.pgsleeve .sleeve-cover { flex: none; width: clamp(48px, 18cqw, 72px); margin: 0; border-radius: 6px; }
+.pgsleeve .sleeve-details { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.pgsleeve .sleeve-title { margin: 0; font: 700 16px/1.25 var(--t); }
+.pgsleeve .sleeve-artist { margin: 0; font: 500 13px/1.35 var(--t); overflow-wrap: anywhere; }
+.pgsleeve .sleeve-status, .pgsleeve .sleeve-tracks { font: 500 13px/1.4 var(--t); }
+.pgsleeve .sleeve-status { margin: 10px 0 0; }
+.pgsleeve .sleeve-tracks li { padding-block: 7px; }
 .pgc button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .pgc button:focus-visible, .pgl:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* lyrics card: the cover's colour, like the full-screen lyrics */
+.pgartist-cover { display: block; width: 100%; margin: 0 0 12px; }
+.pgartist-cover img { display: block; width: auto; max-width: 100%; max-height: 220px; border-radius: 8px; }
+.pgartist-name { margin: 0; font: 700 20px/1.25 var(--t); }
+.pgartist-bio { margin: 8px 0; color: #ddd; font: 400 15px/1.5 var(--t); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.pgartist-source { color: #fff; font: 600 13px var(--t); text-underline-offset: 3px; }
+.ctl .artist-info-toggle {
+  flex: none; width: 36px; height: 36px; border-radius: 50%; color: rgba(255, 255, 255, .8);
+}
+.ctl .artist-info-toggle:hover, .ctl .artist-info-toggle[aria-expanded="true"] { color: #fff; background: rgba(255,255,255,.12); }
+.ctl .artist-info-toggle svg { width: 22px; height: 22px; }
+.artist-info-panel {
+  position: absolute; z-index: 9; left: clamp(12px, 4cqw, 32px);
+  bottom: calc(var(--c3d-ctl-h, 120px) + 6px); width: min(360px, calc(100% - 24px));
+  max-height: max(100px, calc(100% - var(--c3d-ctl-h, 120px) - 18px)); overflow-y: auto;
+  padding: 14px 16px; border-radius: 12px; background: #27222a; color: #fff; box-shadow: 0 12px 32px #0008;
+}
+.artist-info-panel .pgartist-bio { display: block; }
+.artist-info-panel .pgartist-cover img { max-height: 150px; }
+.artist-info-close {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(255,255,255,.1); color: #fff; cursor: pointer;
+}
+.artist-info-close svg { width: 18px; height: 18px; fill: currentColor; }
 .pgl { background: var(--c3d-lyf-bg, rgb(122, 60, 200)) !important; cursor: pointer; outline: none; transition: background-color .6s ease; }
 .pglx { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .2); color: #fff; }
 .pglx svg { width: 18px; height: 18px; fill: currentColor; }
@@ -6122,9 +9608,158 @@ ha-card {
   display: block; position: absolute; left: 0; right: 0; top: var(--c3d-top-b, 56px); bottom: var(--c3d-nav-h, 0px); z-index: 4; overflow-y: auto; overscroll-behavior: contain;
   padding: 6px 0 20px; color: #fff; background: linear-gradient(#1c1922, #121212 40%); scrollbar-width: none;
 }
-.home::-webkit-scrollbar { display: none; }
+.hmain { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
+:host([home]:not([phone])) .hmain { container-type: inline-size; }
+.hmpanel { display: none; }
+.can-pin { position: relative; }
+.hmtile-play { position: absolute; inset: 0; z-index: 1; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.hmtile-play:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+@container cassette-card (min-width: 900px) {
+  :host([home]:not([phone])) .hmpanel {
+    display: flex; flex: 0 0 clamp(208px, 22cqw, 270px); flex-direction: column; gap: 10px; min-width: 0;
+    margin-left: calc(8px - clamp(18px, 3cqw, 36px));
+    margin-right: 14px; padding: 10px 8px;
+    border-radius: 8px; background: rgba(12, 10, 14, .3);
+  }
+  :host([home]:not([phone])) .hmpanel.collapsed { flex-basis: 68px; padding-inline: 7px; }
+  :host([home]:not([phone])) .hmp { display: none; }
+}
+.hm-pin-info { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.hm-pin-info > div { flex: 1; min-width: 0; }
+.hmc .hm-pin-info, .hmbgrid .hm-pin-info { align-items: flex-start; margin-top: 8px; }
+.hmc .hm-pin-info .hmt, .hmbgrid .hm-pin-info b { margin-top: 0; }
+.hmq .hm-pin-info { flex: 1; padding-inline-end: 4px; }
+.hmq .hm-pin-info .hmt { padding-inline-end: 0; }
+.home .hm-pin-info > .hmpin {
+  position: relative; z-index: 2; display: grid; place-items: center; flex: none;
+  width: 30px; height: 32px; min-height: 32px; padding: 0; border-radius: 6px;
+  color: #fff; background: transparent;
+}
+.home :is(.hmc, .hmbgrid article) .hm-pin-info > .hmpin { align-items: start; }
+.home .hm-pin-info > .hmpin[aria-pressed="true"] { color: #1ed760; }
+.home .hmpin .pin-plus-mark { stroke: #aaa; }
+@media (hover: hover) {
+  .home .hmpin:hover .pin-plus-mark { stroke: #fff; }
+}
+.home .hmpin svg { display: block; width: 20px; height: 20px; fill: currentColor; }
+:host([home][phone]) .home .hmpin[aria-pressed="true"] svg { width: 12px; height: 12px; }
+:host([home]:not([phone])) .hmq:has(> .hmtile-play-now) > .hm-pin-info { padding-inline-end: 48px; }
+.hmpanel button, .hmpin {
+  border: 0; border-radius: 6px; color: inherit; background: transparent; cursor: pointer;
+}
+.hmpanel button:hover { background: rgba(255, 255, 255, .08); }
+.hmpanel .hmpanel-device { color: #1ed760; }
+.hmpanel button:focus-visible, .hmpin:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.hmpanel-head, .hmpin-play, .hmpanel-device { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hmpanel-head { justify-content: space-between; min-height: 38px; padding: 0 5px; color: #f0ebf3; font-size: 15px; }
+.hmpanel-toggle, .hmpin-remove { display: grid; place-items: center; flex: none; width: 26px; height: 28px; padding: 0; }
+.hmpanel svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.hmpanel-toggle svg { transform: rotate(90deg); }
+.hmpanel.collapsed .hmpanel-toggle svg { transform: rotate(-90deg); }
+.hmpanel.collapsed .hmpanel-head { justify-content: center; }
+.hmpanel.collapsed :is(.hmpanel-head b, .hmpin-details, .hmpanel-device span) { display: none; }
+.hmpin-note { margin: 0; color: #c5bac9; font-size: 12px; }
+.hmpin-note:empty { display: none; }
+.hmpanel.collapsed .hmpin-note { font-size: 10px; overflow-wrap: anywhere; }
+.hmpins { flex: 1 1 auto; overflow-y: auto; margin: 0; padding: 2px; scrollbar-width: thin; list-style: none; }
+.hmpins li { position: relative; display: flex; align-items: center; gap: 2px; margin-bottom: 4px; }
+.hmpanel.collapsed .hmpins li { margin-bottom: 8px; }
+.hmpin-play { flex: 1 1 auto; gap: 10px; min-height: 54px; padding: 5px; text-align: left; }
+.hmpanel.collapsed .hmpin-play { justify-content: center; padding: 3px; }
+.hmpin-art { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; overflow: hidden; border-radius: 5px; background: #33263d; }
+.hmpin-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hmpin-details { display: grid; gap: 3px; min-width: 0; }
+.hmpin-name { font: 600 14px/1.2 var(--t); }
+.hmpin-type { color: #b3a9b8; font: 500 12px/1.2 var(--t); }
+.hmpin-name, .hmpanel-device span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hmpin-remove { opacity: 0; }
+.hmpins li:hover .hmpin-remove, .hmpins li:focus-within .hmpin-remove { opacity: 1; }
+.hmpanel.collapsed .hmpin-remove { position: absolute; top: 0; right: 0; width: 18px; height: 18px; opacity: 0; }
+.hmpanel.collapsed li:hover .hmpin-remove, .hmpanel.collapsed li:focus-within .hmpin-remove { opacity: 1; }
+.hmpanel-device { width: 100%; padding: 8px; text-align: left; }
+.hmpanel.collapsed .hmpanel-device { justify-content: center; }
+.hmpin-play.busy { opacity: .65; }
+.home::-webkit-scrollbar, .hmscroll::-webkit-scrollbar { display: none; }
+:host([home][phone]) .home {
+  display: flex; flex-direction: column; overflow: hidden;
+  top: 0; padding-top: max(8px, var(--c3d-safe-top, 0px)); padding-bottom: 0;
+}
+:host([home][phone]) .top { display: none; }
+:host([home][phone]) .hmh { display: none; }
+.hmfixed { flex: none; min-width: 0; }
+:host([home]) .hmscroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 20px;
+}
 :host([home]) .top .tt { visibility: hidden; }
 :host([home]) .pgc { visibility: hidden; }
+:host([home]:not([phone])) .lyr { visibility: hidden; }
+:host([phone]:not([fs])) .ctl .ext button:is(.mic, .qb, .cb, .fsb):not([hidden]) {
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+}
+:host([phone]:not([fs])) .ctl .ext button:is(.mic, .qb, .cb, .fsb):not([hidden])::after {
+  content: attr(aria-label); position: static; display: block; width: auto; height: auto; margin: 0; background: none; font: 600 10px/1 var(--t); white-space: nowrap;
+}
+:host([home][phone]) .ctl .ext button.cb.away:not(.on) { color: inherit; }
+.hmtools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 16px 14px; }
+.hmsearch-area { display: contents; }
+:host([home][phone]) .hmsearch-area { display: flex; align-items: center; gap: 8px; margin: 12px 16px 14px; }
+:host([home][phone]) .hmfixed { position: relative; z-index: 2; pointer-events: none; }
+:host([home][phone]) .hmfixed .hmtools { margin-bottom: 7px; }
+:host([home][phone]) .hmfixed:not([hidden]) + .hmscroll { margin-top: -49px; padding-top: 49px; }
+.hmfilterbar { display: contents; }
+.hmfilters { display: flex; flex-wrap: wrap; gap: 6px; }
+:host([home][phone]) .hmfilterbar {
+  display: flex; gap: 6px; flex: 0 0 100%; min-width: 0; overflow-x: auto;
+  overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px; pointer-events: auto;
+}
+:host([home][phone]) .hmfilterbar::-webkit-scrollbar { display: none; }
+:host([home][phone]) .hmfilters { flex: none; flex-wrap: nowrap; }
+:host([home][phone]) .hmfilterbar button { flex: none; white-space: nowrap; }
+:host([home][phone]) .hmrow { padding-inline-end: 0; }
+:host([home][phone]) .hmrow .hmc { width: clamp(110px, 38%, 184px); }
+:host([home][phone]) .hmrow.hmrow-filtered {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px;
+  overflow: visible; padding-inline: 16px; scroll-snap-type: none;
+}
+:host([home][phone]) .hmrow.hmrow-filtered .hmc { width: 100%; min-width: 0; }
+:host([home][phone]) .hmrow .hmc .hma { width: 100%; height: auto; aspect-ratio: 1; }
+:host([home][phone]) .hmrow[data-shelf="featured"] { gap: 8px; padding-inline: 16px; }
+:host([home][phone]) .hmrow[data-shelf="featured"] .hmc { width: calc((100% - 24px) / 4); }
+:host([home][phone]) .hmrow[data-shelf="featured"] .hma { border-radius: 4px; }
+:host([home][phone]) .hmrow[data-shelf="featured"] .hmt b { font-size: 12px; }
+:host([home][phone]) .hmrow[data-shelf="featured"] .hmt span { font-size: 11px; }
+:host([home][phone]) .hmrow[data-shelf="featured"] .hm-pin-info > .hmpin {
+  width: 22px; padding-top: 2px;
+}
+:is(.hmtools, .hmsearch-area) button, .hmsearch { min-height: 36px; padding: 0 12px; border: 0; border-radius: 18px; background: #343038; color: inherit; font: 600 13px var(--t); }
+:is(.hmtools, .hmsearch-area) button { cursor: pointer; }
+.hmrefresh { order: 1; }
+.hmrefresh svg { display: none; }
+:host([home][phone]) .hmrefresh {
+  order: 0; display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border-radius: 50%;
+}
+:host([home][phone]) .hmrefresh svg { display: block; width: 18px; height: 18px; }
+:host([home][phone]) .hmrefresh span { display: none; }
+.hmfilterbar button { background: rgba(68, 63, 72, .62); }
+.hmfilterbar button[aria-pressed="true"] { background: rgba(30, 215, 96, .86); color: #111; }
+:is(.hmtools, .hmsearch-area) button:disabled { opacity: .55; cursor: wait; }
+.hmsearch-wrap { position: relative; flex: 1 1 160px; min-width: 0; }
+.hmsearch-area .hmsearch { width: 100%; min-width: 0; padding-inline: 36px 40px; }
+.hmsearch-icon {
+  position: absolute; inset-block: 0; inset-inline-start: 12px;
+  display: grid; place-items: center; color: rgba(255, 255, 255, .65); pointer-events: none;
+}
+.hmsearch-icon svg { width: 16px; height: 16px; fill: currentColor; }
+.hmsearch::-webkit-search-cancel-button { -webkit-appearance: none; }
+.hmsearch-area .hmsearch-clear {
+  position: absolute; inset-block: 0; inset-inline-end: 2px; display: grid; place-items: center;
+  width: 36px; padding: 0; background: transparent; cursor: pointer;
+}
+.hmsearch-clear svg { width: 18px; height: 18px; fill: currentColor; }
+.hmresults { margin: 0 16px 12px; color: #c5bac9; font: 500 13px var(--t); }
+.hmresults:empty { display: none; }
+:host([home]:not([phone])) .hmresults { margin-inline: 0; }
+:host([home]:not([phone])) .hmtools { margin-inline: 0; }
 .hmh { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 16px 14px; }
 .hmg { margin: 0; font: 700 26px/1.2 var(--t); letter-spacing: -.01em; }
 .hmp { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 55%; padding: 7px 12px; border: 0; border-radius: 999px; background: rgba(30, 215, 96, .14); color: #1ed760; font: 600 14px/1 var(--t); cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -6142,9 +9777,9 @@ ha-card {
 .hmc { flex: none; width: 140px; scroll-snap-align: start; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
 .hmc .hma { width: 140px; height: 140px; border-radius: 6px; }
 .hmc .hmt { margin-top: 8px; }
-.hmc b, .hmc span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.hmc b { font: 600 14px/1.3 var(--t); }
-.hmc span { margin-top: 2px; color: rgba(255, 255, 255, .65); font: 500 13px/1.3 var(--t); -webkit-line-clamp: 1; }
+.hmc .hmt b, .hmc .hmt span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hmc .hmt b { font: 600 14px/1.3 var(--t); }
+.hmc .hmt span { margin-top: 2px; color: rgba(255, 255, 255, .65); font: 500 13px/1.3 var(--t); -webkit-line-clamp: 1; }
 .hma { position: relative; overflow: hidden; background: rgba(255, 255, 255, .08) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff55'%3E%3Cpath d='M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z'/%3E%3C/svg%3E") center / 40% no-repeat; }
 .hma img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hmq:focus-visible, .hmc:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -6156,6 +9791,7 @@ ha-card {
 /* v11.14: Jump back in (home screen) and the last song in an empty player */
 .hmjb { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr) 48px; align-items: center; gap: 14px; margin: 0 16px 16px; padding: 10px; border-radius: 10px;
   background: #3a2f45; background: linear-gradient(110deg, color-mix(in srgb, var(--c3d-lyf-bg, #6a3fc0) 55%, #121212), rgba(255, 255, 255, .06)); cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+:host([home][phone]) .hmrecent .hmgrid + .hmjb { margin-top: 14px; }
 .hmjb .hma { width: 72px; height: 72px; border-radius: 6px; }
 .hmjb .hmt small { display: block; color: rgba(255, 255, 255, .7); font: 700 11px/1.3 var(--t); letter-spacing: .08em; text-transform: uppercase; }
 .hmjb .hmt b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 2px; font: 700 17px/1.3 var(--t); }
@@ -6163,13 +9799,15 @@ ha-card {
 .hmjp { display: block; height: 3px; margin-top: 8px; border-radius: 2px; background: linear-gradient(90deg, #fff calc(var(--f) * 100%), rgba(255, 255, 255, .25) 0); }
 .hmjg { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #1ed760; color: #000; }
 .hmjg svg { width: 24px; height: 24px; fill: currentColor; }
+.hmjb .hmt .hmjb-time { margin-top: 3px; color: #eee4f1; font-variant-numeric: tabular-nums; }
 .hmjb:active { opacity: .8; }
 .hmjb:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .hmjb.busy { opacity: .6; }
-:host([home]:not([phone])) .hmjb { margin: 0 0 18px; max-width: 640px; }
+:host([home]:not([phone])) .hmjb { margin: 0 0 18px; width: var(--hm-two-columns); box-sizing: border-box; }
 :host([home]:not([phone])) .hmjb:hover { filter: brightness(1.12); }
 .np.ghost .art, .np.ghost .ti, .np.ghost .ar { opacity: .6; }
 /* v11.12: the like button next to the song (Music Assistant favourites) and the toast */
+.np-actions { display: contents; }
 .np .lk { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: none; color: rgba(255, 255, 255, .8); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s ease, color .15s ease; }
 .np .lk[hidden] { display: none; }
 .np .lk svg { width: 26px; height: 26px; fill: currentColor; }
@@ -6179,11 +9817,33 @@ ha-card {
 .np .lk:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 :host([phone]) .np .lk { width: 48px; height: 48px; margin-right: -8px; }
 :host([phone]) .np .lk svg { width: 30px; height: 30px; }
+:host([phone]:not([deck])) .np-actions:has(> :not([hidden])) {
+  display: flex; flex: none; flex-direction: column; margin-inline-start: auto;
+}
+:host([phone]:not([deck])) .np-actions:has(> .phone-lyrics:not([hidden])) :is(.lk, .phone-lyrics) {
+  margin: 0; width: 44px; height: 44px;
+}
+:host([phone]:not([deck])) .np-actions:has(> .phone-lyrics:not([hidden])) {
+  display: grid; grid-template-rows: repeat(2, 44px);
+}
+:host([phone]:not([deck])) .np-actions > .phone-lyrics { grid-row: 2; }
+:host([phone]:not([deck])) .np-actions:has(> .phone-lyrics:not([hidden])) .lk svg {
+  width: 26px; height: 26px;
+}
+.ctl .np .phone-lyrics { border-radius: 50%; color: #888; }
+.np .phone-lyrics.available { color: #ddd; }
+.np .phone-lyrics.on { color: #1ed760; }
+.np .phone-lyrics svg { width: 25px; height: 25px; }
+.ctl .np .phone-lyrics:disabled { opacity: 1; cursor: default; }
+.np .phone-lyrics:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 :host([land]) .np .lk + .shr { margin-left: 0; }
 /* the phone: the toast sits just above the song row (clear of the play button); "Playing on …" ends in … next to the heart */
 :host([phone]) .toast { bottom: calc(var(--c3d-ctl-h, 300px) + 14px); }
-:host([phone]) .np .dev:not([hidden]) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-:host([phone]) .np .dev::before { display: inline-block; vertical-align: -2px; margin-right: 6px; }
+
+/* Mark the pending action without moving the button or guessing the player's state. */
+:host [aria-busy="true"]:is(.pp, .mpp, .hmmpp, .lfpp, .dk-key, .tn-ss) {
+  outline: 2px solid #1ed760; outline-offset: 3px; cursor: progress;
+}
 .toast {
   position: absolute; left: 50%; bottom: calc(var(--c3d-nav-h, 0px) + 24px + var(--c3d-bot, 0px)); z-index: 20; max-width: calc(100% - 40px); transform: translate(-50%, 12px);
   padding: 10px 16px; border-radius: 8px; background: #fff; color: #121212; font: 600 14px/1.3 var(--t); text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
@@ -6191,60 +9851,681 @@ ha-card {
 }
 .toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .2s ease, transform .2s ease, visibility 0s; }
 @media (prefers-reduced-motion: reduce) { .np .lk, .toast { transition: none; } }
-/* v11.11: the mini player on a home screen opened with the Home button (sticks to the bottom while it scrolls) */
+/* v11.11: the mini player on a home screen opened with the Home button (docked below the scrolling library) */
+.hmnow { display: none; }
+:host([home][desktop-home-controls]:not([phone])) .hmnow,
+:host([home]) .home.no-track .hmnow {
+  display: inline-flex; flex: none; align-items: center; gap: 7px; margin-inline-start: auto;
+  padding: 8px 12px; border: 0; border-radius: 999px;
+  background: rgba(255, 255, 255, .1); color: inherit; font: 600 13px var(--t); cursor: pointer;
+}
+:host([home][phone]) .home.no-track .hmfilterbar .hmnow {
+  margin-inline-start: 0; background: rgba(68, 63, 72, .62);
+}
+.hmnow .eq { display: none; }
+:host([home][desktop-home-controls]:not([phone])) .hmnow.playing { background: #1ed760; color: #111; }
+.hmnow.playing .eq { display: inline-flex; }
+:host([home][desktop-home-controls]:not([phone])) .home {
+  bottom: 0; padding-bottom: calc(var(--c3d-ctl-h, 110px) + 6px);
+}
+:host([home][desktop-home-controls]:not([phone])) .ctl {
+  z-index: 5; padding-block: 6px 8px; background: #121212;
+}
+:host([home][desktop-home-controls]:not([phone])) .hmmini.on { display: none; }
+:host([home][desktop-home-controls]:not([phone])) .np > .tx { cursor: pointer; }
+:host([home][desktop-home-controls]:not([phone])) .np > .tx:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.hmstatus { flex: none; padding: 10px 16px; color: #fff; background: #27232c; font: 600 14px/1.3 var(--t); }
+.hmstatus:empty { padding: 0; }
+.hm-tape-art {
+  position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: #392c42;
+  color: #f7edf7; font: 700 13px/1 var(--t); letter-spacing: .04em;
+}
+.hm-tape-art::before {
+  content: ''; position: absolute; inset: 19% 11%; border: 1px solid #ba9bc8; border-radius: 4px;
+  background: linear-gradient(transparent 68%, rgba(215, 181, 224, .24) 68%);
+}
+/* Keep lazy images in the layout so the browser can start loading them. */
+.hm-real-art { opacity: 0; }
+.hm-cover-badge {
+  position: absolute; z-index: 1; inset-inline-end: 4px; inset-block-end: 4px;
+  width: 17px; height: 17px; border-radius: 50%; color: #000; pointer-events: none;
+}
+.hm-cover-badge svg { display: block; width: 100%; height: 100%; }
+.has-image > .hm-real-art { opacity: 1; }
+.has-image > .hm-tape-art { display: none; }
+.hmpin-art .hm-tape-art { font-size: 10px; }
+.hmbcover .hm-tape-art, .hmc .hm-tape-art { font-size: clamp(16px, 3cqw, 28px); }
+.hmstatus.pending::before {
+  content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px;
+  border: 2px solid #aaa; border-top-color: #fff; border-radius: 50%;
+  animation: hmspin .8s linear infinite;
+}
+@keyframes hmspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .hmstatus.pending::before { animation: none; } }
 .hmmini { display: none; }
-:host([home][phone]) .hmmini.on {
-  display: grid; grid-template-columns: 44px minmax(0, 1fr) 40px; align-items: center; gap: 12px; position: sticky; bottom: 8px; z-index: 2; margin: 18px 8px 0; padding: 8px 10px 8px 8px;
+:host([home]) .hmmini.on {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 40px; align-items: center; gap: 12px; flex: none; margin: 0 8px; padding: 8px 10px 8px 8px;
   border-radius: 10px; background: #3a2f45; background: color-mix(in srgb, var(--c3d-lyf-bg, #6a3fc0) 45%, #121212); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent;
 }
-.hmmini img { width: 44px; height: 44px; border-radius: 4px; object-fit: cover; }
+/* Float the mini player over the library so shelf art shows through its side gutters. */
+:host([home][phone]) .hmain:has(.hmmini.on) { position: relative; }
+:host([home][phone]) .hmmini.on {
+  position: absolute; z-index: 2; inset: auto 8px 0; margin: 0;
+  box-shadow: -5px 0 14px -3px rgba(0, 0, 0, .58), 5px 0 14px -3px rgba(0, 0, 0, .58), 0 6px 18px rgba(0, 0, 0, .38);
+}
+:host([home][phone]) .hmain:has(.hmmini.on) .hmscroll {
+  padding-bottom: 80px; scroll-padding-bottom: 68px;
+}
+:host([home][phone]) .hmain:has(.hmmini.on) .hmstatus:not(:empty) { margin-bottom: 60px; }
+:host([home][phone][view="queue"]) .home { bottom: 0; }
+:host([home][phone]:not([view="queue"])) .ctl::before {
+  content: ''; position: absolute; inset: auto 0 0; z-index: -1;
+  height: var(--c3d-nav-h, 0px); background: #000; pointer-events: none;
+}
+:host([home][phone]) #tape { visibility: hidden; }
+:host([home]:not([phone])) .hmmini.on { width: min(100%, 440px); box-sizing: border-box; margin: 8px 0 0; }
+.hmmini img { display: block; width: 44px; height: 44px; border-radius: 4px; object-fit: cover; }
 .hmmini img[hidden] { display: block; visibility: hidden; }
 .hmmt { min-width: 0; }
-.hmmt b, .hmmt span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hmmt b, .hmmt-detail > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .hmmt b { font: 600 15px/1.3 var(--t); }
-.hmmt span { color: rgba(255, 255, 255, .7); font: 500 13px/1.3 var(--t); }
+.hmmt-detail { display: flex; align-items: center; gap: 4px; min-width: 0; color: rgba(255, 255, 255, .7); font: 500 13px/1.3 var(--t); }
+.hmmt-detail > svg { display: none; width: 13px; height: 13px; flex: none; fill: currentColor; }
+:host([home][phone]) .hmmt-detail { color: #1ed760; }
+.hmmt-detail:has(> span:not(:empty)) > svg { display: block; }
+.hmmt-artist { color: rgba(255, 255, 255, .67); font-size: inherit; font-weight: 500; }
+.hmmt .mq { text-overflow: clip; }
+.hmmt .mq > span { display: inline-block; will-change: transform; }
+.hmmini-progress { display: none; }
+:host([home][phone]) .hmmini-progress:not([hidden]) {
+  display: block; position: absolute; inset: auto 10px 0; height: 2px; border-radius: 2px;
+  pointer-events: none;
+  background: linear-gradient(to right, #fff calc(var(--f, 0) * 100%), rgba(255, 255, 255, .2) 0);
+}
 .hmmpp { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
 .hmmpp svg { width: 26px; height: 26px; fill: currentColor; }
 .hmmpp .ic-pause, .hmmpp.on .ic-play { display: none; }
 .hmmpp.on .ic-pause { display: block; }
 .hmmini:focus-visible, .hmmpp:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* v11.10: wide screens (computer): the whole card, a wider grid, rows that wrap, a green play button on hover */
-:host([home]:not([phone])) .home { top: 0; bottom: 0; z-index: 4; padding: clamp(18px, 4cqh, 32px) clamp(18px, 3cqw, 36px) 28px; background: linear-gradient(#24202c, #121212 45%); }
-:host([home]:not([phone])) .hmh { padding: 0 0 18px; }
+:host([home]:not([phone])) .home {
+  display: flex; flex-direction: row; overflow: hidden;
+  --hm-tile-min: 250px;
+  --hm-grid-gap: 10px;
+  --hm-two-columns: min(100%, 640px);
+  top: 0; bottom: 0; z-index: 4; padding: var(--c3d-desktop-header-top, clamp(18px, 4cqh, 32px)) clamp(18px, 3cqw, 36px) 28px; background: linear-gradient(#24202c, #121212 45%); }
+:host([home]:not([phone])) .hmh {
+  min-height: var(--c3d-desktop-header-height, 0px); padding: 0; margin-block-end: 18px;
+}
+/* Keep the desktop header actions clear of the 44px overflow button. */
+:host([home]:not([phone]):not([land]):not([deck])) .hmh { padding-inline-end: 54px; }
 :host([home]:not([phone])) .hmg { font-size: 32px; }
 :host([home]:not([phone])) .hmp { max-width: 40%; font-size: 15px; padding: 9px 14px; }
 :host([home]:not([phone])) .hmb h3 { margin: 28px 0 12px; font-size: 24px; }
-:host([home]:not([phone])) .hmgrid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; padding: 0; }
+:host([home]:not([phone])) .hmgrid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--hm-tile-min)), 1fr));
+  gap: var(--hm-grid-gap); padding: 0;
+}
+:host([home]:not([phone])) .hmsearch-wrap {
+  flex: 0 0 var(--hm-two-columns); width: var(--hm-two-columns); box-sizing: border-box;
+}
+@supports (width: calc(1px * round(down, 5px / 2px, 1))) {
+  :host([home]:not([phone])) :is(.hmtools, .hmb) {
+    --hm-columns: max(1, round(down, (100cqw + var(--hm-grid-gap)) / (var(--hm-tile-min) + var(--hm-grid-gap)), 1));
+    --hm-two-columns: min(100%, calc(2 * (100cqw + var(--hm-grid-gap)) / var(--hm-columns) - var(--hm-grid-gap)));
+  }
+}
 :host([home]:not([phone])) .hmq { height: 64px; transition: background-color .15s ease; }
 :host([home]:not([phone])) .hmq:hover { background: rgba(255, 255, 255, .18); }
 :host([home]:not([phone])) .hmq .hma { width: 64px; height: 64px; }
 :host([home]:not([phone])) .hmq b { font-size: 15px; }
-:host([home]:not([phone])) .hmrow { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; overflow: visible; padding: 0; scroll-snap-type: none; }
-:host([home]:not([phone])) .hmc { width: auto; padding: 10px; border-radius: 8px; transition: background-color .15s ease; }
+:host([home]:not([phone])) .hmrow { gap: 12px; padding: 0; scroll-padding: 0; }
+.hmbrowse { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 4px 16px; scrollbar-width: thin; }
+:host([home][phone]) .hmbrowse { padding-inline: 16px; }
+:host([home][phone]) .hmain:has(.hmmini.on) .hmbrowse { padding-bottom: 72px; }
+:host([home][phone]) .hmbgrid:not(.tracks) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hmbheading, .hmbtools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.hmbheading h2 { margin: 0; font-size: clamp(22px, 4cqw, 32px); }
+.hmbactions { margin-inline-start: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.hmbactions [hidden] { display: none; }
+:host([phone]) .phone-shelf .hmbheading { flex-wrap: nowrap; }
+:host([phone]) .phone-shelf .hmbtitle { min-width: 0; overflow-wrap: anywhere; }
+:host([phone]) .phone-shelf .hmbback {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%;
+}
+:host([phone]) .phone-shelf .hmbback svg { width: 22px; height: 22px; fill: currentColor; transform: rotate(90deg); }
+.hmbqueue-status { margin-block: 0 12px; color: #c5bac9; font: 500 13px var(--t); }
+.hmbqueue-status:empty { margin: 0; }
+.hmbrowse button, .hmbtools input, .hmbtools select {
+  min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: #343038;
+  color: inherit; font: 600 13px var(--t);
+}
+.hmbrowse button { cursor: pointer; }
+.hmbrowse button:disabled { opacity: .5; cursor: wait; }
+.hmbtools input { width: min(100%, 320px); }
+.hmbstatus { color: #c5bac9; font: 500 13px var(--t); }
+.hmbgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr)); gap: 12px; }
+.hmbgrid article { position: relative; min-width: 0; padding: 8px; border-radius: 8px; background: rgba(255,255,255,.05); }
+.hmbgrid article:hover, .hmbgrid article:focus-within { background: rgba(255,255,255,.10); }
+.hmbgrid article b, .hmbgrid article small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 5px; }
+.hmbgrid small { color: #c5bac9; }
+.hmbgrid .hmbcover { position: relative; display: block; width: 100%; aspect-ratio: 1; overflow: hidden; padding: 0; }
+:is(.hmc, .hmbgrid, .hmpin-play) .hm-artist-cover { border-radius: 50%; }
+.hmbcover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hmbcover-wrap { position: relative; }
+:host([home][phone]) .hmbgrid.shelf-list { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.hmbgrid.shelf-list article { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 12px; }
+.hmbgrid.shelf-list article .hm-pin-info { align-items: center; margin-top: 0; }
+.hmbgrid.shelf-list article .hm-pin-info > .hmpin { align-items: center; }
+.hmbgrid.shelf-list article b { margin-top: 0; }
+:host(:not([phone]):not([land])) .hmbgrid .hmbcover-wrap > .hmbplay {
+  opacity: 0; pointer-events: none;
+}
+:host(:not([phone]):not([land])) .hmbgrid .hmbcover-wrap:is(:hover, :has(:focus-visible)) > .hmbplay {
+  opacity: 1; pointer-events: auto;
+}
+.hmbgrid article .hmbplay, .hmtile-play-now, .hmc .hma > .hmpl {
+  position: absolute; top: 14px; inset-inline-end: 14px; z-index: 2; display: grid; place-items: center;
+  width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: #1ed760; color: #111; cursor: pointer;
+}
+.hmbplay svg, .hmc .hma > .hmpl svg { width: 18px; height: 18px; fill: currentColor; }
+:host([phone]) .hmbgrid:not(.tracks) article .hmbplay,
+:host([land]) .hmbgrid:not(.tracks) article .hmbplay { display: none; }
+.hmbgrid.tracks { grid-template-columns: 1fr; gap: 4px; }
+.hmbgrid.tracks article { display: grid; grid-template-columns: 32px minmax(0, 1fr) 36px; align-items: center; gap: 8px; }
+.hmbgrid.tracks article b { margin-top: 0; }
+.hmbgrid.tracks article .hmbplay { position: relative; inset: auto; }
+.hmbmore { margin-top: 14px; }
+.hmgrid-pager { margin: 16px 16px 4px; }
+.hmgrid-pager p { margin: 0 0 6px; color: #c5bac9; font: 500 13px var(--t); }
+.hmgrid-pager p:empty { display: none; }
+.hmgrid-more { min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: #343038; color: #fff; font: 600 13px var(--t); cursor: pointer; }
+.hmgrid-more:disabled { opacity: .55; cursor: wait; }
+.hmtile-play-now, .hmc .hma > .hmpl { display: none; top: auto; bottom: 12px; }
+:host([home]:not([phone])) .can-pin .hmtile-play-now,
+:host([home]:not([phone])) .hmc .hma > .hmpl {
+  display: grid; opacity: 0; bottom: 12px;
+}
+:host([home]:not([phone])) .can-pin:is(:hover, :focus-within) .hmtile-play-now,
+:host([home]:not([phone])) .hmc:is(:hover, :focus-within) > .hmpl { opacity: 1; }
+:host([home][land]) .hmc .hma > :is(.hmpl, .hmtile-play-now) {
+  inset: 50% auto auto 50%; transform: translate(-50%, -50%);
+}
+:host([home]:not([phone]):not([land])) .hmc .hma > :is(.hmpl, .hmtile-play-now),
+:host(:not([phone]):not([land])) .hmbgrid .hmbcover-wrap > .hmbplay {
+  inset: auto 4.7% 4.7% auto;
+  width: 28%; min-width: 32px; height: auto; min-height: 0; aspect-ratio: 1;
+}
+:host([home]:not([phone]):not([land])) .hmc .hma > :is(.hmpl, .hmtile-play-now) svg,
+:host(:not([phone]):not([land])) .hmbgrid .hmbcover-wrap > .hmbplay svg { width: 50%; height: 50%; }
+:host([home]:not([phone]):not([land])) .hmc .hm-artist-cover > :is(.hmpl, .hmtile-play-now),
+:host(:not([phone]):not([land])) .hmbgrid .hmbcover-wrap:has(.hm-artist-cover) > .hmbplay { right: 15%; bottom: 15%; }
+.hmc .hma > .hmpl { pointer-events: none; }
+:host([home]:not([phone])) .hmq .hmtile-play-now { inset-inline-end: 12px; bottom: 14px; }
+.hmbrowse button.busy { opacity: .65; }
+.hmbplay[data-play-destination]:is(:hover, :focus-visible)::after {
+  content: attr(data-play-destination); position: absolute; inset-inline-end: 0; bottom: calc(100% + 4px);
+  z-index: 3; width: max-content; max-width: 145px; padding: 4px 7px; border-radius: 4px;
+  color: #fff; background: #252129; font: 600 11px/1.25 var(--t);
+  text-align: start; overflow-wrap: anywhere; pointer-events: none;
+}
+.hmbheading .hmbplayall { position: relative; }
+.hmshelfcontrols { display: none; }
+:host([home]:not([phone])) .hmshelfhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 28px 0 12px; }
+:host([home]:not([phone])) .hmshelfhead h3 { margin: 0; }
+:host([home]:not([phone])) .hmshelfcontrols { display: flex; gap: 6px; flex: none; }
+.hmshelfcontrols button { min-width: 36px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 18px; background: #343038; color: #fff; font: 600 13px var(--t); cursor: pointer; }
+.hmshelfcontrols button + button { font-size: 24px; }
+.hmshelfcontrols button:disabled { opacity: .4; cursor: default; }
+:host([home][phone]) .hmshelfhead {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 18px 16px 8px;
+}
+:host([home][phone]) .hmb .hmshelfhead h3 { margin: 0; }
+:host([home][phone]) .hmshelfhead:not(.hm-grid-heading) .hmshelfcontrols { display: flex; align-items: baseline; flex: none; }
+:host([home][phone]) .hmshelfcontrols button:not(.hm-show-all) { display: none; }
+:host([home][phone]) .hmshelfcontrols .hm-show-all {
+  display: inline-flex; align-items: baseline; min-height: 0; padding: 10px 0;
+  border-radius: 0; background: none; color: #b3b3b3; line-height: 1.3; white-space: nowrap;
+}
+:host([home][phone]) .hm-show-all:is(:hover, :focus-visible) { color: #fff; text-decoration: underline; }
+:host([home]:not([phone])) .hmc { position: relative; width: clamp(148px, 18cqw, 220px); box-sizing: border-box; padding: 10px; border-radius: 8px; transition: background-color .15s ease; }
 :host([home]:not([phone])) .hmc:hover { background: rgba(255, 255, 255, .08); }
 :host([home]:not([phone])) .hmc .hma { width: 100%; height: auto; aspect-ratio: 1; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
-:host([home]:not([phone])) .hmc b { font-size: 15px; }
-:host([home]:not([phone])) .hmc span { font-size: 14px; }
+:host([home]:not([phone])) .hmc .hmt b { font-size: 15px; }
+:host([home]:not([phone])) .hmc .hmt span { font-size: 14px; }
 :host([home]:not([phone])) .hmq:active, :host([home]:not([phone])) .hmc:active { opacity: .8; }
-:host([home]:not([phone])) .hmpl {
-  display: grid; place-items: center; position: absolute; right: 8px; bottom: 8px; width: 44px; height: 44px; border-radius: 50%; background: #1ed760; color: #000;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, .45); opacity: 0; transform: translateY(6px); transition: opacity .15s ease, transform .15s ease;
-}
-:host([home]:not([phone])) .hmq .hmpl { display: none; } /* the grid tiles use ::after for their play button */
 :host([home]:not([phone])) .hmq { position: relative; }
-:host([home]:not([phone])) .hmq::after { content: ""; position: absolute; right: 10px; top: 50%; width: 34px; height: 34px; margin-top: -17px; border-radius: 50%; opacity: 0; transition: opacity .15s ease;
+:host([home]:not([phone])) .hmq:not(:has(.hmtile-play-now))::after { content: ""; position: absolute; right: 10px; top: 50%; width: 34px; height: 34px; margin-top: -17px; border-radius: 50%; opacity: 0; transition: opacity .15s ease;
   background: #1ed760 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z'/%3E%3C/svg%3E") center / 18px no-repeat; box-shadow: 0 4px 10px rgba(0, 0, 0, .4); }
-:host([home]:not([phone])) .hmq:hover::after, :host([home]:not([phone])) .hmq:focus-visible::after { opacity: 1; }
-:host([home]:not([phone])) .hmq .hmt { padding-right: 52px; }
-.hmpl svg { width: 22px; height: 22px; fill: currentColor; }
-:host([home]:not([phone])) .hmc:hover .hmpl, :host([home]:not([phone])) .hmc:focus-visible .hmpl { opacity: 1; transform: none; }
+:host([home]:not([phone])) .hmq:not(:has(.hmtile-play-now)):hover::after, :host([home]:not([phone])) .hmq:not(:has(.hmtile-play-now)):focus-visible::after { opacity: 1; }
+:host([home]:not([phone])) .hmq > .hmt { padding-right: 52px; }
+/* CD Player. The case and electronics stay still; only the disc rotates. */
+.cd-player { display: none; }
+:host([cd-player]) #tape { visibility: hidden; }
+:host([cd-player]:not([home])) .cd-player { position: absolute; inset: 0; z-index: 2; display: block; pointer-events: none; }
+.cd-player.off { visibility: hidden; }
+.cd-box {
+  position: absolute; box-sizing: border-box; aspect-ratio: 1 / ${CD_CASE_HEIGHT}; container-type: inline-size;
+  border: 1px solid #e6edf1b3; border-radius: 2%; color: #293139;
+  background: linear-gradient(145deg, #f3f8ff26, #cedbea09 45%, #b9d5de1c), #25303140;
+  box-shadow: inset 0 0 0 2px #edf8ff42, inset 0 0 0 4px #060b114a, 0 12px 30px #0007;
+}
+:host([cd-player]:not([fs-lyrics-expanded])) .cd-player:not([inert]) .cd-box {
+  pointer-events: auto; user-select: none; -webkit-touch-callout: none;
+}
+.cd-window { position: absolute; inset: 7cqw 7% auto; aspect-ratio: 1; touch-action: pan-y pinch-zoom; }
+.cd-board {
+  position: absolute; inset: 0; border-radius: 2%; border: 1px solid #a5c2a84d;
+  --cd-trace: #a9a58365;
+  --cd-solder: #dccdaa9c;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 1.35cqw, var(--cd-trace) 1.35cqw 1.5cqw) 39% 1% / 53% 8% no-repeat,
+    repeating-linear-gradient(0deg, transparent 0 1.45cqw, var(--cd-trace) 1.45cqw 1.6cqw) right 60% / 23% 54% no-repeat,
+    linear-gradient(135deg, #212825e6, #101618c2 66%, #252b25e6);
+}
+.cd-chip {
+  position: absolute; width: 10%; height: 7%; right: 4%; top: 5%;
+  background: repeating-linear-gradient(90deg, var(--cd-solder) 0 .22cqw, transparent .22cqw .65cqw);
+}
+.cd-chip::after {
+  content: ""; position: absolute; inset: 19% -1px; border: 1px solid #68706a; border-radius: 1px;
+  background: radial-gradient(circle at 13% 24%, #929b97 0 5%, transparent 8%), linear-gradient(#292f32, #101416);
+}
+.cd-chip + .cd-chip { right: 4%; top: auto; bottom: 6%; transform: rotate(90deg); }
+.cd-chip.cd-chip-controller { left: 28%; top: 4%; right: auto; width: 13%; height: 10%; }
+.cd-board::before {
+  content: ""; position: absolute; inset: 10% auto auto 3%; width: 7%; height: 19%;
+  background: var(--cd-trace);
+  clip-path: polygon(0 0, 100% 0, 100% 24%, 31% 24%, 31% 43%, 100% 43%, 100% 66%, 31% 66%, 31% 83%, 100% 83%, 100% 100%, 87% 100%, 87% 89%, 18% 89%, 18% 60%, 87% 60%, 87% 49%, 18% 49%, 18% 18%, 87% 18%, 87% 6%, 0 6%);
+}
+.cd-solder-pads {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(circle, var(--cd-solder) 0 .18cqw, transparent .25cqw) 11% 4% / 1.25cqw 1cqw repeat,
+    repeating-linear-gradient(90deg, transparent 0 .9cqw, var(--cd-trace) .9cqw 1cqw) 0 0 / 100% 100%;
+  clip-path: polygon(13% 2%, 25% 2%, 25% 12%, 9% 12%, 9% 21%, 3% 21%, 3% 11%, 13% 11%,
+    13% 2%, 67% 2%, 95% 2%, 95% 18%, 99% 18%, 99% 91%, 87% 91%, 87% 74%, 94% 74%, 94% 19%, 83% 19%, 83% 10%, 67% 10%, 67% 2%);
+}
+.cd-board-logic { position: absolute; inset: 5% 11% auto 37%; height: 18%; }
+.cd-board-logic .cd-logic-controller {
+  inset: 3% auto auto 16%; width: 24%; height: 68%; transform: none;
+  background:
+    repeating-linear-gradient(90deg, var(--cd-solder) 0 .18cqw, transparent .18cqw .65cqw) center / 78% 100% no-repeat,
+    repeating-linear-gradient(0deg, var(--cd-solder) 0 .18cqw, transparent .18cqw .65cqw) center / 100% 78% no-repeat;
+}
+.cd-board-logic .cd-logic-controller::after { inset: 13%; }
+.cd-board-logic .cd-logic-memory { inset: 29% 0 auto auto; width: 33%; height: 61%; transform: none; }
+.cd-board-logic .cd-logic-memory::after {
+  background: linear-gradient(#d9cc9b, #afa47d) center / 68% 48% no-repeat, linear-gradient(#2b3031, #131819);
+}
+.cd-board-logic .cd-capacitor { inset: 4% auto auto 49%; width: 8%; }
+.cd-board-logic .cd-capacitor + .cd-capacitor { inset: 57% auto auto 46%; width: 6%; }
+.cd-board-logic .cd-board-connector { inset: 65% auto auto 2%; width: 15%; height: 34%; transform: rotate(-52deg); }
+.cd-board-connector {
+  position: absolute; right: 8%; bottom: 6%; width: 10%; height: 4%;
+  border: 1px solid #aaa080;
+  background: repeating-linear-gradient(90deg, #b5a777 0 .25cqw, #4d4231 .25cqw .55cqw);
+  box-shadow: inset 0 .9cqw #d7ccab, 0 .35cqw .5cqw #0009;
+}
+.cd-capacitor {
+  position: absolute; inset: 20% auto auto 61%; width: 6%; aspect-ratio: 1; border-radius: 50%;
+  border: 1px solid #96a6a5;
+  background: conic-gradient(from 125deg, #151d24 0 26%, #666c70 27% 35%, #bcc5c5 36% 59%, #5c686e 62% 100%);
+  box-shadow: inset 0 0 0 1px #283034, 1px 2px 2px #0008;
+}
+.cd-capacitor::after {
+  content: ""; position: absolute; inset: 14%; border-radius: 50%;
+  background: linear-gradient(35deg, transparent 45%, #5c666a 47% 52%, transparent 54%),
+    linear-gradient(125deg, transparent 45%, #5c666a 47% 52%, transparent 54%), linear-gradient(#cbd2d0, #77858a);
+}
+.cd-board .cd-capacitor { inset: 15% 4% auto auto; width: 5%; }
+.cd-resistors {
+  position: absolute; inset: 6% auto auto 5%; display: grid; gap: 1cqw; width: 7%;
+}
+.cd-resistors i {
+  height: 1.3cqw; border-radius: 1px;
+  background: linear-gradient(90deg, #acb9b9 0 20%, #202325 20% 80%, #acb9b9 80%);
+  box-shadow: 0 1px 1px #000a;
+}
+.cd-resistors i:nth-child(2) { margin-left: 18%; background: linear-gradient(90deg, #c9cbc1 0 18%, #aa7d4d 18% 82%, #c9cbc1 82%); }
+.cd-footer .cd-resistors { inset: auto auto 13% 69%; width: 6%; gap: .65cqw; }
+.cd-spindle {
+  position: absolute; inset: 4px; border-radius: 50%;
+  box-shadow: 0 4px 10px #0009;
+}
+.cd-disc {
+  position: absolute; inset: 0; border-radius: 50%; will-change: transform;
+  background: radial-gradient(circle closest-side, transparent 98.7%,
+    #a6bcc225 98.9%, #c8d9df4d 99.45%, #a4bcc541 99.8%, transparent 100%);
+}
+.cd-disc::before {
+  /* 0.65% of a 120 mm disc leaves just under 0.8 mm of clear plastic. */
+  content: ""; position: absolute; inset: .65%; border-radius: 50%;
+  background:
+    radial-gradient(circle closest-side, transparent 0 11%, #e6e7dd66 12% 18%, #596875bb 19% 22%, transparent 23% 97.3%,
+      #70838d 98%, #c4d0d4 98.85%, #e0e8e9 99.25%, #687e8b 100%),
+    conic-gradient(from 30deg, #b0bac5 0deg, #e6edec 42deg, #d6e4d9 60deg, #e4cddc 78deg, #aebbc5 107deg,
+      #7e8d98 160deg, #c1c9d2 184deg, #e3d5eb 213deg, #c1e2e2 234deg, #efe7cb 252deg, #a6b4bf 288deg, #b0bac5 360deg);
+}
+.cd-hub {
+  position: absolute; inset: 34%; border: 1px solid #e4e9ec80; border-radius: 50%;
+  background: radial-gradient(circle, #c2c9ca 0 4%, #171d23 6% 32%, #4d555b 34%, #252c32 37% 48%,
+    #546068 50%, #262d33 52% 62%, #899297 64%, #30383e 66% 83%, #858e91a6 86%);
+}
+.cd-disc-label {
+  position: absolute; inset: 13% 16% auto; text-align: center; color: #151515;
+  font: 400 8.6cqw/1 "Reenie Beanie", Noteworthy, cursive;
+  -webkit-text-stroke: .18cqw currentColor;
+}
+.cd-disc-label > * {
+  display: block; overflow: hidden; padding: .025em .06em; white-space: nowrap; text-overflow: ellipsis;
+  background: linear-gradient(#26303666, #26303666) center bottom / 100% .2cqw no-repeat;
+}
+.cd-artist { font-size: .8em; }
+.cd-disc-type, .cd-disc-specs {
+  position: absolute; top: 50%; transform: translateY(-50%); width: 24%; display: grid; justify-items: center; gap: .8cqw;
+  color: #252c31; text-align: center; font: 700 3.5cqw/1 var(--t);
+}
+.cd-disc-type { left: 7.5%; }
+.cd-disc-specs { right: 7.5%; }
+.cd-disc-specs span {
+  width: 100%; padding: .65cqw .15cqw; border: .2cqw solid #26303663; border-radius: .4cqw;
+  white-space: nowrap;
+}
+.cd-disc-specs small { font-size: .68em; }
+.cd-drive {
+  position: absolute; inset: 3px; border-radius: 1%; overflow: hidden;
+}
+/* The solid tray masks the pickup assembly at the circular inner wall. */
+.cd-player:is([data-finish="black"], [data-finish="white"]) .cd-drive {
+  clip-path: circle(48.5%);
+}
+.cd-pickup-slots { fill: #0e1317; stroke: #666e71; stroke-opacity: .5; stroke-width: .15; }
+.cd-drive-fastener {
+  position: absolute; width: 5.6%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, #171a1c 0 19%, #939b8d 22% 35%, #515c4d 37% 47%,
+    var(--cd-tray-rim, #a4b7bb88) 50% 57%, #202b23 60% 68%, transparent 71%);
+  box-shadow: 0 .15cqw .28cqw #0007;
+}
+.cd-drive-fastener::after {
+  content: ""; position: absolute; inset: 34%; border-radius: 50%;
+  background: linear-gradient(45deg, #adb3aa 42%, #313735 45% 55%, #adb3aa 58%);
+}
+.cd-drive-fastener-left { left: 5.5%; top: 53%; }
+.cd-drive-fastener-top { left: 55.5%; top: 17%; }
+.cd-drive-fastener-bottom { left: 42%; top: 84.5%; }
+.cd-board-components {
+  position: absolute; left: 58%; top: 69%; width: 23%; height: 18%;
+}
+.cd-board-components .cd-chip { left: 2%; right: auto; top: 39%; width: 47%; height: 28%; transform: rotate(-43deg); }
+.cd-board-components .cd-capacitor { inset: 1% 12% auto auto; width: 25%; }
+.cd-board-components .cd-resistors { inset: auto 4% 10% auto; width: 26%; gap: .55cqw; }
+
+/* Trim each bevel where it meets the other opening so the finger inlet shares the tray wall. */
+.cd-tray-recess {
+  position: absolute; inset: 0; pointer-events: none;
+  --cd-tray-outside: radial-gradient(circle closest-side, transparent 96%, #000 97%);
+  --cd-inlet-outside: radial-gradient(circle 9.4cqw at 84% 16%, transparent 91%, #000 95%);
+}
+.cd-tray-recess::before, .cd-tray-recess::after {
+  content: ""; position: absolute; inset: 0;
+}
+.cd-tray-recess::before {
+  background: radial-gradient(circle closest-side, transparent 94%,
+    var(--cd-recess-shadow, #10171cb3) 96%, var(--cd-tray-rim, #c8daddad) 98%,
+    var(--cd-recess-light, #8ca0a78c) 99%, transparent 100%);
+  mask-image: var(--cd-inlet-outside);
+}
+.cd-tray-recess::after {
+  background: radial-gradient(circle 9.4cqw at 84% 16%, transparent 75%,
+    var(--cd-recess-shadow, #10171cb3) 81%, var(--cd-tray-rim, #c8daddad) 93%,
+    var(--cd-recess-light, #8ca0a78c) 97%, transparent 100%);
+  mask-image: var(--cd-tray-outside);
+}
+.cd-pickup-outline, .cd-tray-outline { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cd-tray-outline { display: none; }
+.cd-tray-outline path { fill: none; }
+.cd-pickup-outline path { stroke: currentColor; stroke-width: .38; }
+.cd-pickup-outline .cd-pickup-extended { stroke: none; }
+.cd-pickup-outline .cd-pickup-edge { fill: none; }
+.cd-player:is([data-finish="black"], [data-finish="white"])
+  :is(.cd-drive-fastener, .cd-pickup-extended, .cd-pickup-edge),
+.cd-player:not(:is([data-finish="black"], [data-finish="white"])) .cd-pickup-short {
+  display: none;
+}
+.cd-player:is([data-finish="black"], [data-finish="white"]) .cd-pickup-outline {
+  color: var(--cd-tray-rim);
+}
+.cd-player:is([data-finish="clear"], [data-finish="neon_yellow"], [data-finish="neo_blue"]) .cd-tray-outline { display: block; }
+.cd-player:is([data-finish="clear"], [data-finish="neon_yellow"], [data-finish="neo_blue"]) .cd-tray-outline path {
+  stroke: currentColor; stroke-width: .38;
+}
+.cd-player[data-finish="clear"] :is(.cd-pickup-outline, .cd-tray-outline) { color: #c8daddad; }
+.cd-player[data-finish="neon_yellow"] :is(.cd-pickup-outline, .cd-tray-outline) { color: #c9ed70; }
+.cd-tray-outline { overflow: hidden; }
+.cd-drive-hub {
+  position: absolute; inset: 36%; border-radius: 50%;
+  border: 1px solid #9da5a1;
+  background: radial-gradient(circle, #858c8d 0 3%, #13171b 5% 34%, #252a2f 36% 45%,
+    #101417 47% 60%, #474c50 62% 65%, #22272b 67%);
+  box-shadow: 0 0 0 .75cqw #14191c, 0 0 0 1cqw #5f64616b;
+}
+.cd-laser {
+  position: absolute; left: 21%; top: 56%; width: 8%; height: 33%; transform: rotate(43deg);
+  border: 1px solid #c4cbd270; border-radius: 9%; background: linear-gradient(90deg, #3e4a51, #181d20 18% 80%, #6d7779);
+  box-shadow: 2px 3px 6px #0009;
+}
+.cd-laser::before {
+  content: ""; position: absolute; inset: 13% 13% auto; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 41% 39%, #e6fcff 0 7%, #63a7bd 11%, #244352 23%,
+    #0b151c 34%, #85999f 39% 46%, #1a2025 49% 60%, #596469 65%, #1d2327 72%);
+  box-shadow: 0 .2cqw .35cqw #0009;
+}
+.cd-laser::after {
+  content: ""; position: absolute; inset: auto 12% 17%; aspect-ratio: 1; border: 1px solid #d8d8da;
+  background: linear-gradient(135deg, #a5abad, #d6dbda 48%, #8b969c);
+}
+.cd-lid {
+  position: absolute; inset: 3.2%; border: 1px solid #eaf3f39c; border-radius: 1.5%; pointer-events: none;
+  background: linear-gradient(153deg, #f5fbff21, transparent 27% 76%, #f5fbff15);
+  box-shadow: inset 0 0 0 2px #d8e4ea26, 0 0 0 2px #05090d56, 0 0 0 4px #d5e6ee38;
+}
+.cd-lid::before, .cd-lid::after {
+  content: ""; position: absolute; left: 14%; right: 14%; height: 4%;
+  background: repeating-linear-gradient(90deg, #e9f3fa6b 0 1px, #e9f3fa12 1px 4px, transparent 4px 8px);
+}
+.cd-lid::before { top: -1.5%; }
+.cd-lid::after { bottom: -1.5%; }
+.cd-art, .cd-acrylic {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  border-radius: 2%;
+}
+.cd-art { object-fit: cover; background: #181b20; }
+.cd-acrylic {
+  box-sizing: border-box; pointer-events: none; border: 1px solid #eff7ff40;
+  background: linear-gradient(150deg, #f5faff1c, #f7fbff08 23%, transparent 35% 74%, #f7fbff0e);
+  box-shadow: inset 1px 1px 0 #ffffff49, inset -1px -1px 0 #c7d9e12e, inset 0 0 5px #080b142b;
+}
+.cd-acrylic::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: radial-gradient(ellipse 45% 36% at 94% 2%, var(--cd-acrylic-glint, #f7fcff2e), transparent 86%);
+  box-shadow: inset .65cqw .9cqw 1.65cqw var(--cd-recess-shadow, #1119209c),
+    inset -.25cqw -.2cqw .55cqw var(--cd-recess-light, #f0f8ff55);
+}
+.cd-footer {
+  position: absolute;
+  inset-inline: 7%; inset-block: 93cqw 4%;
+  border-top: 1px solid transparent; border-radius: 0 0 5px 5px;
+  background: linear-gradient(90deg, #aabbc328, #727c8321 47%, #202b32d9 51%, #161e23e8);
+}
+.cd-footer::before {
+  content: ""; position: absolute; inset: 14% 3% 10% 46%; border-radius: 3px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 5px, #94aaa666 5px 6px, transparent 6px 11px),
+    repeating-linear-gradient(0deg, transparent 0 4px, #ab9e693b 4px 5px, transparent 5px 10px);
+}
+.cd-ribbon {
+  position: absolute; inset: auto auto 29% 31%; width: 23%; height: 29%;
+  border: 1px solid #d8d7c7b8; border-radius: 2px;
+  background: repeating-linear-gradient(90deg, #c6ac71 0 1px, #49463a 1px 3px);
+  box-shadow: inset 0 5px #d4d3c7, 0 1px 3px #0009;
+}
+.cd-player[data-finish="neon_yellow"] {
+  --cd-tray-rim: #daf567a3; --cd-recess-shadow: #1e280998; --cd-recess-light: #ecff9c70;
+}
+.cd-player[data-finish="neon_yellow"] .cd-box {
+  border-color: #eaff5cda;
+  background: linear-gradient(145deg, #dcff4a65, #afdd1430 44%, #cfff3c58);
+  box-shadow: inset 0 0 0 2px #efff7a7a, inset 0 0 0 5px #6b8b235e, 0 12px 30px #0007;
+}
+.cd-player[data-finish="neon_yellow"] .cd-lid {
+  border-color: #f3ff9ca6;
+  background: linear-gradient(153deg, #ebff592e, transparent 28% 73%, #dfff4226);
+  box-shadow: inset 0 0 0 2px #e5ff6b56, 0 0 0 2px #506d1a70, 0 0 0 4px #c6f21c57;
+}
+.cd-player[data-finish="neon_yellow"] .cd-acrylic {
+  border-color: #efffa74f;
+  background: linear-gradient(150deg, #f8ffba35, #defd7414 24%, transparent 39% 74%, #ddff5824);
+}
+.cd-player[data-finish="neon_yellow"] .cd-number { border-color: #eaff69a6; }
+.cd-player[data-finish="neon_yellow"] .cd-footer {
+  background: linear-gradient(90deg, #dfff4a4d, #e4ff5a23 49%, #334319dd 53%, #28391ae8);
+}
+.cd-player { --cd-cover-exit: .45s; }
+.cd-player:not(.has-track) :is(.cd-spindle, .cd-art),
+.cd-player:is(.cover-on, .cover-preview):has(.cd-art:not([hidden])) .cd-spindle { visibility: hidden; }
+.cd-player:not(.cover-on, .cover-preview) .cd-art { opacity: 0; visibility: hidden; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :host([cd-visible]:not([home]):not([lyf])) .cd-player:not([inert]).playing:not(.cover-on, .cover-preview) .cd-art {
+    transform: translateY(-5%) scale(.97);
+    transition: opacity var(--cd-cover-exit) ease, transform var(--cd-cover-exit) ease,
+      visibility 0s linear var(--cd-cover-exit);
+  }
+}
+.cd-player[data-finish="black"] {
+  --cd-shell: #09090a; --cd-edge: #1c1c20; --cd-well: #26272a;
+  --cd-tray: #303235; --cd-tray-rim: #7a80874d; --cd-recess-shadow: #07090bad; --cd-recess-light: #777e872e;
+  --cd-rim-light: #ffffff14; --cd-acrylic-glint: #f7fcff16;
+}
+.cd-player[data-finish="white"] {
+  --cd-shell: #e4e5e9; --cd-edge: #f2f3f6; --cd-well: #dce0e5;
+  --cd-tray: #e8eaee; --cd-tray-rim: #ffffffdc; --cd-recess-shadow: #59667980; --cd-recess-light: #ffffffbf;
+  --cd-rim-light: #ffffffb3;
+}
+.cd-player:is([data-finish="black"], [data-finish="white"]) .cd-box {
+  border-color: var(--cd-edge); background: var(--cd-shell);
+  box-shadow: inset 0 1px 1px var(--cd-rim-light), inset 0 -2px 2px #0003, 0 5px 14px #0003;
+}
+.cd-player:is([data-finish="black"], [data-finish="white"]) :is(.cd-screw, .cd-lid, .cd-chip, .cd-ribbon, .cd-capacitor, .cd-resistors, .cd-solder-pads, .cd-board-connector, .cd-board-logic, .cd-board-components, .cd-case-label),
+.cd-player:is([data-finish="black"], [data-finish="white"]) :is(.cd-board, .cd-footer)::before { display: none; }
+.cd-player:is([data-finish="black"], [data-finish="white"]) .cd-board {
+  border: 0; border-radius: 1%;
+  background:
+    radial-gradient(circle 9.4cqw at 84% 16%, var(--cd-well) 96%, transparent 100%),
+    radial-gradient(circle closest-side, var(--cd-well) 99%, transparent 100%),
+    var(--cd-tray);
+  box-shadow: inset 0 2px 5px var(--cd-recess-shadow);
+}
+.cd-player:is([data-finish="black"], [data-finish="white"]) .cd-acrylic {
+  border-radius: 1%; border-color: transparent;
+  box-shadow: none;
+}
+.cd-player:is([data-finish="black"], [data-finish="white"]) .cd-footer {
+  background: var(--cd-shell);
+}
+.cd-number {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 2cqw;
+  padding: .65cqw 0 .65cqw .65cqw; border: 1px solid #b2c4d3b3; border-radius: 2px; background: #0a1018;
+  box-shadow: 0 0 0 2px #151b22bc, inset 0 0 0 1px #e2eaf333;
+}
+.cd-digit {
+  display: grid; grid-template-columns: repeat(3, 1.45cqw); grid-template-rows: repeat(5, 1.45cqw); gap: .58cqw;
+}
+.cd-digit i { border-radius: 50%; background: #1e2b38; }
+.cd-digit .lit { background: #f0f9ff; box-shadow: -.15cqw 0 .5cqw #6edcff, .15cqw 0 .48cqw #c68bff; }
+.cd-player:is([data-finish="black"], [data-finish="white"]) .cd-number {
+  border-color: transparent; background: transparent; box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :host([cd-visible]:not([home])) .cd-number[data-number="**"] .lit {
+    animation: c3d-cd-reading .8s steps(1) infinite;
+  }
+}
+@keyframes c3d-cd-reading { 50% { opacity: .25; } }
+.cd-player[data-finish="white"] .cd-digit i { background: #c9ccd3; }
+.cd-player[data-finish="white"] .cd-digit .lit { background: #343b48; box-shadow: none; }
+/* Translucent cobalt plastic with brighter molded edges. */
+.cd-player[data-finish="neo_blue"] {
+  --cd-tray-rim: #77c9ffc4; --cd-recess-shadow: #061435b3; --cd-recess-light: #a9dbff6b;
+  --cd-acrylic-glint: #c7eaff38;
+}
+.cd-player[data-finish="neo_blue"] .cd-box {
+  border-color: #6bbaffbf;
+  background: linear-gradient(145deg, #2b8df0a6, #164bbd78 46%, #242e8f9c);
+  box-shadow: inset 0 0 0 2px #a1d7ff68, inset 0 0 0 5px #172a8866, 0 12px 30px #0007;
+}
+.cd-player[data-finish="neo_blue"] .cd-lid {
+  border-color: #8bccffb8;
+  background: linear-gradient(153deg, #7bbdff37, transparent 29% 73%, #5968e330);
+  box-shadow: inset 0 0 0 2px #96cdff50, 0 0 0 2px #13287591, 0 0 0 4px #518bf263;
+}
+.cd-player[data-finish="neo_blue"] .cd-acrylic {
+  border-color: #9ad5ff66;
+  background: linear-gradient(150deg, #8cd0ff29, #64a4ff1a 25%, transparent 62%, #6275ff21);
+}
+.cd-player[data-finish="neo_blue"] :is(.cd-pickup-outline, .cd-tray-outline) { color: #95d6ff; }
+.cd-player[data-finish="neo_blue"] .cd-footer {
+  background: linear-gradient(90deg, #4da8ff48, #38599d2b 49%, #152b53db 53%, #151b43e8);
+}
+.cd-player[data-finish="neo_blue"] .cd-number { border-color: #82b6e6; background: #090f24; }
+.cd-player[data-finish="neo_blue"] .cd-digit i { background: #253356; }
+.cd-player[data-finish="neo_blue"] .cd-digit .lit {
+  background: #bce9ff; box-shadow: 0 0 .5cqw #6da8ffbf;
+}
+.cd-case-label {
+  position: absolute; pointer-events: none; white-space: nowrap;
+  color: #fff3d2; font: 600 1.52cqw/1 Arial, sans-serif;
+}
+.cd-status-label { right: -2.5cqw; bottom: -.7cqw; width: 19cqw; text-align: center; }
+.cd-lock-label { right: 2.65%; top: 9.3%; writing-mode: vertical-rl; }
+.cd-screw {
+  position: absolute; width: 2.8%; aspect-ratio: 1; border: 1px solid #dae7ec42; border-radius: 50%;
+  background: radial-gradient(circle at 55% 65%, #53616766, #151b23bb 68%, #b5c2c578);
+  box-shadow: inset 0 1px 2px #0008;
+}
+.cd-screw::after {
+  content: ""; position: absolute; inset: 23%; border-radius: 50%;
+  background: linear-gradient(45deg, transparent 40%, #343b42 43% 57%, transparent 60%), linear-gradient(#a7b1b6, #626e79);
+}
+.cd-screw:nth-child(1) { top: 4%; left: 4%; }
+.cd-screw:nth-child(2) { bottom: 4%; left: 4%; }
+.cd-screw:nth-child(3) { bottom: 4%; right: 4%; }
+.cd-screw:nth-child(4) { top: 4%; right: 4%; }
+@media (prefers-reduced-motion: no-preference) {
+  :host([cd-player][cd-visible]:not([home]):not([phone][view="queue"][queue-expanded]))
+    .cd-player.playing.track-start:not(.off, .cover-on, .cover-preview):has(.cd-art:not([hidden])) .cd-spindle {
+    animation: c3d-cd-in .32s cubic-bezier(.2, .75, .25, 1) var(--cd-cover-exit) both;
+  }
+  :host([cd-player][cd-visible]:not([home]):not([phone][view="queue"][queue-expanded])) .cd-player:not(.off) .cd-disc {
+    animation: c3d-cd-spin 2.8s linear infinite paused;
+  }
+  :host([cd-player][cd-visible]:not([home]):not([phone][view="queue"][queue-expanded])) .cd-player.playing:not(.off):not(:is(.cover-on, .cover-preview):has(.cd-art:not([hidden]))) .cd-disc {
+    animation-play-state: running;
+  }
+}
+@keyframes c3d-cd-in {
+  from { opacity: 0; transform: translateY(8%); clip-path: inset(0 0 8% 0); }
+  to { opacity: 1; transform: none; clip-path: inset(0); }
+}
+@keyframes c3d-cd-spin { to { transform: rotate(1turn); } }
+
 /* ---------- v11.16: Turntable theme ----------
    .tn over the canvas (the cassette is hidden), placed by _placeTn in the cassette's frame; .tn-box keeps the
    drawing's 1100:800 shape and is the size unit (cqw) for the HTML parts. */
 .tn { display: none; }
 :host([tn]) .tn { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 :host([tn][phone]:not([pgdown])) .tn, :host([tn][land]) .tn { z-index: 5; }
-:host([tn][phone][view="queue"]) .tn, :host([tn][phone][view="connect"]) .tn, :host([tn][home]) .tn, .tn.off { visibility: hidden; }
+:host([tn][phone][view="queue"][queue-expanded]) .tn, :host([tn][phone][view="connect"]) .tn, :host([tn][home]) .tn, .tn.off { visibility: hidden; }
 .tn-box { position: absolute; container-type: inline-size; transform-origin: 50% 100%; }
 .tn.tilt .tn-box { transform: perspective(1700px) rotateX(15deg); }
 .tn-base, .tn-plat, .tn-rec, .tn-arm, .tn-arms, .tn-sheen { position: absolute; }
@@ -6256,22 +10537,29 @@ ha-card {
 .tn-sheen { left: 8.1818%; top: 8.75%; width: 60%; height: 82.5%; border-radius: 50%; pointer-events: none;
   background: conic-gradient(from 25deg, rgba(255, 255, 255, 0) 0deg, rgba(255, 255, 255, .16) 16deg, rgba(255, 255, 255, 0) 40deg, rgba(255, 255, 255, 0) 180deg, rgba(255, 255, 255, .1) 198deg, rgba(255, 255, 255, 0) 222deg);
   -webkit-mask: radial-gradient(circle closest-side, transparent 39.5%, #000 41.5%, #000 99%, transparent 100%); mask: radial-gradient(circle closest-side, transparent 39.5%, #000 41.5%, #000 99%, transparent 100%); }
-.tn-arm, .tn-arms { inset: 0; width: 100%; height: 100%; transform-origin: 81.8182% 21.25%; will-change: transform; pointer-events: none; transform: rotate(93deg); }
-.tn-arms { opacity: .5; filter: blur(.5cqw); }
+.tn-arm, .tn-arms { inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tn-arm { transform-origin: 81.8182% 21.25%; will-change: transform; pointer-events: none; transform: rotate(93deg); }
+.tn-arms { opacity: .5; }
 .tn-grab { fill: transparent; pointer-events: all; cursor: grab; touch-action: none; outline: none; }
 .tn.drag .tn-grab { cursor: grabbing; }
 .tn-grab:focus-visible { stroke: #fff; stroke-width: 3; }
 .tn-pl { fill: url(#tnBk); } .tn.silver .tn-pl { fill: url(#tnSv); }
+.tn.oak .tn-pl { fill: url(#tnOak); }
 .tn-br { display: none; } .tn.silver .tn-br { display: inline; }
 .tn-edge { stroke: rgba(255, 255, 255, .13); stroke-width: 2; } .tn.silver .tn-edge { stroke: rgba(255, 255, 255, .8); }
+.tn-grain { display: none; } .tn.oak .tn-grain { display: inline; }
+.tn.oak .tn-edge { stroke: #f1c78c80; }
 .tn-well { fill: #09090a; } .tn.silver .tn-well { fill: #55555b; }
 .tn-ring { fill: #0b0b0d; stroke: rgba(255, 255, 255, .08); stroke-width: 2; } .tn.silver .tn-ring { fill: #9a9aa0; stroke: rgba(0, 0, 0, .18); }
 .tn-rest { fill: #3a3a3f; } .tn.silver .tn-rest { fill: #4a4a50; }
 .tn-tx { fill: rgba(255, 255, 255, .55); font: 600 17px/1 Geist, system-ui, sans-serif; letter-spacing: .16em; } .tn-tx.sm { font-size: 14px; }
 .tn.silver .tn-tx { fill: rgba(0, 0, 0, .58); }
+.tn.oak .tn-tx { fill: #392719; }
 .tn-slot { fill: #040405; } .tn.silver .tn-slot { fill: #2e2e32; }
 .tn-tick { stroke: rgba(255, 255, 255, .35); stroke-width: 2; } .tn.silver .tn-tick { stroke: rgba(0, 0, 0, .4); }
 .tn-rim { fill: #7d7d83; } .tn.silver .tn-rim { fill: #a7a7ad; }
+.tn.oak .tn-rim { fill: #c4c4ca; }
+.tn.oak .tn-ring { fill: #a09a94; stroke: #49332566; }
 .tn-dots { fill: #dcdce0; transition: fill .4s ease; }
 .tn-plat.on .tn-dots { fill: #f3c7a2; }
 .tn-plat.glow .tn-dots { fill: #ff8b3d; filter: drop-shadow(0 0 4px #ff6a00); }
@@ -6285,12 +10573,12 @@ ha-card {
 .tn-pw i { position: absolute; left: 46%; top: 10%; width: 8%; height: 24%; border-radius: 2px; background: #47474c; transition: background .3s, box-shadow .3s; }
 .tn-pw.on i { background: #1ed760; box-shadow: 0 0 .9cqw #1ed760; }
 .tn-ss { border-radius: .9cqw; background: linear-gradient(#3b3b40, #1b1b1e); box-shadow: 0 .45cqw .9cqw rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .16); }
-.tn.silver .tn-ss, .tn.silver .tn-sp { background: linear-gradient(#f5f5f7, #b7b7bc); }
+.tn:is(.silver, .oak) :is(.tn-ss, .tn-sp) { background: linear-gradient(#f5f5f7, #b7b7bc); }
 .tn-ss i { position: absolute; right: 9%; top: 22%; width: 1cqw; height: 1cqw; border-radius: 50%; background: #4a1c1c; transition: background .3s, box-shadow .3s; }
 .tn-ss.on i { background: #ff3b2f; box-shadow: 0 0 .9cqw #ff3b2f; }
 .tn-sp { border-radius: .5cqw; background: linear-gradient(#39393e, #1d1d20); color: rgba(255, 255, 255, .62); font-size: 1.6cqw; font-weight: 600; box-shadow: 0 .3cqw .6cqw rgba(0, 0, 0, .45); }
-.tn.silver .tn-sp { color: rgba(0, 0, 0, .6); }
-.tn-sp[aria-pressed="true"] { color: #ff9b45; } .tn.silver .tn-sp[aria-pressed="true"] { color: #d5590f; }
+.tn:is(.silver, .oak) .tn-sp { color: rgba(0, 0, 0, .6); }
+.tn-sp[aria-pressed="true"] { color: #ff9b45; } .tn:is(.silver, .oak) .tn-sp[aria-pressed="true"] { color: #d5590f; }
 .tn-pw:active, .tn-ss:active, .tn-sp:active { transform: translateY(.15cqw) scale(.97); }
 .tn-pw:focus-visible, .tn-ss:focus-visible, .tn-sp:focus-visible, .tn-fd:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .tn-fd { position: absolute; pointer-events: auto; touch-action: none; cursor: ns-resize; }
@@ -6302,19 +10590,56 @@ ha-card {
 /* the ⋯ menu's theme choice (v11.16), and a ⋯ button on desktop */
 .menu [role="menuitemradio"] { display: flex; justify-content: space-between; gap: 16px; }
 .menu .mh { margin: 4px 0 0; padding: 12px 14px 4px; border-top: 1px solid rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .5); font: 600 12px/1 var(--t); letter-spacing: .08em; text-transform: uppercase; }
+:host(:not([phone]):not([land])) {
+  --c3d-desktop-header-top: calc(clamp(18px, 4cqh, 32px) + var(--c3d-safe-top, 0px));
+  --c3d-desktop-header-height: 44px;
+}
 .dmore { display: none; }
 :host(:not([phone]):not([land]):not([deck])) .dmore {
-  display: grid; place-items: center; position: absolute; z-index: 6; top: calc(14px + var(--c3d-safe-top, 0px)); right: 16px; width: 44px; height: 44px; padding: 0;
+  display: grid; place-items: center; position: absolute; z-index: 6; top: var(--c3d-desktop-header-top); right: 16px; width: 44px; height: var(--c3d-desktop-header-height); padding: 0;
   border: 0; border-radius: 50%; background: rgba(0, 0, 0, .3); color: #fff; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s;
 }
 :host([ctl]:not([phone]):not([land])) .dmore, .dmore[aria-expanded="true"] { opacity: 1; visibility: visible; transition: opacity .25s ease; }
 .dmore svg { width: 24px; height: 24px; fill: currentColor; }
 .dmore:focus-visible { outline: 2px solid #fff; outline-offset: 2px; opacity: 1; visibility: visible; }
-:host(:not([phone]):not([land])) .menu { top: calc(66px + var(--c3d-safe-top, 0px)); right: 16px; }
+:host(:not([phone]):not([land])) .menu { top: calc(var(--c3d-desktop-header-top) + var(--c3d-desktop-header-height) + 8px); right: 16px; }
 /* v11.18: with the queue or Connect panel open, the ⋯ button and its menu sit left of the panel (not over its ✕) */
 :host(:not([phone]):not([land])[view="queue"]) .dmore, :host(:not([phone]):not([land])[view="connect"]) .dmore,
 :host(:not([phone]):not([land])[view="queue"]) .menu, :host(:not([phone]):not([land])[view="connect"]) .menu { right: calc(var(--c3d-qw, 340px) + 28px); }
 @media (prefers-reduced-motion: reduce) { .tn-bub, .tn-dots { transition: none; } }
+
+/* Short portrait cards: give the artwork more room and keep transport hit areas usable. */
+:host([compact-phone]:not([deck])) .top {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  padding-block: calc(4px + var(--c3d-safe-top, 0px)) 2px;
+}
+:host([compact-phone]:not([deck])) .top button { width: 44px; height: 44px; }
+:host([compact-phone]:not([deck])) .menu { top: calc(50px + var(--c3d-safe-top, 0px)); }
+:host([compact-phone]:not([deck])) .ctl { padding-inline: 16px; }
+:host([compact-phone]:not([deck])) .np { gap: 10px; margin-bottom: 8px; }
+:host([compact-phone]:not([deck])) .np .art { width: 56px; height: 56px; }
+:host([compact-phone]:not([deck])) .np .ti { font-size: 20px; }
+:host([compact-phone]:not([deck])) .np .ar { font-size: 15px; }
+:host([compact-phone]:not([deck])) .np .dev { margin-top: 1px; font-size: 13px; }
+:host([compact-phone]:not([deck])) .mid { gap: 6px; }
+:host([compact-phone]:not([deck])) .prog .tc { font-size: 13px; }
+:host([compact-phone]:not([deck])) .btns { margin-bottom: 0; }
+:host([compact-phone]:not([deck])) .ctl .pp { width: 64px; height: 64px; }
+:host([compact-phone]:not([deck])) .ctl .pp svg { width: 30px; height: 30px; }
+:host([compact-phone]:not([deck])) .ctl :is(.pv, .nx, .sh, .rp) { width: 48px; height: 48px; margin-inline: 0; }
+:host([compact-phone]:not([deck])) .ctl :is(.pv, .nx) svg { width: 30px; height: 30px; }
+:host([compact-phone]:not([deck])) .ctl :is(.sh, .rp) svg { width: 24px; height: 24px; }
+:host([compact-phone]:not([deck])) .ext { margin-top: 6px; }
+:host([compact-phone]:not([deck])) .ctl .ext button { height: 46px; }
+:host([compact-phone]:not([deck])) .ctl .ext button svg { width: 25px; height: 25px; }
+:host([compact-phone][home]) .hmtools { gap: 4px; }
+:host([compact-phone][home]) .hmjb { grid-template-columns: 48px minmax(0, 1fr) 44px; gap: 8px; padding: 8px; margin-bottom: 8px; }
+:host([compact-phone][home]) .hmjb .hma { width: 48px; height: 48px; }
+:host([compact-phone][home]) .hmjg { width: 44px; height: 44px; }
+:host([compact-phone][home]) .hmjb .hmt b { font-size: 14px; }
+:host([compact-phone][home]) .hmjb .hmt span { font-size: 11px; }
+:host([compact-phone][home]) .hmjp { margin-top: 4px; }
+:host([compact-phone][home]) .hmb h3 { margin-top: 14px; margin-bottom: 8px; font-size: 18px; }
 `;
 
   // v11.5: the Tape Recorder deck's keys: [key, label, icon path, what it does (aria-label)].
@@ -6399,12 +10724,19 @@ ha-card {
             <defs>
               <linearGradient id="tnBk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2c30"/><stop offset=".06" stop-color="#1d1d20"/><stop offset="1" stop-color="#111113"/></linearGradient>
               <linearGradient id="tnSv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ececef"/><stop offset=".42" stop-color="#c4c4c9"/><stop offset=".58" stop-color="#d6d6da"/><stop offset="1" stop-color="#a2a2a8"/></linearGradient>
+              <linearGradient id="tnOak" x1="0" y1="0" x2=".16" y2="1"><stop offset="0" stop-color="#dbb382"/><stop offset=".38" stop-color="#c99b68"/><stop offset=".72" stop-color="#b78a59"/><stop offset=".97" stop-color="#bb8a57"/><stop offset="1" stop-color="#98683d"/></linearGradient>
+              <filter id="tnOakGrain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+                <feTurbulence type="fractalNoise" baseFrequency=".008 .19" numOctaves="3" seed="17"/>
+                <feColorMatrix type="matrix" values="0 0 0 0 .20  0 0 0 0 .10  0 0 0 0 .045  .66 0 0 0 -.11"/>
+                <feComposite in2="SourceGraphic" operator="in"/>
+              </filter>
               <pattern id="tnBr" width="9" height="3" patternUnits="userSpaceOnUse"><rect width="9" height="1" fill="#000" opacity=".05"/></pattern>
               <filter id="tnBlur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="12"/></filter>
               <radialGradient id="tnPiv" cx=".4" cy=".35" r=".75"><stop offset="0" stop-color="#f2f2f4"/><stop offset="1" stop-color="#6a6a70"/></radialGradient>
             </defs>
             <rect class="tn-pl" x="4" y="4" width="1092" height="792" rx="30"/>
             <rect class="tn-br" x="4" y="4" width="1092" height="792" rx="30" fill="url(#tnBr)"/>
+            <rect class="tn-grain" x="4" y="4" width="1092" height="792" rx="30" filter="url(#tnOakGrain)"/>
             <rect class="tn-edge" x="5.5" y="5.5" width="1089" height="789" rx="29" fill="none"/>
             <circle cx="430" cy="418" r="350" fill="#000" opacity=".6" filter="url(#tnBlur)"/>
             <circle class="tn-well" cx="420" cy="400" r="359"/>
@@ -6446,7 +10778,10 @@ ha-card {
             </g>
           </svg></div>
           <div class="tn-sheen" aria-hidden="true"></div>
-          <div class="tn-arms" aria-hidden="true"><svg viewBox="0 0 1100 800">${tnArmSvg(true)}</svg></div>
+          <div class="tn-arms" aria-hidden="true"><svg viewBox="0 0 1100 800">
+            <defs><filter id="tnShadowBlur" filterUnits="userSpaceOnUse" x="-120" y="-120" width="1340" height="1040"><feGaussianBlur stdDeviation="5.5"/></filter></defs>
+            <g filter="url(#tnShadowBlur)"><g class="tn-shadow-pose" transform="rotate(93 900 170)">${tnArmSvg(true)}</g></g>
+          </svg></div>
           <div class="tn-arm"><svg viewBox="0 0 1100 800">
             <defs>
               <linearGradient id="tnTube" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f6"/><stop offset=".55" stop-color="#8e8e94"/><stop offset="1" stop-color="#cfcfd4"/></linearGradient>
@@ -6465,18 +10800,89 @@ ha-card {
         </div>
       </section>`;
 
+  const CD_HTML = `
+      <section class="cd-player cover-on" aria-label="CD Player" inert>
+        <div class="cd-box">
+          <div aria-hidden="true"><i class="cd-screw"></i><i class="cd-screw"></i><i class="cd-screw"></i><i class="cd-screw"></i></div>
+          <div class="cd-window">
+            <div class="cd-board" aria-hidden="true">
+              <i class="cd-solder-pads"></i>
+              <i class="cd-chip"></i><i class="cd-chip"></i><i class="cd-chip cd-chip-controller"></i>
+              <i class="cd-capacitor"></i><i class="cd-board-connector"></i>
+              <div class="cd-board-logic">
+                <i class="cd-chip cd-logic-controller"></i><i class="cd-chip cd-logic-memory"></i>
+                <i class="cd-capacitor"></i><i class="cd-capacitor"></i>
+                <i class="cd-board-connector"></i>
+              </div>
+              <div class="cd-board-components">
+                <i class="cd-chip"></i><i class="cd-capacitor"></i>
+                <span class="cd-resistors"><i></i><i></i><i></i></span>
+              </div>
+              <span class="cd-resistors"><i></i><i></i><i></i></span>
+            </div>
+            <div class="cd-drive" aria-hidden="true">
+              <svg class="cd-pickup-outline" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <defs><linearGradient id="cd-pickup-shading" x2="80%" y2="100%">
+                  <stop stop-color="#51565a"/><stop offset=".41" stop-color="#2b3035"/><stop offset=".72" stop-color="#14191e"/>
+                </linearGradient></defs>
+                <path class="cd-pickup-short" fill="url(#cd-pickup-shading)" d="M 23 29 L 43 29 L 48 33 H 50 A 17 17 0 0 1 62 62.04 L 31 95 Q 11 87 3.5 66 L 13 56 L 4 46 Z"/>
+                <path class="cd-pickup-extended" fill="url(#cd-pickup-shading)" d="M 23 29 L 43 29 L 48 33 H 50 A 17 17 0 0 1 62 62.04 L 27 99.5 H 8.5 L .5 89 V 69 L 13 56 L 4 46 Z"/>
+                <path class="cd-pickup-edge" d="M 3.5 65.88 L 13 56 L 4 46 L 23 29 L 43 29 L 48 33 H 50 A 17 17 0 0 1 62 62.04 L 31 95.24"/>
+                <g class="cd-pickup-slots">
+                  <rect x="31" y="34" width="3.6" height="1.55" rx=".38" transform="rotate(45 31 34)"/>
+                  <rect x="37" y="34" width="4.6" height="1.55" rx=".38" transform="rotate(45 37 34)"/>
+                  <rect x="33" y="43" width="2" height="1.55" rx=".25" transform="rotate(45 33 43)"/>
+                </g>
+              </svg>
+              <div class="cd-laser"></div>
+              <div class="cd-drive-hub"></div>
+              <i class="cd-drive-fastener cd-drive-fastener-left"></i>
+              <i class="cd-drive-fastener cd-drive-fastener-top"></i>
+              <i class="cd-drive-fastener cd-drive-fastener-bottom"></i>
+            </div>
+            <div class="cd-tray-recess" aria-hidden="true"><svg class="cd-tray-outline" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M 77.009 9.716 A 48.5 48.5 0 1 0 90.284 22.991 A 9.4 9.4 0 1 0 77.009 9.716 Z"/></svg></div>
+            <div class="cd-spindle" aria-hidden="true">
+              <div class="cd-disc">
+                <div class="cd-disc-label"><span class="cd-artist"></span><span class="cd-title"></span></div>
+                <div class="cd-disc-type">
+                  <b>CD-R</b>
+                </div>
+                <div class="cd-disc-specs">
+                  <span>700 <small>MB</small></span>
+                  <span>52× <small>speed</small></span>
+                  <span>80 <small>min</small></span>
+                </div>
+              </div>
+              <div class="cd-hub"></div>
+            </div>
+            <img class="cd-art" alt="" decoding="async" hidden>
+            <div class="cd-acrylic" aria-hidden="true"></div>
+          </div>
+          <div class="cd-footer">
+            <div class="cd-ribbon" aria-hidden="true"></div>
+            <div class="cd-capacitor" aria-hidden="true"></div>
+            <span class="cd-resistors" aria-hidden="true"><i></i><i></i></span>
+            <div class="cd-number" role="img" aria-label="Album track number unavailable"></div>
+            <span class="cd-case-label cd-status-label" aria-hidden="true">CHECK CURRENT STATUS</span>
+          </div>
+          <div class="cd-lid" aria-hidden="true"></div>
+          <span class="cd-case-label cd-lock-label" aria-hidden="true">ENSURE LOCKS TIGHT</span>
+        </div>
+      </section>`;
+
   const CARD_HTML = `
     <style>${CARD_CSS}</style>
     <ha-card>
       <div class="dkb" aria-hidden="true"><div class="dk-win"></div></div>
       <canvas id="tape" tabindex="0" role="img"></canvas>
       ${TN_HTML}
+      ${CD_HTML}
       <header class="top"><button class="tdn" type="button" aria-label="Back">${svgIcon('chevDown')}</button><div class="tt"><span class="t1"></span><span class="t2"></span></div><button class="more" type="button" aria-label="More" aria-haspopup="menu">${svgIcon('more')}</button></header>
-      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="recent">Recently played</button><button type="button" role="menuitem" data-act="fs">Full screen</button><div class="mh" role="presentation">Theme</div><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="default">Cassette</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="tape_recorder">Tape Recorder</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="turntable">Turntable</button><button type="button" role="menuitemcheckbox" aria-checked="false" data-act="finish">Silver finish</button></div>
+      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="home" hidden>Home</button><button type="button" role="menuitem" data-act="fs">Full screen</button><div class="mh" role="presentation">Theme</div><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="default">Cassette</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="tape_recorder">Tape Recorder</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="turntable">Turntable</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="cd_player">CD Player</button><button type="button" role="menuitem" data-act="themereset" hidden>Use card theme</button></div>
       <button class="dmore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false">${svgIcon('more')}</button>
-      <button class="fsx" type="button" aria-label="Exit full screen">${svgIcon('fsOff')}</button>
+      <button class="fsx" type="button" aria-label="Exit full screen">${svgIcon('chevDown')}</button>
       <div class="ctl" role="toolbar" aria-label="Playback controls">
-        <div class="np"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti">Not playing</div><div class="ar"></div><div class="q" hidden>Lossless</div><div class="dev" hidden></div></div><button class="lk" type="button" aria-label="Save to your favourites" data-tip="Save to your favourites" hidden>${svgIcon('heart')}</button><button class="shr" type="button" aria-label="Share" hidden>${svgIcon('share')}</button></div>
+        <div class="np"><div class="np-cover"><button type="button" class="art" aria-label="Open album sleeve" aria-haspopup="dialog" disabled><img alt="" hidden></button><button type="button" class="quality-sticker" aria-label="Remove file format sticker for this track" title="Remove sticker" hidden></button></div><div class="tx"><div class="ti">Not playing</div><div class="ar"></div><div class="q" hidden>Lossless</div><div class="dev" hidden>${svgIcon('speaker')}<span class="dev-text"></span><span class="dev-source" hidden></span></div></div><div class="np-actions"><button class="lk" type="button" aria-label="Save to your favourites" data-tip="Save to your favourites" hidden>${svgIcon('heart')}</button><button class="phone-lyrics" type="button" aria-label="Lyrics unavailable" aria-pressed="false" disabled hidden>${svgIcon('mic')}</button></div><button class="artist-info-toggle" type="button" aria-label="About the artist" title="About the artist" aria-expanded="false" hidden>${svgIcon('info')}</button><button class="shr" type="button" aria-label="Share" hidden>${svgIcon('share')}</button></div>
         <div class="mid">
         <div class="btns">
         <button class="sh" type="button" aria-label="Shuffle" aria-pressed="false">${svgIcon('shuffle')}</button>
@@ -6495,14 +10901,56 @@ ha-card {
           <button class="fsb" type="button" aria-label="Full screen" aria-pressed="false">${svgIcon('fsOn')}</button>
         </div>
       </div>
+      <dialog class="album-sleeve" aria-label="Album sleeve">
+        <header><h3>Album sleeve</h3><form method="dialog"><button type="submit" aria-label="Close album sleeve" autofocus>${svgIcon('close')}</button></form></header>
+        <div class="sleeve-body">
+          <img class="sleeve-cover" alt="" decoding="async" hidden>
+          <div class="sleeve-details"><h4 class="sleeve-title"></h4><p class="sleeve-artist"></p>
+            <p class="sleeve-status" role="status"></p><ol class="sleeve-tracks" aria-label="Album tracks" hidden></ol>
+          </div>
+        </div>
+      </dialog>
+      <aside class="artist-info-panel" role="dialog" aria-label="About the artist" hidden>
+        <div class="pgh"><h3>About the artist</h3><button type="button" class="artist-info-close" aria-label="Close artist information">${svgIcon('close')}</button></div>
+        <a class="pgartist-cover" target="_blank" rel="noopener noreferrer" aria-label="Artist photo credits and license" hidden><img alt="" loading="lazy" referrerpolicy="no-referrer"></a>
+        <h4 class="pgartist-name"></h4><p class="pgartist-bio" aria-live="polite"></p>
+        <a class="pgartist-source" target="_blank" rel="noopener noreferrer" hidden>Read more on Wikipedia</a>
+      </aside>
       <div class="toast" role="status" aria-live="polite"></div>
       <div class="pg"><div class="pgs"></div><div class="pgc">
         <section class="pgl" role="button" tabindex="0" aria-label="Lyrics: open full screen" hidden><div class="pgh"><h3>Lyrics</h3><button class="pglx" type="button" aria-label="Full-screen lyrics">${svgIcon('expand')}</button></div><div class="pglb"><div class="pgll"></div></div></section>
+        <section class="pgartist" aria-label="About the artist" hidden>
+          <div class="pgh"><h3>About the artist</h3></div>
+          <a class="pgartist-cover" target="_blank" rel="noopener noreferrer" aria-label="Artist photo credits and license" hidden><img alt="" loading="lazy" referrerpolicy="no-referrer"></a>
+          <h4 class="pgartist-name"></h4><p class="pgartist-bio"></p>
+          <a class="pgartist-source" target="_blank" rel="noopener noreferrer">Read more on Wikipedia</a>
+        </section>
+        <section class="pgsleeve" aria-label="Album sleeve" hidden>
+          <div class="pgh"><h3>Album sleeve</h3></div>
+          <div class="sleeve-body">
+            <img class="sleeve-cover" alt="" decoding="async" hidden>
+            <div class="sleeve-details"><h4 class="sleeve-title"></h4><p class="sleeve-artist"></p></div>
+          </div>
+          <p class="sleeve-status" role="status"></p><ol class="sleeve-tracks" aria-label="Album tracks" hidden></ol>
+        </section>
         <section class="pgq" aria-label="Next in queue" hidden><div class="pgh"><h3>Next in queue</h3><button class="pgqo" type="button">Open queue</button></div><div class="ql pgql"></div></section>
         <section class="pgd" aria-label="Playing on" hidden><div class="pgh"><h3>Playing on</h3></div><div class="pgdr"><span class="pgdi">${svgIcon('connect')}</span><div class="pgdt"><b></b><span></span></div><button class="pgdo" type="button">Devices</button></div></section>
       </div></div>
-      <section class="home" aria-label="Home"><div class="hmh"><h2 class="hmg">Good evening</h2><button class="hmp" type="button" aria-label="Choose a speaker">${svgIcon('connect')}<span></span></button></div><div class="hmb"></div><div class="hmmini" role="button" tabindex="0" aria-label="Open the player"><img alt="" hidden><div class="hmmt"><b></b><span></span></div><button class="hmmpp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button></div></section>
-      <section class="lyv" aria-label="Lyrics"><div class="sc"><div class="lines"></div></div><div class="one" role="button" tabindex="0" aria-label="Open full-screen lyrics" aria-live="off"></div><button class="lyx" type="button" aria-label="Full-screen lyrics">${svgIcon('expand')}</button></section>
+      <section class="home" aria-label="Home">
+        <aside class="hmpanel" aria-label="Shortcuts">
+          <div class="hmpanel-head"><b>Shortcuts</b><button class="hmpanel-toggle" type="button">${svgIcon('chevDown')}</button></div>
+          <p class="hmpin-note" role="status"></p>
+          <ul class="hmpins"></ul>
+          <button class="hmpanel-device" type="button" aria-label="Choose a speaker">${svgIcon('connect')}<span>Choose a speaker</span></button>
+        </aside>
+        <div class="hmain"><div class="hmfixed"><div class="hmh"><h2 class="hmg">Good evening</h2><button type="button" class="hmnow"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Now Playing</button><button class="hmp" type="button" aria-label="Choose a speaker">${svgIcon('connect')}<span></span></button></div><div class="hmtools"><div class="hmsearch-area"><div class="hmsearch-wrap"><span class="hmsearch-icon" aria-hidden="true">${svgIcon('search')}</span><input class="hmsearch" type="search" aria-label="Search loaded library" placeholder="What do you want to play?"><button class="hmsearch-clear" type="button" aria-label="Clear search" hidden>${svgIcon('close')}</button></div><button class="hmrefresh" type="button" aria-label="Refresh library" title="Refresh library">${svgIcon('refresh')}<span>Refresh</span></button></div><div class="hmfilterbar"><div class="hmfilters" role="group" aria-label="Library filters"><button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="playlist" aria-pressed="false">Playlists</button><button type="button" data-filter="album" aria-pressed="false">Albums</button><button type="button" data-filter="artist" aria-pressed="false">Artists</button><button type="button" data-filter="podcast" aria-pressed="false">Podcasts</button><button type="button" data-filter="radio" aria-pressed="false">Radio</button></div><button class="hmsort" type="button" aria-label="Sort alphabetically" aria-pressed="false">Recently played</button></div></div><p class="hmresults" role="status"></p></div><div class="hmscroll"><div class="hmb"><div class="hmrecent"></div></div><div class="hmgrid-pager" hidden><p role="status"></p><button type="button" class="hmgrid-more">Load more</button></div></div>
+        <section class="hmbrowse" aria-label="Browse library" hidden>
+          <div class="hmbheading"><button type="button" class="hmbback">‹ Home</button><h2 class="hmbtitle"></h2><div class="hmbactions"><button type="button" class="hmb-layout" hidden>List</button><button type="button" class="hmbplayall hmbplay" hidden>Play all</button><button type="button" data-enqueue="next" hidden>Play next</button><button type="button" data-enqueue="add" hidden>Add to queue</button></div></div>
+          <div class="hmbqueue-status" role="status"></div>
+          <div class="hmbtools"><input class="hmbsearch" type="search" placeholder="Search this shelf" aria-label="Search this shelf"><select class="hmbsort" aria-label="Sort this shelf"><option value="recent">Recently played</option><option value="name">A–Z</option></select></div>
+          <p class="hmbstatus" role="status"></p><div class="hmbgrid"></div><button type="button" class="hmbmore" hidden>Load more</button>
+        </section><div class="hmstatus" role="status" aria-atomic="true"></div><div class="hmmini" role="button" tabindex="0" aria-label="Open the player"><div class="hmmini-cover"><img alt="" hidden><span class="quality-sticker" hidden></span></div><div class="hmmt"><b></b><div class="hmmt-detail">${svgIcon('speaker')}<span></span></div></div><span class="hmmini-progress" aria-hidden="true" hidden></span><button class="hmmpp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button></div></div></section>
+      <section class="lyv" aria-label="Lyrics"><h3 class="lyv-card-title">Lyrics</h3><div class="sc"><div class="lines"></div></div><div class="one" role="button" tabindex="0" aria-label="Open full-screen lyrics" aria-live="off"></div><button class="lyx" type="button" aria-label="Full-screen lyrics">${svgIcon('expand')}</button></section>
       <div class="qdim"></div>
       <aside class="qp cp" aria-label="Connect to a device">
         <div class="qh">
@@ -6516,16 +10964,17 @@ ha-card {
       </aside>
       <aside class="qp qu" aria-label="Queue">
         <div class="qh">
-          <div class="grip" aria-hidden="true"></div>
+          <button class="qresize" type="button" aria-label="Expand queue" aria-expanded="false"></button>
           <div class="tabs" role="tablist">
             <button class="tab on" type="button" role="tab" data-tab="queue" aria-selected="true">Queue</button>
             <button class="tab" type="button" role="tab" data-tab="recent" aria-selected="false">Recently played</button>
           </div>
           <button class="qx" type="button" aria-label="Close queue">${svgIcon('close')}</button>
-          <div class="qtop"><button class="qdn" type="button" aria-label="Close queue">${svgIcon('chevDown')}</button><div class="qtt"><span class="qt1">Queue</span><span class="qt2"></span></div><button class="qclr" type="button" hidden>Clear all</button></div>
+          <div class="qtop"><div class="qtt"><span class="qt1">Queue</span></div><button class="qclr" type="button" hidden>Clear all</button></div>
         </div>
         <div class="ql"></div>
-        <div class="qmini"><div class="art"><img alt="" hidden></div><div class="tx"><div class="ti"></div></div>
+        <div class="qmini"><div class="art"><img alt="" hidden><span class="quality-sticker" hidden></span></div><div class="tx"><div class="ti"></div></div>
+          <button class="mopen" type="button" aria-label="Open Now Playing"></button>
           <button class="mpv" type="button" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM19 5.5v13a.5.5 0 0 1-.78.42l-8.72-6.5a.5.5 0 0 1 0-.84l8.72-6.5a.5.5 0 0 1 .78.42z"/></svg></button>
           <button class="mpp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
           <button class="mnx" type="button" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM5 5.5v13a.5.5 0 0 0 .78.42l8.72-6.5a.5.5 0 0 0 0-.84L5.78 5.08A.5.5 0 0 0 5 5.5z"/></svg></button>
@@ -6564,13 +11013,15 @@ ha-card {
     controls: ['Show controls', ''],
     extra_buttons: ['Extra buttons', 'Lyrics, queue, Connect, volume, full screen'],
     lyrics: ['Lyrics', 'Looks songs up on lrclib.net'],
+    artist_bio: ['Artist biography', 'Looks up artist names on Wikipedia from the phone player or desktop info button'],
     color_from_art: ['Colours from the cover', ''],
     label_from_track: ['Song on the label', ''],
     page_fullscreen: ['Full screen on iPhone', 'Hides the Home Assistant header'],
     home: ['Home screen on phones', 'Music Assistant playlists and albums when nothing plays'],
     phone_layout: ['Phone layout', 'Spotify-style screen on a phone held upright'],
     theme: ['Theme', 'Tape Recorder is for phones; each browser can change it in the ⋯ menu'],
-    turntable_finish: ['Turntable finish', 'Black or silver'],
+    turntable_finish: ['Turntable finish', 'Black, Silver, or Oak'],
+    cd_finish: ['CD Player finish', 'Clear, Black, White, Neon Yellow or Neon Blue'],
     source: ['Source', ''],
     height: ['Height', 'Outside panel views, e.g. 460px'],
     label_a: ['Label side A', 'Shown when nothing plays'],
@@ -6580,21 +11031,19 @@ ha-card {
     cover_desktop: ['Cover the M3 desktop icons', 'M3 RetroBoot panel views'],
   };
   // The true / false options the editor shows (default on).
-  const EDITOR_TOGGLES = ['extra_buttons', 'lyrics', 'color_from_art', 'label_from_track', 'page_fullscreen', 'phone_layout', 'home'];
+  const EDITOR_TOGGLES = ['extra_buttons', 'lyrics', 'artist_bio', 'color_from_art', 'label_from_track', 'page_fullscreen', 'phone_layout', 'home'];
 
   // The ha-form layout: player, controls, toggles, then an Advanced fold (source, sizes, labels, Connect lists).
-  // ipod / webamp sources and the desktop option appear only when M3's add-on is loaded.
   function editorSchema() {
-    const m3 = SOURCES.list.size > 0;
     const opt = (v, l) => ({ value: v, label: l });
-    const sources = [opt('auto', 'Automatic'), opt('entity', 'Media player only')]
-      .concat(m3 ? [opt('ipod', 'iPod only'), opt('webamp', 'Winamp only')] : []).concat([opt('always', 'Always spin (no player)')]);
+    const sources = [opt('auto', 'Automatic'), opt('entity', 'Media player only'), opt('always', 'Always spin (no player)')];
     const players = { entity: { multiple: true, filter: { domain: 'media_player' } } };
     return [
       { name: 'entity', selector: { entity: { filter: { domain: 'media_player' } } } },
       { name: 'controls', selector: { select: { mode: 'dropdown', options: [opt('auto', 'Automatic (fade while playing)'), opt('tap', 'On tap'), opt('always', 'Always'), opt('off', 'Never')] } } },
-      { name: 'theme', selector: { select: { mode: 'dropdown', options: [opt('default', 'Cassette'), opt('tape_recorder', 'Tape Recorder'), opt('turntable', 'Turntable')] } } }, // v11.5, v11.16
-      { name: 'turntable_finish', selector: { select: { mode: 'dropdown', options: [opt('black', 'Black'), opt('silver', 'Silver')] } } }, // v11.16
+      { name: 'theme', selector: { select: { mode: 'dropdown', options: [opt('default', 'Cassette'), opt('tape_recorder', 'Tape Recorder'), opt('turntable', 'Turntable'), opt('cd_player', 'CD Player')] } } },
+      { name: 'turntable_finish', selector: { select: { mode: 'dropdown', options: [opt('black', 'Black'), opt('silver', 'Silver'), opt('oak', 'Oak')] } } },
+      { name: 'cd_finish', selector: { select: { mode: 'dropdown', options: [opt('clear', 'Clear'), opt('black', 'Black'), opt('white', 'White'), opt('neon_yellow', 'Neon Yellow'), opt('neo_blue', 'Neon Blue')] } } },
       { type: 'grid', name: '', flatten: true, schema: EDITOR_TOGGLES.map((n) => ({ name: n, selector: { boolean: {} } })) },
       { type: 'expandable', name: '', flatten: true, title: 'Advanced', schema: [
         { name: 'source', selector: { select: { mode: 'dropdown', options: sources } } },
@@ -6602,7 +11051,8 @@ ha-card {
         { type: 'grid', name: '', flatten: true, schema: [{ name: 'label_a', selector: { text: {} } }, { name: 'label_b', selector: { text: {} } }] },
         { name: 'connect_include', selector: players },
         { name: 'connect_exclude', selector: players },
-      ].concat(m3 ? [{ name: 'cover_desktop', selector: { boolean: {} } }] : []) },
+        { name: 'cover_desktop', selector: { boolean: {} } },
+      ] },
     ];
   }
 
@@ -6610,7 +11060,11 @@ ha-card {
   // YAML, so a card stays as short as `type` + `entity`.
   class Cassette3dCardEditor extends HTMLElement {
     // Receives the card's config from the editor.
-    setConfig(config) { this._config = { ...(config || {}) }; this._render(); }
+    setConfig(config) {
+      this._config = { ...(config || {}) };
+      if (['ipod', 'webamp'].includes(this._config.source)) delete this._config.source;
+      this._render();
+    }
 
     // Receives Home Assistant (for the player picker).
     set hass(h) { this._hass = h; if (this._form) this._form.hass = h; }

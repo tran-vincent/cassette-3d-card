@@ -32,7 +32,12 @@ Around it sit Spotify-style controls: a progress bar, shuffle and repeat, volume
 - **Connect**: pick which player the card shows. While Music Assistant plays, picking a speaker moves the music there.
 - **Full screen**: the browser's own full screen, or on iPhone, hides Home Assistant's header.
 - **Phone layout**, Spotify style: big controls, a queue sheet with the songs as little cassettes, a Connect sheet with the volume, and lyrics one line at a time under a small cassette, with a full-screen lyrics view in the cover's colour. Scroll up under the player for a lyrics card, the next songs in the queue and the device it's playing on. A **Tape Recorder theme** (from the ⋯ menu) turns the phone into a cassette deck with VU meters, a tape counter and piano keys. Held sideways, the cassette sits on the left and the controls on the right.
-- **Turntable theme** (⋯ menu on a phone or computer): a black or silver record player replaces the cassette. The record spins, the tonearm follows the song (drag it to jump), START·STOP plays and pauses, the VOL fader sets the volume, and the song is handwritten on the label.
+- **Turntable theme** (⋯ menu on a phone or computer): a black, silver or oak record player replaces the cassette. The record spins, the tonearm follows the song (drag it to jump), START·STOP plays and pauses, the VOL fader sets the volume, and the song is handwritten on the label.
+- **CD Player theme**: a top-loading CD player with the song on the disc. The cover fills the disc window when a song starts, and a little display shows the album track number. Five finishes.
+- **Home screen** (Music Assistant): filters for playlists, albums, artists, podcasts and radio, search, full shelves to browse, album and playlist previews with Play next / Add to queue, and pins for your favourites.
+- **Album sleeve**: click the cover on a computer for the album, year and track list (on a phone it's a card under the player).
+- **Artist bio**: a short biography and photo from Wikipedia, under the phone player or behind the info button on a computer.
+- **Lock screen and media keys**: the song shows in your browser's media controls, and play / pause / next work from there.
 - **Visual editor** with a media player picker. No YAML needed.
 
 ## Install
@@ -78,8 +83,10 @@ All options are optional and can be set in the visual editor.
 | `page_fullscreen` | `true` | On iPhone, full screen hides Home Assistant's header |
 | `phone_layout` | `true` | Spotify-style layout on a phone held upright; `false` keeps the simpler one |
 | `home` | `true` | Phones and computers: a home screen with your Music Assistant playlists, albums and recent songs when nothing is playing (needs Music Assistant) |
-| `theme` | `default` | `tape_recorder` turns phones into a cassette deck (VU meters, tape counter, piano keys); `turntable` shows a record player in every layout. Each browser can also switch it in the ⋯ menu |
-| `turntable_finish` | `black` | `silver` for a brushed-silver turntable |
+| `theme` | `default` | `tape_recorder` turns phones into a cassette deck (VU meters, tape counter, piano keys); `turntable` shows a record player and `cd_player` a CD player in every layout. Each browser can also switch it in the ⋯ menu |
+| `turntable_finish` | `black` | `silver` or `oak` |
+| `cd_finish` | `clear` | `black`, `white`, `neon_yellow` or `neo_blue` |
+| `artist_bio` | `true` | Short artist biographies from Wikipedia (`false` turns them off and makes no requests) |
 | `source` | `auto` | `auto`, `entity`, or `always` (the tape always spins, no player) |
 | `height` | `460px` | Card height outside panel views |
 | `connect_include` | none | Players to always list in Connect |
@@ -87,13 +94,14 @@ All options are optional and can be set in the visual editor.
 
 ### Themes
 
-Pick a theme in the ⋯ menu (on a computer, the ⋯ button shows top right with the controls), or set `theme` in the card. A theme picked in the menu is remembered in that browser and wins over the card's option.
+Pick a theme in the ⋯ menu (on a computer, the ⋯ button shows top right with the controls), or set `theme` in the card. A theme picked in the menu is remembered in that browser and wins over the card's option; choose *Use card theme* in the ⋯ menu to go back to it.
 
 | Theme | Where | What you get |
 | --- | --- | --- |
 | Cassette (`default`) | Everywhere | The clear 3D cassette |
 | Tape Recorder (`tape_recorder`) | Phones | A cassette deck with VU meters, a tape counter and piano keys |
 | Turntable (`turntable`) | Everywhere | A record player in place of the cassette |
+| CD Player (`cd_player`) | Everywhere | A top-loading CD player in place of the cassette |
 
 #### Turntable
 
@@ -107,7 +115,7 @@ The record player sits where the cassette would: on top on a phone held upright,
 - **VOL** sets the volume (dimmed on players that can't change it, and on iPhone and iPad).
 - **33 / 45** only change how fast the record looks; the music is unchanged.
 - On a computer, a click on the record also plays and pauses.
-- **Finish**: black or silver. Choose *Silver finish* in the ⋯ menu, or set `turntable_finish: silver`.
+- **Finish**: black, silver or oak. With the turntable showing, tap *Turntable* again in the ⋯ menu to switch, or set `turntable_finish`.
 
 All the usual parts keep working with it: lyrics, queue, Connect, the heart, the home screen and Jump back in. With *Reduce motion* turned on in your device settings, the record stays still and the arm moves without animation.
 
@@ -116,6 +124,19 @@ type: custom:cassette-3d-card
 entity: media_player.living_room
 theme: turntable
 turntable_finish: silver
+```
+
+#### CD Player
+
+- **The disc** carries the song and artist and spins while music plays. When a new song starts, its cover fills the disc window for a few seconds; tap the disc to show or hide the cover.
+- **The display** shows the album track number (`NO` with no disc, `--` when the player doesn't say).
+- On a phone, **swipe left** on the disc for the next song.
+- **Finish**: clear, black, white, neon yellow or neon blue. With the CD player showing, tap *CD Player* again in the ⋯ menu to switch, or set `cd_finish`.
+
+```yaml
+type: custom:cassette-3d-card
+theme: cd_player
+cd_finish: neo_blue
 ```
 
 ### Connect and Music Assistant
@@ -127,19 +148,24 @@ Connect lists your media players. New ones appear by themselves. It skips player
 
 **Spotify**: play from the Spotify app to a speaker (with Music Assistant's Spotify Connect plugin, your Music Assistant speakers show up in Spotify's device list). The card follows it like any player; to move the music, use Spotify's device list, and what plays next stays in the Spotify app.
 
-The queue shows what Music Assistant plays next, using `music_assistant.get_queue`. Other players don't share their queue, so you see the current song only. Home Assistant can't jump to a song in a queue, so queue rows can't be tapped.
+The queue shows what Music Assistant plays next, using `music_assistant.get_queue`. Tap a song to jump to it (`music_assistant.play_queue_item`). With the [mass_queue](https://github.com/droans/mass_queue) integration, each song also gets *Move to next* and *Remove*. *Clear all* empties the queue and stops the music. Other players don't share their queue, so you see the current song only.
 
 ## Privacy
 
-The card talks to your Home Assistant and, for lyrics, to [lrclib.net](https://lrclib.net). It sends the song title, artist, album and length, nothing else. Set `lyrics: false` to turn that off.
+The card talks to your Home Assistant and to two outside sites:
+
+- [lrclib.net](https://lrclib.net), for lyrics: the song title, artist, album and length. Set `lyrics: false` to turn that off.
+- [Wikipedia](https://en.wikipedia.org), for artist biographies: the artist's name only, with no cookies and no referrer. Set `artist_bio: false` to turn that off.
+
+Everything the card remembers (theme, pins, recently played, the last song) stays in your browser.
 
 ## Credits
 
 - The 3D cassette is a port of the pen **"Clear cassette tape in 3D"** by [Lucy Bichakhchyan](https://bichakhchyan.com/), used with credit. The scene code is hers, adapted to run inside a Home Assistant card.
 - [three.js](https://threejs.org) r149, MIT licence: `dist/LICENSE-three.txt`.
 - [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie), [Geist](https://vercel.com/font) and [Tiny5](https://github.com/Gissio/font_tiny5), SIL Open Font License: `dist/fonts/`.
-- Lyrics from [LRCLIB](https://lrclib.net).
-- Controls and layout inspired by Spotify. No Spotify assets or fonts are used.
+- Lyrics from [LRCLIB](https://lrclib.net). Artist biographies and photos from [Wikipedia](https://en.wikipedia.org) (CC BY-SA; each one links to its page).
+- Controls and layout inspired by Spotify. No Spotify fonts or artwork are used; the small Spotify / Qobuz badges on home-screen covers only say where an album comes from.
 
 ## Licence
 
