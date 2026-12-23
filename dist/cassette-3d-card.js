@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.22, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.23, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -53,8 +53,12 @@
  *     the player's supported_features allow it (src.caps, modes().canShuffle /
  *     canRepeat, volume().can); a song with no length (radio) has no seek bar
  *     and the tape runs on the pen's loop.
- *   - Which player (_entityId): the one picked in Connect (localStorage
- *     c3d-follow), else config entity, else the playing one that started most
+ *   - Which player (_entityId): (v11.23) a speaker the card just started from
+ *     the home screen or Jump back in (_followStarted, el._started; memory
+ *     only, kept while it starts, plays or is paused and through the gap
+ *     between songs, dropped 4 s after it stops), else the one picked in
+ *     Connect (localStorage c3d-follow; Connect's "Automatic" row, _unpick,
+ *     forgets it), else config entity, else the playing one that started most
  *     recently (kept while it plays), else the one paused most recently with
  *     a song on it (v10.1), else the first one that is on. Candidates
  *     for that automatic pick: _followable() (Connect's rules minus the _2 rule).
@@ -168,7 +172,7 @@
  *   played first, 12 each, kept HOME_TTL; config entry from config_entries/get
  *   or a player's entity registry entry). A tile plays with
  *   music_assistant.play_media (_homePlay: uri + type, replace; a recent song by
- *   name + artist) and the card follows that speaker. Rows that are empty hide.
+ *   name + artist) and the card follows that speaker while it plays (v11.23). Rows that are empty hide.
  *
  *   v11.11: on the phone the top-left button of the player is a Home button
  *   (_homeAvail; _paintTop swaps the chevron for it, ICONS.home) that opens the
@@ -189,7 +193,7 @@
  *   home screen's speaker); a player still holding the song just plays on;
  *   else Music Assistant plays it again (uri, else name + artist) or a media
  *   player gets its content id back; then _resumeTick jumps to where it was
- *   once it plays, and the card follows that player. Offered for LAST_DAYS.
+ *   once it plays, and the card follows that player while it plays (v11.23). Offered for LAST_DAYS.
  *
  * THIS BROWSER (v11.13)
  *   With Browser Mod, Connect lists "This Browser" first: the Browser Mod media
@@ -655,8 +659,9 @@
  *   localStorage "c3d-recent" (v9): Recently played, [{ src: ipod | webamp, id,
  *   title, artist, art, at }], newest first, at most 50 (blob: covers not kept).
  *   localStorage "c3d-follow" (v10): the media player picked in Connect (entity
- *   id), shared by the cassette cards in this browser. removeItem to go back to
- *   config entity / automatic.
+ *   id), shared by the cassette cards in this browser. Connect's "Automatic" row
+ *   (v11.23) or removeItem goes back to config entity / automatic. Home tiles and
+ *   Jump back in no longer write it (v11.23).
  *   Recently played entries from media players have src "entity" and id
  *   JSON [entity, content type, content id] so they can play again.
  *   Everything else comes from the card's YAML config.
@@ -742,6 +747,7 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.23) .................. _followStarted(), _unpick(), _autoRow(); el._started in _entityId(); connectTo clears it
  *   (v11.22) .................. ⋯ menu "Use card theme" (themereset, _setTheme(null)); _likeTarget caches the
  *                              favourite button per device (_likeBtn)
  *   (v11.21, CD Player) ...... CD_FINISH_KEY, CD_FINISHES, CD_CASE_HEIGHT, CD_COVER_HOLD_MS, CD_DIGITS; card _cdFinish(),
@@ -822,8 +828,9 @@
  *   - Reels never move: el._src() is the song the card follows (null: none).
  *     Its key says which source; for media players el._entityId() is the
  *     player and hass.states[id].state its state. source: always ignores players.
- *   - Following the wrong media player: localStorage c3d-follow (Connect's
- *     pick) beats config entity; removeItem('c3d-follow') clears it.
+ *   - Following the wrong media player: el._started (a speaker just started from the home screen, while it
+ *     plays) beats localStorage c3d-follow (Connect's pick), which beats config entity. Connect → Automatic, or
+ *     removeItem('c3d-follow'), clears the pick.
  *   - iPod / Webamp ignored (M3): window.__cassette3dSources.list.keys() must
  *     include ipod and webamp, else cassette-3d-m3-sources.js is not loaded.
  *   - Queue says "This player doesn't share what plays next" on a Music
@@ -1470,7 +1477,7 @@
       const follow = to || id;
       try { localStorage.setItem(FOLLOW_KEY, follow); } catch (e) { /* storage blocked: this page only */ }
       card._cancelPlaybackRequest();
-      card._picked = follow; card._auto = null; card._maq = null;
+      card._picked = follow; card._auto = null; card._maq = null; card._started = null; // v11.23: a Connect pick replaces a just-started speaker
     },
     tip: 'The card shows and controls the player you pick. Players come from your media integrations in Home Assistant; new ones show up here on their own.',
   };
@@ -2747,6 +2754,19 @@
       if (!S) return null;
       const live = (id) => !!(id && S[id] && S[id].state !== 'unavailable' && S[id].state !== 'unknown');
       if (this._picked === undefined) { try { this._picked = localStorage.getItem(FOLLOW_KEY) || null; } catch (e) { this._picked = null; } }
+      // v11.23: a speaker the card just started (home tile, Jump back in) is shown while its music starts, plays or is
+      // paused; once it stops for more than 4 s (not just the gap between songs), or never starts within 30 s, the
+      // card goes back to the Connect pick / entity / automatic.
+      const st = this._started;
+      if (st) {
+        const now = Date.now(), state = S[st.id]?.state;
+        const busy = state === 'playing' || state === 'buffering' || state === 'paused';
+        if (busy) { st.seen = true; st.idle = 0; } else if (st.seen && !st.idle) st.idle = now;
+        const starting = !st.seen && live(st.id) && now - st.at < 30000;
+        const between = st.seen && st.idle && now - st.idle < 4000;
+        if (busy || starting || between) { this._entExplicit = true; return st.id; }
+        this._started = null;
+      }
       if (live(this._picked)) { this._entExplicit = true; return this._picked; }
       if (this._config.entity) { this._entExplicit = true; return this._config.entity; }
       // The active auto-selected player is sticky. Unrelated sensor updates need no discovery.
@@ -5086,6 +5106,7 @@
           L.appendChild(r);
         });
       }
+      this._autoRow(L, true); // v11.23
       msg(got.tip || S.tip || 'Speakers come from your media integrations in Home Assistant. New ones show up here on their own.', 'tip');
       this._paintVolume();
     }
@@ -5213,7 +5234,7 @@
       const cur = safe(() => S.device(this, src));
       const got = safe(() => S.devices(this, cur)) || {}, others = got.list || [], locked = got.locked || '';
       const phone = this.hasAttribute('phone'), playing = !!(src && src.playing);
-      const sig = JSON.stringify([S.key, cur, locked, others.map((x) => x.id + x.name), phone, phone && playing]);
+      const sig = JSON.stringify([S.key, cur, locked, others.map((x) => x.id + x.name), phone, phone && playing, this._picked || '']);
       if (sig === this._csig) return;
       this._csig = sig;
       const L = E.clist;
@@ -5237,6 +5258,7 @@
           L.appendChild(r);
         });
       }
+      this._autoRow(L, false); // v11.23
       msg(got.tip || S.tip || 'Speakers come from your media integrations in Home Assistant. New ones show up here on their own.', 'tip');
       L.querySelectorAll('.row[data-target]').forEach((r) => r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._connectTo(r.dataset.target); } }));
     }
@@ -5253,8 +5275,38 @@
       return row;
     }
 
+    // v11.23: follows a speaker the card just started (home tile, Jump back in) until its music stops; kept in memory only.
+    _followStarted(id) {
+      this._started = { id, at: Date.now(), seen: false, idle: 0 };
+      this._auto = null;
+    }
+
+    // v11.23: Connect's "Automatic" row: forgets the speaker picked in Connect (localStorage c3d-follow) so the card
+    // follows the config entity, else whatever plays.
+    _unpick() {
+      this._picked = null; this._auto = null; this._started = null; this._maq = null;
+      try { localStorage.removeItem(FOLLOW_KEY); } catch (e) { /* storage blocked: this page only */ }
+      this._csig = null; this._qsig = null;
+      this._syncPlayer();
+      this._renderConnect();
+      this._toast(this._config.entity ? 'Back to this card’s player' : 'Following whatever plays');
+    }
+
+    // v11.23: adds the "Automatic" row to Connect while a speaker is picked there (phone sheet and desktop panel).
+    _autoRow(L, phone) {
+      const S = this._hass && this._hass.states;
+      if (!(this._picked && S && S[this._picked])) return;
+      const fixed = this._config.entity && S[this._config.entity];
+      const r = this._deviceRow({ name: 'Automatic', kind: 'refresh',
+        via: fixed ? 'Back to ' + niceName((fixed.attributes || {}).friendly_name || this._config.entity) : 'Follow whatever is playing' }, 'auto');
+      r.dataset.target = '__auto__'; r.setAttribute('role', 'button'); r.tabIndex = 0;
+      if (phone) r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._connectTo('__auto__'); } });
+      L.appendChild(r);
+    }
+
     // Move the queue when possible, then follow the chosen player.
     async _connectTo(id) {
+      if (id === '__auto__') { this._unpick(); return; } // v11.23
       const S = this._connectSource(this._src());
       if (!S.connectTo || this._connectPending) return;
       this._connectPending = true;
@@ -5543,7 +5595,7 @@
     // Plays the last song again from where it stopped: on its own player if it is still there (else the home
     // screen's speaker). A Music Assistant player still holding the song just resumes; otherwise Music Assistant
     // plays it again (by uri, else by name and artist), or a media player gets its content id back; then the card
-    // jumps to where it was once the song is on (_resumeTick) and follows that player.
+    // jumps to where it was once the song is on (_resumeTick) and follows that player while it plays (not saved).
     _matchesSaved(song, id) {
       const player = readEntity(this._hass, id);
       if (!player || player.title !== song.t || (song.a && player.artist !== song.a)) return false;
@@ -5577,8 +5629,7 @@
       }
       this._resumeAt = L.pos > 5 && (!L.dur || L.pos < L.dur - 8) ? { song: L, target: tg, pos: L.pos, until: Date.now() + 30000 } : null;
       if (!pending) this._homeManual = false;
-      const mine = this._entityId() === tg;
-      if (!mine) { this._picked = tg; this._auto = null; try { localStorage.setItem(FOLLOW_KEY, tg); } catch (e) { /* blocked */ } }
+      if (this._entityId() !== tg) this._followStarted(tg); // v11.23: shown while it plays, not saved
       Promise.resolve(job).then(() => setTimeout(() => this._syncPlayer(), 600), (e) => {
         if (this._playRequest !== request) return;
         if (pending && this._homePlayback === pending) this._finishHomePlayback("Couldn’t start playback. Try again.");
@@ -6699,7 +6750,7 @@
     }
 
     // Plays a tile on the home screen's speaker (Music Assistant play_media: a playlist / album / radio by its uri,
-    // a recent song by name and artist), then follows that speaker.
+    // a recent song by name and artist), then follows that speaker while it plays (not saved).
     _homePlaybackTrack(state) {
       const a = state?.attributes;
       return JSON.stringify([a?.media_content_id, a?.media_title, a?.media_artist]);
@@ -7364,9 +7415,9 @@
       Promise.resolve().then(() => this._hass.callService('music_assistant', 'play_media', { ...data, entity_id: tg }))
         .then(() => {
           if (this._playRequest !== pending.request) return;
-          // follow it, unless Connect / entity already points at this speaker (its Music Assistant copy)
+          // follow it while it plays, unless Connect / entity already points at this speaker (its Music Assistant copy)
           const S = this._hass.states, mine = [this._picked, this._config.entity].some((c) => c && S[c] && maTwin(this._hass, c) === tg);
-          if (!mine) { this._picked = tg; this._auto = null; try { localStorage.setItem(FOLLOW_KEY, tg); } catch (e) { /* blocked */ } }
+          if (!mine) this._followStarted(tg); // v11.23: not saved, so the card goes back to its usual choice afterwards
           setTimeout(() => this._syncPlayer(), 600);
         }, (err) => {
           if (this._homePlayback === pending) this._finishHomePlayback('Couldn’t start playback. Try again.');

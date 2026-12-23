@@ -144,7 +144,8 @@ cd_finish: neo_blue
 Connect lists your media players. New ones appear by themselves. It skips players that are unavailable, hidden, duplicates ending in `_2`, or TV and browser remotes that can't play music.
 
 - **Music Assistant playing**: pick a speaker and the music moves there and keeps playing. This uses Home Assistant's `music_assistant.transfer_queue` action. A Cast or DLNA speaker works too, as long as Music Assistant has its own player for it.
-- **Anything else**: picking a player switches which one the card shows and controls. Your choice is remembered in that browser.
+- **Anything else**: picking a player switches which one the card shows and controls. Your choice is remembered in that browser; pick **Automatic** in Connect to go back to following whatever plays.
+- **Starting music from the home screen** (or Jump back in) shows that speaker while it plays, then the card goes back to its usual choice.
 
 **Spotify**: play from the Spotify app to a speaker (with Music Assistant's Spotify Connect plugin, your Music Assistant speakers show up in Spotify's device list). The card follows it like any player; to move the music, use Spotify's device list, and what plays next stays in the Spotify app.
 
