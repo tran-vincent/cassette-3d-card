@@ -187,10 +187,23 @@ The card talks to your Home Assistant and to two outside sites:
 
 Everything the card remembers (theme, pins, recently played, the last song) stays in your browser.
 
+## Build from source
+
+`dist/` holds the built files that Home Assistant loads: the card and three.js, both minified, plus `.gz` copies that Home Assistant sends to browsers that accept gzip. three.js is trimmed to the parts the card uses. Don't edit `dist/` by hand.
+
+To change the card, edit `src/cassette-3d-card.js` (the readable, commented source), then with [Node.js](https://nodejs.org) installed:
+
+```sh
+npm install      # once: esbuild and three.js r149
+npm run build    # rebuilds everything in dist/
+```
+
+Commit `src/` and `dist/` together. The build script is `tools/build.mjs`; its notes at the top explain each step.
+
 ## Credits
 
 - The 3D cassette is a port of the pen **"Clear cassette tape in 3D"** by [Lucy Bichakhchyan](https://bichakhchyan.com/), used with credit. The scene code is hers, adapted to run inside a Home Assistant card.
-- [three.js](https://threejs.org) r149, MIT licence: `dist/LICENSE-three.txt`.
+- [three.js](https://threejs.org) r149 (trimmed to the parts the card uses), MIT licence: `dist/LICENSE-three.txt`.
 - [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie), [Geist](https://vercel.com/font) and [Tiny5](https://github.com/Gissio/font_tiny5), SIL Open Font License: `dist/fonts/`.
 - Lyrics from [LRCLIB](https://lrclib.net). Artist biographies and photos from [Wikipedia](https://en.wikipedia.org) (CC BY-SA; each one links to its page).
 - Controls and layout inspired by Spotify. No Spotify fonts or artwork are used; the small Spotify / Qobuz badges on home-screen covers only say where an album comes from.

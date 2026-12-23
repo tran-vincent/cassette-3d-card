@@ -1,0 +1,13 @@
+{
+  "name": "cassette-3d-card",
+  "private": true,
+  "description": "Build tools for Cassette 3D Card. Edit src/cassette-3d-card.js, then npm run build to make dist/.",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs src/cassette-3d-card.js dist --no-br"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.149.0"
+  }
+}

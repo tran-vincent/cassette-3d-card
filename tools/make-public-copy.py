@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Makes the public GitHub copy of cassette-3d-card.js from the Home Assistant (M3) copy.
+"""Makes the public GitHub copy of the card's readable source from the Home Assistant (M3) copy.
 
-Usage: python3 make-public-copy.py <live cassette-3d-card.js> <output file>
+Usage: python3 tools/make-public-copy.py <live cassette-3d-card.src.js> src/cassette-3d-card.js
+       then: npm run build   (writes the minified dist/ files from src/)
 
 The live copy keeps finishes and pictures that use other companies' names and logos (the Tower Records
 and Death Stranding 2 CD finishes, the Compact Disc Recordable logo). This script takes them out so the
 public repo has none of them. It stops with an error if anything is left, or if an expected piece is missing
 (so a change in the live file is noticed instead of copied half-done).
+It also rewrites the notes that only fit the Home Assistant copy (its file list, the
+BUILD section and its rollback backups) so they describe the repo's src/ and dist/.
 """
 import re, sys
 
@@ -61,7 +64,52 @@ sub(r'^ *<img class="cd-recordable"[^\n]*\n', '')
 sub(r'^ *<div class="cd-tower-insert"[^\n]*\n', '')
 sub(r'^ *<img class="cd-tower-brand"[^\n]*\n', '')
 
-left = re.findall(r'.*(?:tower|death_stranding|stranding|recordable\.webp|cd-recordable).*', s, re.I)
+# Replaces one exact piece of text (fails loudly when the live notes changed).
+def lit(old, new):
+    global s
+    n = s.count(old)
+    if n != 1:
+        sys.exit(f'expected 1 match, found {n}: {old[:70]!r}')
+    s = s.replace(old, new)
+
+# notes: the file list and BUILD section describe the repo instead of the live folder
+lit(""" *   Files in /config/www/cassette-3d-card/:
+ *     cassette-3d-card.src.js THIS FILE: the readable source. Edit this one, then
+ *                             rebuild (see BUILD below). Not registered as a resource.
+ *     cassette-3d-card.js     the card as browsers load it: built from this file,
+ *                             minified (never edit it by hand). Resource:
+ *                             /local/cassette-3d-card/cassette-3d-card.js?v=...
+ *     *.js.gz, *.js.br        compressed copies of the two built .js files. Home
+ *                             Assistant's web server sends these instead of the .js
+ *                             to browsers that accept them, so they are rebuilt with it.
+ *     tools/build.mjs         the build script (esbuild; see BUILD).
+""", """ *   THIS FILE is the readable source: src/cassette-3d-card.js in the GitHub repo.
+ *   It is not installed; the build (see BUILD below) makes the files in dist/.
+ *   Files in /config/www/cassette-3d-card/ (everything in the repo's dist/):
+ *     cassette-3d-card.js     the card as browsers load it: built from this file,
+ *                             minified (never edit it by hand). Resource:
+ *                             /local/cassette-3d-card/cassette-3d-card.js?v=...
+ *     *.js.gz                 gzip copies of the two built .js files. Home
+ *                             Assistant's web server sends these instead of the .js
+ *                             to browsers that accept gzip, so they are rebuilt with it.
+""")
+lit(""" *   node tools/build.mjs cassette-3d-card.src.js .   (from this folder; needs Node
+ *   and `npm install esbuild three@0.149.0` next to tools/build.mjs, or run it from
+ *   the cassette-3d-card repo clone). It writes cassette-3d-card.js, three.module.min.js
+ *   and their .gz / .br copies. Then raise the resource's ?v= so browsers fetch it.
+""", """ *   In the repo: npm install (once), then npm run build
+ *   (= node tools/build.mjs src/cassette-3d-card.js dist --no-br). It writes
+ *   dist/cassette-3d-card.js, dist/three.module.min.js and their .gz copies.
+ *   Commit dist/ with src/. After installing a new build, raise the resource's ?v=.
+""")
+lit(""" *   Rollback copies from the first build: cassette-3d-card.pre-minify-2212.js.bak
+ *   and three.module.min.pre-minify-2212.js.bak (the full three.js).
+""", "")
+lit(""" *     A stale .br / .gz copy is served in place of a newer .js.
+""", """ *     A stale .gz copy is served in place of a newer .js.
+""")
+
+left = re.findall(r'.*(?:tower|death_stranding|stranding|recordable\.webp|cd-recordable|\.bak\b|\.src\.js).*', s, re.I)
 if left:
     sys.exit('still in the file:\n' + '\n'.join(left))
 open(dst, 'w', encoding='utf-8').write(s)

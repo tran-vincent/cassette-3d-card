@@ -40,3 +40,6 @@ Thumbs.db
 
 # Note: dist/fonts/ is NOT ignored on purpose. The card loads its fonts
 # (Reenie Beanie, Geist; SIL Open Font License) from there.
+
+# Build tools (npm install); package-lock.json is committed
+node_modules/
