@@ -88,6 +88,8 @@ All options are optional and can be set in the visual editor.
 | `cd_finish` | `clear` | `black`, `white`, `neon_yellow` or `neo_blue` |
 | `artist_bio` | `true` | Short artist biographies from Wikipedia (`false` turns them off and makes no requests) |
 | `liked_songs` | `true` | A **Liked Songs** tile first on the home screen. It plays Music Assistant's *All favorited tracks* playlist, which collects the songs you favourite with ⊕ (`liked_songs_uri` picks another playlist) |
+| `browse_all` | `true` | A **Browse all** page, like Spotify's: colourful tiles for your library (Liked Songs, Recents, Playlists, Albums, Artists, Podcasts, Radio) and for genres and moods. Open it with the drawer button at the right end of the search box on a computer, or the **Search** tab on a phone. A genre tile searches Music Assistant (your library and streaming services) for matching playlists and albums, and the page's search box searches for artists, playlists, albums and songs. (Spotify's own categories aren't available through Home Assistant.) |
+| `browse_categories` | Spotify-like genres | Replaces the genre and mood tiles: a list of words (`- Jazz`), or `- { name: City Pop, query: city pop, color: "#e8115b" }` to search for something other than the tile's name or pick its colour |
 | `source` | `auto` | `auto`, `entity`, or `always` (the tape always spins, no player) |
 | `height` | `460px` | Card height outside panel views |
 | `connect_include` | none | Players to always list in Connect |

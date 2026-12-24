@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Browse all** page (`browse_all`, on by default), like Spotify's: colourful tiles for your library and for genres and moods (`browse_categories` to choose your own). Opens from the drawer button in the desktop search box or the phone's Search tab. Genre tiles and the page's search box search Music Assistant, streaming services included.
+- Home screen: a **Recents** shelf (with Show all) below Made For You / Pins; on computers the recent tiles at the top are two rows of four, and the search box sits centred in the greeting's row with a white highlight on the selected filter.
+- CD Player theme: drag the disc left or right for the next or previous song (it stays inside the window), press and hold to pause, turn it while holding to scrub.
 - New **Default** theme (`theme: default`, ⋯ → Theme → Default): a big cover above the controls, Spotify style, on phones (upright and sideways) and computers, with a soft shadow. Swipe the cover right to left for the next song on a phone (left to right for the previous one). Tap or click it to see the cover full screen; pinch with two fingers and move them around to look closer (it springs back when you let go), or on a computer click / scroll to zoom and move the mouse to look around. On a computer the cover is sized like Spotify's full-screen view, with the song title at the top left. The small cover next to the song is hidden in this theme.
 - The 3D cassette is now `theme: cassette` (⋯ → Theme → Cassette). Cards with `theme: default`, or no theme, now show the new Default theme.
 - Smaller download: the card and three.js are now minified, and three.js is trimmed to the parts the card uses. A first load goes from about 1.3 MB to about 230 KB (the `.gz` copies in `dist/` are sent to browsers that accept gzip). Nothing else changes.

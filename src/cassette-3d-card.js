@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * DEVELOPER NOTES — cassette-3d-card.js (v11.64, standalone 1.1)
+ * DEVELOPER NOTES — cassette-3d-card.js (v11.88, standalone 1.1)
  * ============================================================================
  * WHAT IT IS
  *   Custom Lovelace card (type: custom:cassette-3d-card). A port of the pen
@@ -442,9 +442,10 @@
  *     scrolls (.pgs, like the controls) so it scrolls with it natively; elsewhere in section .art-player.
  *   - (v11.34) Desktop: the song title top left (.art-title, Geist 700 16px, in line with the ⋯ button), shown
  *     and hidden with the controls like ⋯; corners 2.2% round there (Spotify's desktop cover).
- *   - The small cover in the song row is hidden (:host([art-theme]) .np-cover): the big one says the same.
- *     So in this theme the desktop album sleeve is not opened from there.
- *   - Cover (_paintArt): _artFor(src), else the saved song's cover dimmed for Jump back in. A new picture is
+ *   - The small cover in the song row is hidden on phones (:host([art-theme][phone] / [land]) .np-cover): the big
+ *     one says the same. Computers show it (v11.88 on the home screen, v11.96 on Now Playing too, like the other
+ *     themes), and it opens the album sleeve there.
+ *   - Cover (_paintArt): _artFor(src), else the saved song's cover for Jump back in (v11.92: not dimmed). A new picture is
  *     loaded off screen first (_artLoad), so the old one stays until it is ready; no picture: a note on grey.
  *   - Touch (_bindArt): swipe right to left = next song, left to right = previous; the cover follows the
  *     finger and ART_SWIPE_PX (or a quick flick) skips: it slides out and back in (_artSlide). Up / down
@@ -476,6 +477,20 @@
  *   favourited with the ⊕ (Music Assistant's "Favorite current song" button). The playlist is found once per home
  *   load by name (get_library search, _homeLoad → home.liked); liked_songs_uri sets it instead. It can be pinned
  *   like any playlist. Hidden while a filter other than All is on, or a search that does not match it.
+ *
+ * BROWSE ALL (v11.71)
+ *   browse_all (default true): a Spotify-like "Browse all" page over the home screen (view.cats in the browse pane,
+ *   .hmcats). Opened by the drawer button at the right end of the desktop search box (.hmsearch-browse) or the
+ *   phone's Search tab (_openBrowseAll). Colourful tiles (BROWSE_COLOURS) with a tilted cover in the corner:
+ *   - Your library: Liked Songs (preview on computers, plays on phones), Recents (every loaded recent item),
+ *     Playlists, Albums, Artists, Podcasts, Radio (their Show all shelves); only kinds with items.
+ *   - Genres & moods: browse_categories (strings, or { name, query, color }) or browseDefaults() (Happy Holidays
+ *     from Nov 15 to Dec 31). A tile runs music_assistant.search for its query (playlists and albums, library and
+ *     streaming services: _browseSearch) and shows the results (view.search: _openBrowseSearch, _loadBrowseSearch).
+ *     Each tile's cover is the first matching playlist, looked up once a week per query (c3d-browse-covers,
+ *     _loadBrowseCovers). Home Assistant does not pass on Spotify's own categories, so these come from search.
+ *   - The page's search box: Enter searches Music Assistant for artists, playlists, albums and songs.
+ *   Back goes from a tile's page to Browse all (view.parent, the tile gets focus), then to the home screen.
  *
  * DESKTOP PAGE (v11.58)
  *   Desktop, Default theme, player view, artist_bio on: host attribute "dpage" (_arrange, _dpageOk). The phone's
@@ -751,6 +766,10 @@
  *   image, … }] in the order pinned.
  *   localStorage "c3d-home-featured-playlists" (older): read once, moved into
  *   c3d-home-pins and removed.
+ *   localStorage "c3d-browse-covers" (v11.71): { query (lower case): { image, at } }, the Browse all genre tile
+ *   covers, refreshed after BROWSE_COVER_DAYS.
+ *   localStorage "c3d-home-played" (v11.66): home items played from this card, newest first, up to
+ *   HOME_PLAYED_MAX: [{ uri, kind, name, image, sub, coverProvider, at }] (the Recents shelf leads with them).
  *   localStorage "c3d-home-panel-collapsed" (v11.21): "true" when the desktop pins
  *   panel is folded.
  *   localStorage "c3d-tn-finish" (v11.16): black | silver | oak (turntable finish).
@@ -797,6 +816,10 @@
  *   artist_bio: true         # v11.21: artist biographies from Wikipedia (see ARTIST BIO)
  *   liked_songs: true        # v11.55: a Liked Songs tile first on the home screen (see LIKED SONGS)
  *   liked_songs_uri: library://playlist/1   # v11.55: optional; the playlist it plays (found by name when left out)
+ *   browse_all: true         # v11.71: the Browse all page (see BROWSE ALL)
+ *   browse_categories:       # v11.71: optional; replaces the genre and mood tiles
+ *     - Jazz
+ *     - { name: City Pop, query: city pop, color: "#e8115b" }
  *
  * PORT CHANGES (everything else is the original pen)
  *   - three.js comes from a local ES module instead of the jsDelivr script tag.
@@ -849,6 +872,119 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.101) ................. A song started on a player that was off (this browser's player after a page refresh)
+ *                              is asked for once more if the player is still idle 2 s later: Browser Mod drops
+ *                              the first one ~20 ms after starting it (_retryStalledStart; tiles and Jump back in)
+ *   (v11.100) ................. Queue / Connect open on Now Playing (computers): the cover keeps its size (Spotify's
+ *                              65% of the height; the frame's side flag in _arrange / _placeArt), it only shrinks
+ *                              when the space beside the panels is narrower than that
+ *   (v11.99) .................. Queue / Connect open on Now Playing (computers): the one-line lyrics stay, centred
+ *                              under the cover in the space left of the panel (_lyricTick's side views; .lyr right)
+ *   (v11.98) .................. Your Library open on Now Playing (computers): the lyric line (.lyr) starts after the
+ *                              panel, so it stays centred under the cover as it moves right
+ *   (v11.97) .................. Your Library can be shown in full screen too (computers): the library button in the
+ *                              bar opens / closes it there like on the normal Now Playing screen (_placeLibDock)
+ *   (v11.96) .................. Default theme on computers: the small cover is back in the player bar on Now Playing,
+ *                              as in the other themes (phones still hide it)
+ *   (v11.95) .................. Computers always show the volume bar left of full screen, as on Spotify: greyed out
+ *                              (.vol.off, the last level: _volLast) while the player cannot change it (off for Jump
+ *                              back in, or no volume control); phones still hide it (_paintVolume)
+ *   (v11.94) .................. The home screen's background stays #121212, the panels' grey (_setHomeTint returns at
+ *                              once: HOME_TINT_ON = false). Now Playing in the Default theme has the other themes'
+ *                              player bar again (v11.91's Spotify bar there is removed); the home screen keeps it
+ *   (v11.93) .................. Desktop home: the search field is Spotify's #1f1f1f (#2a2a2a on hover). _paintHome
+ *                              runs _arrange again when desktop-home-controls changes, so --c3d-ctl-h is the 88px bar
+ *                              (after a theme switch the panels stopped 100px above it)
+ *   (v11.92) .................. Jump back in: the last song's cover, title and artist are no longer dimmed (.art-box.dim,
+ *                              .np.ghost keep their classes but show at full brightness), as on Spotify
+ *   (v11.91) .................. Now Playing (Default theme, computers): the same Spotify player bar as the home screen
+ *                              (black, 88px). Opening a page with a click no longer moves focus to ‹ (no focus ring);
+ *                              from the keyboard it still does (_recentPointer, pointerdown time in _pointerAt)
+ *   (v11.90) .................. Desktop home: the player bar sized like Spotify's (72px tall, 8px above and below; 56px
+ *                              cover, 14px title / 12px artist and status lines, 32px buttons with 16px icons, a 32px
+ *                              play button, 11px times, a 93px volume bar; the middle is 40% wide, up to 722px).
+ *                              The home screen's scrolling area is its own layer (.hmscroll z-index 0), so tile
+ *                              buttons (pins, ticks) stay under the greeting, pills and their backing
+ *   (v11.89) .................. Desktop home: the greeting and pills fade in a backing as the tiles scroll under them,
+ *                              as on Spotify (.hmain::after, the panel's top colour; --c3d-hm-fade from .hmscroll's
+ *                              scroll position, 0 at the top to 1 after 120px; _paintHomeFade). A ResizeObserver on
+ *                              .hmfixed runs _placeSheets again when the pills wrap (Queue / Connect open)
+ *   (v11.88) .................. Default theme: the small cover in the player bar shows on the home screen (no big cover
+ *                              there), as on Spotify; it stays hidden on the Now Playing screen
+ *   (v11.87) .................. Desktop home: ‹ › sit where Spotify has them (58px from the card's left, over the library
+ *                              column: --c3d-nav-left); the tiles scroll up under the greeting and pills, which are
+ *                              see-through (.hmscroll reaches up to the panel's top: --c3d-hm-over)
+ *   (v11.86) .................. Desktop home laid out like Spotify's: a black page with the top bar, then three #121212
+ *                              panels side by side with 8px gaps, all from just under the bar to the player bar (black):
+ *                              Your Library, the main panel (.hmain::before, with the cover-colour tint) and Queue /
+ *                              Connect, which now push the main panel narrower. Sheets are solid #121212 everywhere on
+ *                              computers (Now Playing too). --c3d-sheet-top / --c3d-main-top from _placeSheets.
+ *   (v11.85) .................. Desktop home: Your Library, Queue and Connect run down to the black player bar
+ *                              (_placeSheets measures --c3d-sheet-top; the panel gets a top margin)
+ *   (v11.84) .................. Your Library is see-through like the Queue / Connect sheets everywhere: the home screen's
+ *                              panel too (rgba(18,18,18,.78) + blur), and its chips and search field are light washes
+ *   (v11.83) .................. Your Library on the Now Playing screen is a sheet inside the card like Queue and Connect
+ *                              (.libsheet, host attribute "libsheet", --c3d-lw): it slides in on the left, the cover
+ *                              and title move right (_arrange's frame, _placeArt via _libW), the player bar stays
+ *                              full width. The library button in the bar shows / hides it (c3d-lib-open, open by
+ *                              default). On the home screen the panel stays in the home screen. Replaces v11.82's
+ *                              .libdock beside the card.
+ *   (v11.82) .................. Your Library stays on the left on computers, on the Now Playing screen too (.libdock beside
+ *                              ha-card, host attribute "libdock": _placeLibDock; option library_panel), except in full
+ *                              screen and under 1000px; a name there opens its preview on the home screen. The home
+ *                              screen's top colour comes from the song's own cover first (same-site, always readable),
+ *                              then the first top-grid cover (_setHomeTint tries each in turn).
+ *   (v11.81) .................. Desktop side panel = Spotify's "Your Library": the library icon + title (folds it to a
+ *                              column of covers), chips per kind (✕ clears), a search field and Recents / Alphabetical,
+ *                              then Liked Songs, your pins (green pin) and everything played, as rows with the cover
+ *                              (plays it), name, kind / artists (opens its preview) and a pin button (_drawHomePins,
+ *                              _libraryItems, _homeLib). The device button left it (Connect is in the player bar).
+ *   (v11.80) .................. Desktop home: the top of the page takes a dark shade of the last played song's cover
+ *                              colour (dominantFrom x HOME_TINT), and of a top-grid tile while the mouse is over it,
+ *                              as on Spotify (--hm-tint, _setHomeTint); pages over it stay plain. ‹ › have no circle.
+ *   (v11.79) .................. Desktop top bar like Spotify's, on the home screen and every page over it: ‹ › (back and
+ *                              forward through the pages: _browseFwd, _forwardHomeBrowse, _paintDesktopNav), a round
+ *                              Home button (filled white on the home screen) beside the search box, whose drawer button
+ *                              is filled white on Browse all. The greeting moves under the bar; Enter in the search box
+ *                              searches Music Assistant; typing on a page goes back to the home screen's live filter.
+ *                              The pages lose their own back button and Browse all its own search box. ⋯ only shows on
+ *                              the Now Playing screen.
+ *   (v11.78) .................. Desktop Browse all: the top row (back button, search box) stays put while the tiles scroll
+ *   (v11.77) .................. Desktop Browse all: one grid under a "Browse all" heading (your library, then genres)
+ *   (v11.76) .................. Browse all tile names break only between words, so "Releases" or "Classical" stay
+ *                              whole; they wrap before the cover (a single long word may run over it)
+ *   (v11.75) .................. Desktop Browse all / genre pages like Spotify's: a round back button; Browse all's tiles
+ *                              four across in a centred column under a pill search box; a genre page has a coloured
+ *                              band with a huge title, then one row of covers per kind (name, kind or artists, pin;
+ *                              a cover opens its preview) with a plain Show all; Show all is a plain grid of covers.
+ *   (v11.74) .................. Phone genre page rows get Show all (a page of up to 48 of that kind: view.flat); the home
+ *                              screen's bottom bar: Home is always Home (back to the home screen), and the four
+ *                              buttons are grey, white with a filled icon when on (homeOn, searchOn, queueOn, connectOn)
+ *   (v11.73) .................. Browse all's search box gets a random prompt (HOME_SEARCH_PROMPTS); phone genre page:
+ *                              colour from the very top, title and rows closer together as on Spotify, covers in a
+ *                              row line up, and each has the home tiles' pin button (+)
+ *   (v11.72) .................. Phone Browse all matches Spotify's Search tab: "Search" with your initial, a white search
+ *                              box, short tiles (no heading over your library, "Browse all" over the genres); a genre
+ *                              page has its tile's colour fading down, a big title, and rows of covers per kind
+ *                              (_drawBrowseSections). Home / Now Playing closes it; Search is lit while it is open.
+ *   (v11.71) .................. BROWSE ALL page (see BROWSE ALL): browse_all / browse_categories options, the drawer
+ *                              button in the desktop search box, the phone's Search tab opens it
+ *   (v11.70) .................. Desktop home: the search box is centred in the greeting's row (it narrows to 180px
+ *                              and the greeting gets "…" when the row is short); the selected filter pill is white
+ *   (v11.69) .................. Recents shelf gets Show all: every loaded recent item in the same order
+ *                              (view.recents: a fixed list like Made For You, pins not moved to the front)
+ *   (v11.68) .................. Desktop home: the search box sits in the greeting's row (_placeHomeSearch moves
+ *                              .hmsearch-wrap into .hmh; on the phone it goes back into .hmsearch-area)
+ *   (v11.67) .................. Desktop home: the recent tiles above the shelves are 2 rows of 4 (8 tiles, Liked Songs
+ *                              included; 2 columns when the home is under 760px wide); search box and Jump back in
+ *                              span two of those columns
+ *   (v11.66) .................. Home: "Recents" shelf below Made For You / Pins (All filter only): playlists, albums,
+ *                              artists, radio and podcasts played from this card's home (c3d-home-played, newest
+ *                              first), then Music Assistant's last played of each kind taken in turns
+ *                              (_homeRecentsItems, _noteHomePlayed). Home Assistant does not pass on Music
+ *                              Assistant's own mixed Recently played list, so the order across kinds is a best guess.
+ *   (v11.65) .................. Desktop home: the recent tiles grid shows two rows at most (fixed 64px rows,
+ *                              clipped), up to 16 tiles so wide windows still fill both rows
  *   (v11.64) .................. CD swipe: any first movement over 4 px cancels the hold (a slow swipe had become a
  *                              pause + scrub); a drag iOS cancels still skips by its last distance; quicker slide
  *   (v11.63) .................. CD swipe is easier: a fifth of the window or a short flick skips; diagonal drags count
@@ -927,7 +1063,7 @@
  *   (v11.21, home) ........... HOME_PINS_KEY, LEGACY_HOME_FEATURED_KEY, HOME_PANEL_KEY, HOME_PIN_KINDS,
  *                              HOME_SHELF_LIMIT, HOME_BROWSE_LIMIT, PHONE_GRID_SHELVES, HOME_SEARCH_PROMPTS; card
  *                              _homePins(), _homePinButton(), _pinnedHomeItems(), _toggleHomePin(), _drawHomePins(),
- *                              _madeForYouItems(), _homeShelfItem(), _homeCoverProvider(), _paintHomeArtwork(),
+ *                              _madeForYouItems(), _homeRecentsItems() + _noteHomePlayed() (v11.66), _homeShelfItem(), _homeCoverProvider(), _paintHomeArtwork(),
  *                              _canPreviewHomeItem(), _homePlayButton(), _updateHomePlayLabels(), _desktopHomeKey(),
  *                              _showHomeBrowse(), _closeHomeBrowse(), _backHomeBrowse(), _openHomeShelf(),
  *                              _resetHomeShelf(), _homeBrowseRequest(), _paintPhoneHomeGridPager(),
@@ -1101,8 +1237,8 @@
  *   - A speaker missing from Connect: el._speakers() is the list; check the
  *     player is available, supports play_media, has no _2 ending and is not
  *     hidden in HA, or add it with connect_include. Wrong one shown: connect_exclude.
- *   - No volume bar: el._volInfo(el._src()) says why (can: false on iPhone /
- *     iPad, or a speaker without volume control).
+ *   - No volume bar (phones) / a greyed-out one (computers): el._volInfo(el._src()) says why (can: false on
+ *     iPhone / iPad, a player that is off, or a speaker without volume control).
  *   - Use a ?v= value never used before (e.g. today's date): HA lets browsers
  *     cache /local files for 31 days, so a reused number can bring back an old copy.
  *   - Console: document.querySelector('home-assistant') ... find the
@@ -1132,6 +1268,8 @@
     controls: 'auto',
     lyrics: true,
     artist_bio: true,
+    library_panel: true,       // v11.82: Your Library on the left on computers, also on the Now Playing screen
+    browse_all: true,          // v11.71: the Browse all page (drawer button in the desktop search box, phone Search tab)
     liked_songs: true,         // v11.55: a Liked Songs tile (Music Assistant's "All favorited tracks") first on the home screen
     extra_buttons: true,
     page_fullscreen: true,
@@ -1166,6 +1304,23 @@
   const HOME_PANEL_KEY = 'c3d-home-panel-collapsed';
   const HOME_PIN_KINDS = ['artist', 'playlist', 'album', 'podcast', 'radio'];
   const HOME_SHELF_LIMIT = 12;
+  const HOME_PLAYED_KEY = 'c3d-home-played'; // v11.66: localStorage, home items played from this card (Recents)
+  const HOME_PLAYED_MAX = 30;                // v11.66: how many of them are kept
+  const HOME_TINT_ON = false;               // v11.94: the home screen's colour from the covers (v11.80) is off: flat #121212
+  const HOME_TINT = 0.24;                    // v11.80: the desktop home's top colour: the cover's main colour x this
+  const HOME_RECENTS_MAX = 20;               // v11.66: tiles on the Recents shelf
+  const BROWSE_COVERS_KEY = 'c3d-browse-covers'; // v11.71: localStorage, the genre tiles' covers
+  const BROWSE_COVER_DAYS = 7;                   // v11.71: how long a genre tile's cover is kept
+  // v11.71: Browse all tile colours, in turn (Spotify-like)
+  const BROWSE_COLOURS = ['#dc148c', '#006450', '#1e3264', '#8400e7', '#e8115b', '#477d95', '#ba5d07', '#8d67ab',
+    '#e13300', '#27856a', '#0d73ec', '#af2896', '#148a08', '#503750', '#bc5900', '#7358ff', '#8c1932', '#509bf5'];
+  // v11.71: the default genre and mood tiles (Happy Holidays from Nov 15 to Dec 31)
+  const browseDefaults = () => {
+    const now = new Date(), holidays = now.getMonth() === 11 || (now.getMonth() === 10 && now.getDate() >= 15);
+    return [{ name: 'New Releases', query: 'New Music Friday' }, ...(holidays ? [{ name: 'Happy Holidays', query: 'Christmas' }] : []),
+      'Pop', 'Hip-Hop', 'Rock', 'Indie', 'R&B', 'Jazz', 'Classical', 'Country', 'Latin', 'K-Pop', 'Chill', 'Focus',
+      'Workout', 'Sleep', 'Party', 'Love'];
+  };
   const HOME_BROWSE_LIMIT = 24;
   const PHONE_GRID_SHELVES = { album: 'albums', artist: 'artists', podcast: 'podcasts', radio: 'radio' };
   const HOME_SEARCH_PROMPTS = [
@@ -1264,6 +1419,11 @@
     // an upright microphone (capsule, yoke, stand) in the same 2 px line as the other icons
     info: '<path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 6h2v7h-2zm0-3h2v2h-2z"/>',
     play: '<path d="M8 4v16l13-8z"/>',
+    // v11.74: the home screen's bottom bar, filled when on (Spotify style)
+    homeOn: '<path d="M12 3.2 3 10.4V21h6.5v-6h5v6H21V10.4z"/>',
+    searchOn: '<path d="M10 2.5a7.5 7.5 0 0 1 5.9 12.1l5.3 5.3-1.9 1.9-5.3-5.3A7.5 7.5 0 1 1 10 2.5zm0 3a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/>',
+    queueOn: '<path d="M3.5 4.5h17v3h-17zM3.5 10.5h17v3h-17zM3.5 16.5h11v3h-11zM16.6 14.9v6.4a.6.6 0 0 0 .94.5l4.6-3.2a.6.6 0 0 0 0-1l-4.6-3.2a.6.6 0 0 0-.94.5z"/>',
+    connectOn: '<path fill-rule="evenodd" d="M4 4h9a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm4.5 3.2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm0 3.3a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2zM16 6h4a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-4z"/>',
     search: '<path d="M10 3a7 7 0 1 0 4.9 12l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/>',
     mic: '<path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v5a1 1 0 0 0 2 0V6a1 1 0 0 0-1-1zM5 11h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.93V20h3v2H8v-2h3v-2.07A7 7 0 0 1 5 11z"/>',
     queue: '<path d="M4 5h16v2H4zM4 11h16v2H4zM4 17h10v2H4zM17 15.5v5.4a.5.5 0 0 0 .78.42l3.9-2.7a.5.5 0 0 0 0-.84l-3.9-2.7a.5.5 0 0 0-.78.42z"/>',
@@ -1296,6 +1456,12 @@
     tv: '<path d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6zm4 13h8v2H8z"/>',
     browser: '<path d="M5 5h14a1 1 0 0 1 1 1v9H4V6a1 1 0 0 1 1-1zm1 2v6h12V7zM2 17h20v2H2z"/>',
     // v11 phone layout: chevron down (close), three dots (more), Wi-Fi and AirPlay (how a device connects), check
+    // v11.71: Browse all (a drawer, as in Spotify's search box)
+    // v11.79: Browse all open (filled), and the round arrows of the desktop top bar
+    // v11.81: Your Library (Spotify's books on a shelf)
+    library: '<path d="M3 3h2v18H3zM8.5 3h2v18h-2zM13.6 3.7l1.9-.6 5.6 17.5-1.9.6z"/>',
+    browseOn: '<path fill-rule="evenodd" d="M4 3h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm.5 8h15v9a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1zM9 12.5v2h6v-2z"/>',
+    browse: '<path d="M4 3h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-.5v10a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1V10H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm1.5 7v9h13v-9h-13zM5 5v3h14V5H5zm4 7.5h6v2H9v-2z"/>',
     chevDown: '<path d="M4.3 8.3a1 1 0 0 1 1.4 0L12 14.6l6.3-6.3a1 1 0 1 1 1.4 1.4l-7 7a1 1 0 0 1-1.4 0l-7-7a1 1 0 0 1 0-1.4z"/>',
     more: '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>',
     wifi: '<path d="M12 18.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 14a6 6 0 0 1 4.24 1.76l-1.42 1.42a4 4 0 0 0-5.64 0l-1.42-1.42A6 6 0 0 1 12 14zm0-4a10 10 0 0 1 7.07 2.93l-1.41 1.41a8 8 0 0 0-11.32 0l-1.41-1.41A10 10 0 0 1 12 10zm0-4a14 14 0 0 1 9.9 4.1l-1.42 1.41a12 12 0 0 0-16.96 0L2.1 10.1A14 14 0 0 1 12 6z"/>',
@@ -3572,7 +3738,9 @@
       if (this._view === 'lyrics' && this.hasAttribute('phone') && !this._fs) this._paintOne(i);
       if (this.hasAttribute('lyf')) this._tickLyf(i);
       if (this.hasAttribute('pgdown')) this._tickPgLyr(i); // v11.7
-      if (this._view !== 'cassette' || !L || !p || !C) { this._setLyric(''); return; }
+      // v11.99: computers keep the one line while Queue / Connect is open (it sits under the cover beside the panel)
+      const side = (this._view === 'queue' || this._view === 'connect') && !['phone', 'land', 'narrow', 'deck', 'home'].some((a) => this.hasAttribute(a));
+      if ((this._view !== 'cassette' && !side) || !L || !p || !C) { this._setLyric(''); return; }
       if (L.status === 'instrumental') { this._setLyric('♪ Instrumental'); return; }
       if (L.status !== 'synced' || p.pos == null) { this._setLyric(''); return; }
       const t = i >= 0 ? String(L.lines[i].text || '').trim() : '';
@@ -4059,18 +4227,18 @@
           } else this._setView(this._view === 'lyrics' ? 'cassette' : 'lyrics');
           return;
         }
-        if (this._src()?.hasTrack) {
-          this._setView('cassette');
-          this._homeLeave();
-        } else {
-          this._setView('cassette');
-          this._els.home.querySelector('.hmscroll').scrollTop = 0;
-        }
+        // v11.74: Home only goes to the home screen (out of Browse all or a shelf, back to the top); the mini player opens the song
+        if (this._homeBrowse) { this._closeHomeBrowse(); this._homeDraw(); }
+        this._setView('cassette');
+        this._els.home.querySelector('.hmscroll').scrollTop = 0;
+        this._paintHomeNav();
       });
       tap(E.qbtn, () => {
         if (!this._phoneHome()) return this._setView(this._view === 'queue' ? 'cassette' : 'queue');
         this._setView('cassette');
-        this._els.home.querySelector('.hmsearch').focus();
+        // v11.71: Search opens Browse all, like Spotify's Search tab
+        if (this._config.browse_all !== false) this._openBrowseAll(E.qbtn);
+        else this._els.home.querySelector('.hmsearch').focus();
       });
       tap(E.cbtn, () => {
         const view = this._phoneHome() ? 'queue' : 'connect';
@@ -4377,11 +4545,21 @@
     _paintVolume(src, level) {
       if (src === undefined) src = this._src();
       const E = this._els, V = this._volInfo(src);
-      E.vol.hidden = !V.can;
+      // v11.95: computers always show the volume bar, as on Spotify: greyed out (.off, last level) while the player
+      // cannot change it (switched off for Jump back in, or a speaker without volume control); phones still hide it
+      const desk = !this.hasAttribute('phone') && !this.hasAttribute('land') && !this.hasAttribute('deck');
+      E.vol.hidden = !V.can && !desk;
+      E.vol.classList.toggle('off', !V.can);
+      E.vbtn.disabled = !V.can;
+      E.vbar.setAttribute('aria-disabled', String(!V.can));
       if (E.pct) E.pct.hidden = !V.can;
       if (E.dkVol) E.dkVol.hidden = !V.can; // v11.5: the deck's volume (sideways)
-      if (!V.can) return;
+      if (!V.can) {
+        if (desk) E.vbar.style.setProperty('--f', (this._volLast ?? 0).toFixed(3));
+        return;
+      }
       const v = level != null ? level : this._volDrag != null ? this._volDrag : V.level;
+      this._volLast = Math.max(0, Math.min(1, v)); // v11.95: shown greyed out while the player cannot change it
       if (level != null && this.hasAttribute('cd-player') && !this.hasAttribute('home')) {
         clearTimeout(this._cdVolumeTimer);
         this._cdVolumeTimer = setTimeout(() => {
@@ -4612,6 +4790,7 @@
       const phone = narrow && h > w * 1.1 && this._config.phone_layout !== false;
       const phoneChanged = phone !== this.hasAttribute('phone');
       if (phoneChanged) this._setPhone(phone);
+      this._placeHomeSearch(phone); // v11.68: also on the first layout, which may not change phone
       if (!phone) {
         this._setPhoneFsLyricsExpanded(false);
         this._setPhoneQueueExpanded(false);
@@ -4640,6 +4819,7 @@
       const qw = Math.round(Math.min(380, Math.max(300, w * 0.3)));
       this.style.setProperty('--c3d-qw', qw + 'px');
       this.style.setProperty('--c3d-ctl-h', ctlH + 'px');
+      const libW = this._placeLibDock(w, phone, land, deck, narrow); // v11.83: Your Library sheet on the left (0 when hidden)
       let f = null;
       if (deck) f = this._deckFrame(w, h);
       else if (phone) f = this._phoneFrame(w, h);
@@ -4650,8 +4830,10 @@
         const lyrH = this._config.lyrics === false ? 0 : this._els.lyr.offsetHeight || 0;
         const reserved = ctlH ? Math.max(0, ctlH - 32) + lyrH + 12 : lyrH + 12;
         f = { x: 0, y: 0, w: 1, h: Math.max(0.35, (h - reserved) / h), m: 0.62 };
-      } else if (!narrow && (this._view === 'queue' || this._view === 'connect')) f = { x: 0, y: 0, w: (w - qw - 12) / w, h: 1 };
+      } else if (!narrow && (this._view === 'queue' || this._view === 'connect')) f = { x: 0, y: 0, w: (w - qw - 12) / w, h: 1, side: true }; // v11.100: side = same cover size
       else if (!narrow && this._view === 'lyrics') f = { x: 0, y: 0, w: 0.38, h: Math.max(0.4, (h - ctlH * 0.7) / h) };
+      // v11.83: the open library sheet takes the left of the frame (lib: still the desktop's full-size cover)
+      if (libW) f = f ? { ...f, x: f.x + libW / w, w: f.w - libW / w } : { x: libW / w, y: 0, w: 1 - libW / w, h: 1, lib: true };
       // v11.16: the Turntable theme takes the cassette's place (same frame), and the cassette hides
       const show = (phone || land || !(narrow && this._view === 'lyrics')) && !this.hasAttribute('home'); // v11.9: none under the home screen
       const tn = theme === 'turntable';
@@ -4693,6 +4875,7 @@
       }
       if (cdChanged || tnChanged || artChanged || scrollChanged || (phoneChanged && this._view === 'queue')) this._run();
       else if (this._tapeRunning || this._tapeVisible) this._runTape();
+      requestAnimationFrame(() => this._placeSheets()); // v11.85
     }
 
     // Phone queue sheet: full height (on) or partly open (off).
@@ -5067,6 +5250,17 @@
     // Whether the phone layout keeps its controls up (it does, except in full screen, where they fade as elsewhere).
     // v11.38: the Default (cover art) theme keeps them up in upright full screen too
     _phoneFixed() { return (this.hasAttribute('land') || (this.hasAttribute('phone') && (!this._fs || this.hasAttribute('art-theme')))) && this._ctlMode() !== 'off'; }
+
+    // v11.68: The home search box: in the greeting's row on computers, in the search row (after Refresh) on the phone.
+    _placeHomeSearch(phone) {
+      const E = this._els, wrap = E.home.querySelector('.hmsearch-wrap');
+      const target = phone ? E.home.querySelector('.hmsearch-area') : E.home.querySelector('.hmh');
+      wrap.querySelector('.hmsearch-browse').hidden = this._config.browse_all === false; // v11.71
+      this._paintDesktopNav(); // v11.79: the top bar's buttons from the first layout on
+      if (wrap.parentNode === target) return;
+      if (phone) target.appendChild(wrap);
+      else target.querySelector('.hmg').after(wrap);
+    }
 
     // Switches the phone layout on or off: the volume moves into the Connect sheet (and back), the panels redraw.
     _setPhone(on) {
@@ -6017,7 +6211,9 @@
       if (same) job = this._hass.callService('media_player', 'media_play', { entity_id: tg });
       else if (isMA(h, tg)) {
         const d = L.uri ? { media_id: L.uri, media_type: 'track', enqueue: 'play' } : { media_id: L.t, media_type: 'track', enqueue: 'play', ...(L.a ? { artist: L.a } : {}) };
-        job = this._hass.callService('music_assistant', 'play_media', { ...d, entity_id: tg });
+        const send = () => this._hass.callService('music_assistant', 'play_media', { ...d, entity_id: tg });
+        job = send();
+        if (st.state === 'off') Promise.resolve(job).then(() => this._retryStalledStart(tg, request, send), () => {}); // v11.101
       } else if (L.cid) job = this._hass.callService('media_player', 'play_media', { entity_id: tg, media_content_id: L.cid, media_content_type: L.ctype || 'music' });
       else {
         if (pending) this._finishHomePlayback("Couldn’t start playback.");
@@ -6192,6 +6388,78 @@
         !!(h && h.config && (h.config.components || []).indexOf('music_assistant') >= 0);
     }
 
+    // v11.82: The Your Library panel, wherever it is (in the home screen, or in the Now Playing sheet .libsheet).
+    _libPanel() {
+      return this._els.hmPanel || (this._els.hmPanel = this.shadowRoot.querySelector('.hmpanel'));
+    }
+
+    // v11.85: Desktop home: the sheets (Your Library, Queue, Connect) start at the filter pills' row (or the open page's
+    // top) and end at the player bar; measures --c3d-sheet-top and gives the panel the top margin that lines it up.
+    _placeSheets() {
+      const E = this._els, panel = this._libPanel();
+      const home = this.hasAttribute('home') && !this.hasAttribute('phone') && !this.hasAttribute('land');
+      if (!home || panel?.parentNode !== E.home) {
+        this.style.removeProperty('--c3d-sheet-top');
+        if (panel) panel.style.marginTop = '';
+        return;
+      }
+      // v11.86: the panels start 8px under the top bar's row (‹ › Home search), as on Spotify
+      const bar = E.home.querySelector('.hmnav'), main = E.home.querySelector('.hmain');
+      if (!bar || !bar.offsetHeight || !main) return;
+      const card = E.card.getBoundingClientRect();
+      const top = Math.round(bar.getBoundingClientRect().bottom + 8 - card.top);
+      this.style.setProperty('--c3d-sheet-top', top + 'px');
+      this.style.setProperty('--c3d-main-top', Math.round(top + card.top - main.getBoundingClientRect().top) + 'px');
+      // v11.87: ‹ › 58px from the card's left (Spotify's place, over the library); the tiles reach up under the
+      // greeting and pills to the panel's top
+      const head = E.home.querySelector('.hmh').getBoundingClientRect();
+      this.style.setProperty('--c3d-nav-left', Math.round(58 - (head.left - card.left)) + 'px');
+      const fixed = E.home.querySelector('.hmfixed');
+      const over = this._homeBrowse ? 0 : Math.max(0, Math.round(fixed.getBoundingClientRect().bottom - card.top - top));
+      this.style.setProperty('--c3d-hm-over', over + 'px');
+      const now = parseFloat(panel.style.marginTop) || 0;
+      const natural = panel.getBoundingClientRect().top - now - card.top;
+      const gap = Math.max(0, Math.round(top - natural));
+      if (now !== gap) panel.style.marginTop = gap + 'px';
+    }
+
+    // v11.83: Your Library on the Now Playing screen (computers): a sheet on the left like Queue / Connect. Moves the panel
+    // into .libsheet when it shows, back into the home screen otherwise; returns the width it takes (with its gap) or 0.
+    _placeLibDock(w, phone, land, deck, narrow) {
+      const E = this._els, sheet = E.libSheet || (E.libSheet = this.shadowRoot.querySelector('.libsheet'));
+      const panel = this._libPanel();
+      if (!sheet || !panel) return 0;
+      if (this._libOpen === undefined) {
+        try { this._libOpen = localStorage.getItem('c3d-lib-open') !== 'false'; } catch (e) { this._libOpen = true; }
+      }
+      const on = this._config.library_panel !== false && this._config.home !== false && !phone && !land && !deck && !narrow &&
+        !this.hasAttribute('home') && this._libOpen && !!this._hass?.config?.components?.includes('music_assistant'); // v11.97: full screen too
+      this.toggleAttribute('libsheet', on);
+      E.lbtn?.classList.toggle('on', !!this._libOpen);
+      E.lbtn?.setAttribute('aria-pressed', String(!!this._libOpen));
+      if (on && panel.parentNode !== sheet) sheet.appendChild(panel);
+      if (!on && panel.parentNode !== E.home) E.home.prepend(panel);
+      const lw = on ? (panel.classList.contains('collapsed') ? 72 : Math.round(Math.min(340, Math.max(260, w * 0.24)))) : 0;
+      this.style.setProperty('--c3d-lw', lw + 'px');
+      this._libW = on ? lw + 12 : 0;
+      return this._libW;
+    }
+
+    // v11.91: true when the last press / click came less than a second ago (not the keyboard)
+    _recentPointer() {
+      return performance.now() - (this._pointerAt || -1e9) < 1000;
+    }
+
+    // v11.89: fades in the backing behind the greeting and pills as the tiles scroll under them (Spotify's sticky header)
+    _paintHomeFade() {
+      const scroll = this._els.home?.querySelector('.hmscroll');
+      if (!scroll) return;
+      const fade = Math.min(1, Math.max(0, scroll.scrollTop / 120));
+      if (fade === this._homeFade) return;
+      this._homeFade = fade;
+      this._els.home.style.setProperty('--c3d-hm-fade', fade.toFixed(3));
+    }
+
     // Wires the home screen: the speaker button opens Connect; a tile plays its song, playlist or album.
     _bindHome() {
       const E = this._els;
@@ -6210,9 +6478,20 @@
         else this._loadHomeShelf(view);
       });
       const browseSearch = browser.querySelector('.hmbsearch');
+      // v11.71: in Browse all, Enter searches Music Assistant
+      browseSearch.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || !this._homeBrowse?.cats || !browseSearch.value.trim()) return;
+        e.preventDefault();
+        this._openBrowseSearch(browseSearch.value.trim(), browseSearch.value.trim(), browseSearch);
+      });
+      E.home.querySelector('.hmsearch-browse').addEventListener('click', (e) => this._openBrowseAll(e.currentTarget));
+      E.home.querySelector('.hmscroll').addEventListener('scroll', () => this._paintHomeFade(), { passive: true }); // v11.89
+      this.shadowRoot.addEventListener('pointerdown', () => { this._pointerAt = performance.now(); }, true); // v11.91: _recentPointer
+      // v11.89: the greeting / pills can wrap to more lines when Queue / Connect narrow the panel: measure again
+      if (window.ResizeObserver) new ResizeObserver(() => this._placeSheets()).observe(E.home.querySelector('.hmfixed'));
       browseSearch.addEventListener('input', () => {
         const view = this._homeBrowse;
-        if (!view || view.item) return;
+        if (!view || view.item || view.cats || view.search) return;
         view.query = browseSearch.value.trim();
         this._resetHomeShelf(view, 250);
       });
@@ -6223,6 +6502,19 @@
         this._resetHomeShelf(view);
       });
       E.home.querySelector('.hmgrid-more').addEventListener('click', () => this._loadPhoneHomeGrid());
+      // v11.80: computers: the page top takes the colour of the top-grid tile under the mouse
+      const topGrid = E.home.querySelector('.hmrecent');
+      topGrid.addEventListener('pointerover', (e) => {
+        const tile = !this.hasAttribute('phone') && e.target.closest('.hmq');
+        if (!tile) return;
+        const item = (this._homeItems || [])[+tile.dataset.i];
+        this._homeTintHover = true;
+        this._setHomeTint(item?.liked ? [80, 56, 200] : item?.image || this._homeTintDefault);
+      });
+      topGrid.addEventListener('pointerleave', () => {
+        this._homeTintHover = false;
+        this._setHomeTint(this._homeTintDefault);
+      });
       const filters = E.home.querySelector('.hmfilters');
       filters.addEventListener('click', (e) => {
         const chip = e.target.closest('[data-filter]');
@@ -6242,7 +6534,26 @@
         clearSearch.hidden = !search.value;
         this._homeDraw();
       };
-      search.addEventListener('input', updateSearch);
+      search.addEventListener('input', () => {
+        // v11.79: typing on a page (computers) goes back to the home screen, where the loaded library filters live
+        if (this._homeBrowse && !this.hasAttribute('phone') && search.value.trim()) { this._closeHomeBrowse(); }
+        updateSearch();
+      });
+      // v11.79: Enter searches Music Assistant (Browse all, then the results)
+      search.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || this.hasAttribute('phone') || !search.value.trim() || this._config.browse_all === false) return;
+        e.preventDefault();
+        if (!this._homeBrowse?.cats) this._openBrowseAll(search);
+        this._openBrowseSearch(search.value.trim(), search.value.trim(), search);
+      });
+      E.home.querySelector('.hmnav-back').addEventListener('click', () => this._backHomeBrowse());
+      E.home.querySelector('.hmnav-fwd').addEventListener('click', () => this._forwardHomeBrowse());
+      E.home.querySelector('.hmhomebtn').addEventListener('click', () => {
+        if (this._homeBrowse) { this._closeHomeBrowse(); this._homeDraw(); }
+        this._browseFwd = []; // a new step, as in a browser: nothing to go forward to
+        this._paintDesktopNav();
+        this._els.home.querySelector('.hmscroll').scrollTop = 0;
+      });
       clearSearch.addEventListener('click', () => {
         search.value = '';
         updateSearch();
@@ -6257,12 +6568,12 @@
       });
       E.home.querySelector('.hmrefresh').addEventListener('click', () => this._homeLoad());
       E.hmP.addEventListener('click', (e) => { e.stopPropagation(); this._setView('connect'); });
-      const panel = E.home.querySelector('.hmpanel');
+      const panel = this._libPanel();
       const toggle = panel.querySelector('.hmpanel-toggle');
       const setCollapsed = (collapsed) => {
         panel.classList.toggle('collapsed', collapsed);
         toggle.setAttribute('aria-expanded', String(!collapsed));
-        const label = collapsed ? 'Expand shortcuts' : 'Collapse shortcuts';
+        const label = collapsed ? 'Open Your Library' : 'Collapse Your Library';
         toggle.setAttribute('aria-label', label);
         toggle.title = label;
       };
@@ -6271,9 +6582,41 @@
       toggle.addEventListener('click', () => {
         const collapsed = !panel.classList.contains('collapsed');
         setCollapsed(collapsed);
+        if (this.hasAttribute('libsheet')) this._arrange(); // v11.83: the sheet's width changes
+        requestAnimationFrame(() => this._placeSheets()); // v11.87: ‹ › and the panels follow the new width
         try { localStorage.setItem(HOME_PANEL_KEY, String(collapsed)); } catch (e) { /* storage blocked */ }
       });
       panel.querySelector('.hmpanel-device').addEventListener('click', () => this._setView('connect'));
+      // v11.83: the player bar's library button shows / hides the sheet on the Now Playing screen
+      E.lbtn = this.shadowRoot.querySelector('.lbtn');
+      E.lbtn.addEventListener('click', () => {
+        this._libOpen = !this._libOpen;
+        try { localStorage.setItem('c3d-lib-open', String(this._libOpen)); } catch (e) { /* storage blocked */ }
+        this._arrange();
+      });
+      // v11.81: Your Library's chips, search and sort (kept per card while the page is open)
+      const lib = this._homeLib = { kind: '', query: '', alpha: false };
+      panel.querySelector('.hmlib-chips').addEventListener('click', (e) => {
+        const chip = e.target.closest('button');
+        if (!chip) return;
+        lib.kind = chip.dataset.kind && chip.dataset.kind !== lib.kind ? chip.dataset.kind : '';
+        this._drawHomePins();
+      });
+      const libSearch = panel.querySelector('.hmlib-search'), find = panel.querySelector('.hmlib-find');
+      find.addEventListener('click', () => {
+        libSearch.hidden = false;
+        find.hidden = true;
+        libSearch.focus();
+      });
+      libSearch.addEventListener('input', () => { lib.query = libSearch.value.trim().toLowerCase(); this._drawHomePins(); });
+      libSearch.addEventListener('blur', () => { if (!libSearch.value) { libSearch.hidden = true; find.hidden = false; } });
+      panel.querySelector('.hmlib-sort').addEventListener('click', (e) => {
+        lib.alpha = !lib.alpha;
+        const label = lib.alpha ? 'Alphabetical' : 'Recents';
+        e.currentTarget.querySelector('span').textContent = label;
+        e.currentTarget.setAttribute('aria-label', 'Sort: ' + label);
+        this._drawHomePins();
+      });
       this._drawHomePins();
       E.hmB.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -6351,6 +6694,9 @@
       const showControls = this._desktopHomeAvailable() && this._ctlMode() !== 'off';
       const changedControls = this.hasAttribute('desktop-home-controls') !== showControls;
       this.toggleAttribute('desktop-home-controls', showControls);
+      // v11.93: measure the bar again now that its home-screen size applies. _setHome measured it a moment before
+      // (the other themes' 188px bar); it is back to 88px in the same frame, so the ResizeObserver never fires
+      if (changedControls) requestAnimationFrame(() => this._arrange());
       this._els.home.classList.toggle('no-track', !src?.hasTrack);
       const { home, hmNow } = this._els;
       const nowPlayingRow = home.querySelector(this.hasAttribute('phone') ? '.hmfilterbar' : '.hmh');
@@ -6390,7 +6736,7 @@
         E.hmPT.textContent = n;
         E.hmP.setAttribute('aria-label', tg ? 'Playback device: ' + n + '. Change speaker' : 'Choose a speaker');
       }
-      const device = E.home.querySelector('.hmpanel-device');
+      const device = this._libPanel().querySelector('.hmpanel-device'); // v11.82: the panel may sit beside the card
       const deviceName = device.querySelector('span');
       if (deviceName.textContent !== n) {
         deviceName.textContent = n;
@@ -6555,24 +6901,26 @@
       const track = !!src?.hasTrack;
       const fullScreen = this._fs ? 'Exit full screen' : 'Full screen';
       const nav = [
-        [E.mic, track ? 'Now Playing' : 'Home', track ? 'play' : 'home', playerHome ? 'Home' : 'Lyrics', playerHome ? 'home' : 'mic', playerHome ? null : 'lyrics'],
+        [E.mic, 'Home', 'home', playerHome ? 'Home' : 'Lyrics', playerHome ? 'home' : 'mic', playerHome ? null : 'lyrics'], // v11.74: always Home
         [E.qbtn, 'Search', 'search', 'Queue', 'queue', 'queue'],
         [E.cbtn, 'Queue', 'queue', 'Connect', 'connect', 'connect'],
         [E.fs, 'Devices', 'connect', fullScreen, this._fs ? 'fsOff' : 'fsOn', null],
       ];
+      const searching = this._browseInSearch(); // v11.72: Search is lit while Browse all (or a page from it) is open
       for (const [button, homeLabel, homeIcon, playerLabel, playerIcon, view] of nav) {
         const label = active ? homeLabel : playerLabel;
-        const icon = active ? homeIcon : playerIcon;
+        // v11.74: on the home screen the lit button shows its filled icon
+        const homePressed = (button === E.mic && this._view === 'cassette' && !searching) ||
+          (button === E.qbtn && this._view === 'cassette' && searching) ||
+          (button === E.cbtn && this._view === 'queue') || (button === E.fs && this._view === 'connect');
+        const icon = active ? homeIcon + (homePressed ? 'On' : '') : playerIcon;
         if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
         if (button.dataset.navIcon !== icon || !button.querySelector('svg')) {
           button.querySelector('svg')?.remove();
           button.insertAdjacentHTML('afterbegin', svgIcon(icon));
           button.dataset.navIcon = icon;
         }
-        const pressed = active
-          ? (button === E.mic && !track && this._view === 'cassette') ||
-            (button === E.cbtn && this._view === 'queue') || (button === E.fs && this._view === 'connect')
-          : view ? this._view === view : !!this._fs;
+        const pressed = active ? homePressed : view ? this._view === view : !!this._fs;
         button.classList.toggle('on', pressed);
         button.setAttribute('aria-pressed', String(pressed));
       }
@@ -6655,6 +7003,7 @@
       const draw = () => {
         this._homeRevision = (this._homeRevision || 0) + 1;
         if (this.hasAttribute('home') && !this._homeBrowse) this._homeDraw();
+        else if (this._homeBrowse?.cats) this._drawHomeBrowse(); // v11.71: Browse all's library tiles
       };
       try {
         if (!this._maEntry) {
@@ -6840,13 +7189,13 @@
       if (index >= 0) pins.splice(index, 1);
       else pins.push(item);
       try { localStorage.setItem(HOME_PINS_KEY, JSON.stringify(pins)); } catch (e) { /* storage blocked */ }
-      const panel = this._els.home.querySelector('.hmpanel');
+      const panel = this._libPanel();
       const inPanel = panel.contains(trigger);
       const focused = this.shadowRoot.activeElement === trigger;
       const shelf = trigger.closest('.hmrow')?.dataset.shelf;
       this._drawHomePins();
       if (this._homeBrowse) {
-        if (this._homeBrowse.featured) this._homeBrowse.items = this._madeForYouItems(this._homeBrowse.featuredFilter);
+        if (this._homeBrowse.featured) this._homeBrowse.items = this._homeBrowse.recents ? this._homeRecentsItems(Infinity) : this._madeForYouItems(this._homeBrowse.featuredFilter);
         this._drawHomeBrowse();
       } else this._homeDraw();
       const row = shelf && [...this._els.hmB.querySelectorAll('.hmrow')].find((el) => el.dataset.shelf === shelf);
@@ -6867,6 +7216,72 @@
       }
       return this._homePins().filter((item) => filter === 'all' || item.kind === filter)
         .map((item) => this._homeShelfItem(library.get(item.uri) || item, item.kind));
+    }
+
+    // v11.66: The Recents shelf: items played from this card first (newest first), then Music Assistant's last played
+    // playlists, albums, artists, radio and podcasts taken in turns (Home Assistant gives no order across kinds).
+    _homeRecentsItems(max = HOME_RECENTS_MAX) { // v11.69: Show all passes Infinity
+      const H = this._home;
+      if (!H) return [];
+      const library = new Map();
+      const lists = [['playlist', H.playlists], ['album', H.albums], ['artist', H.artists], ['radio', H.radio], ['podcast', H.podcasts]]
+        .map(([kind, list]) => (list || []).map((item) => {
+          const tile = this._homeShelfItem(item, kind);
+          library.set(tile.uri, tile);
+          return tile;
+        }));
+      const out = [], seen = new Set();
+      const add = (item) => {
+        if (!item?.uri || seen.has(item.uri) || out.length >= max) return;
+        seen.add(item.uri);
+        out.push(item);
+      };
+      let played = [];
+      try { played = JSON.parse(localStorage.getItem(HOME_PLAYED_KEY) || '[]'); } catch (e) { /* blocked or broken */ }
+      for (const item of Array.isArray(played) ? played : []) {
+        if (item && HOME_PIN_KINDS.includes(item.kind)) add(library.get(item.uri) || { kind: item.kind, name: item.name || '', uri: item.uri, image: item.image || null, sub: item.sub || '', coverProvider: item.coverProvider || '' });
+      }
+      for (let i = 0; out.length < max && lists.some((list) => i < list.length); i++) {
+        for (const list of lists) if (i < list.length) add(list[i]);
+      }
+      return out;
+    }
+
+    // v11.66: Remembers a playlist, album, artist, radio or podcast played from the home screen (Recents leads with it).
+    _noteHomePlayed(it) {
+      if (!it?.uri || !HOME_PIN_KINDS.includes(it.kind) || it.liked) return;
+      try {
+        const old = JSON.parse(localStorage.getItem(HOME_PLAYED_KEY) || '[]');
+        const entry = { uri: it.uri, kind: it.kind, name: it.name, image: it.image || null, sub: it.sub || '', coverProvider: it.coverProvider || '', at: Date.now() };
+        const list = [entry, ...(Array.isArray(old) ? old : []).filter((x) => x && x.uri !== it.uri)].slice(0, HOME_PLAYED_MAX);
+        localStorage.setItem(HOME_PLAYED_KEY, JSON.stringify(list));
+      } catch (e) { /* storage full or blocked */ }
+      this._homeRecentsRev = (this._homeRecentsRev || 0) + 1;
+    }
+
+    // v11.80: Sets the desktop home's top colour from a cover (url) or a colour ([r, g, b]); none = the plain default.
+    // v11.94: switched off (HOME_TINT_ON): the home screen stays #121212.
+    _setHomeTint(source) {
+      // v11.94: the home screen keeps Spotify's flat #121212 (the panels' grey): no colour from the covers
+      this._els.home?.style.removeProperty('--hm-tint');
+      if (HOME_TINT_ON === false) return;
+      const token = (this._homeTintToken || 0) + 1;
+      this._homeTintToken = token;
+      const home = this._els.home;
+      const apply = (dom) => {
+        if (this._homeTintToken !== token) return;
+        if (dom) home.style.setProperty('--hm-tint', `rgb(${dom.map((v) => Math.round(v * HOME_TINT)).join(',')})`);
+        else home.style.removeProperty('--hm-tint');
+      };
+      // v11.82: a list of covers is tried in turn (a cover from another site may not be readable)
+      const tryList = (urls) => {
+        if (!urls.length) return apply(null);
+        dominantFrom(urls[0]).then((dom) => dom ? apply(dom) : tryList(urls.slice(1)));
+      };
+      if (Array.isArray(source) && typeof source[0] === 'number') apply(source);
+      else if (Array.isArray(source)) tryList(source);
+      else if (source) tryList([source, ...(this._homeTintDefault || [])]);
+      else apply(null);
     }
 
     // Turns a Music Assistant library item into a home tile (name, subtitle, cover, cover provider).
@@ -6938,44 +7353,112 @@
       box.appendChild(image);
     }
 
-    // Draws the desktop pins panel (pinned items, or a hint when there are none).
+    // v11.81: Your Library's rows: Liked Songs, your pins, then everything played (recents across kinds), filtered by
+    // the chips and the search field, in that order or A–Z (pinned ones stay on top).
+    _libraryItems() {
+      const H = this._home || {}, lib = this._homeLib || {}, out = [], seen = new Set();
+      const label = { playlist: 'Playlist', album: 'Album', artist: 'Artist', radio: 'Radio', podcast: 'Podcast' };
+      const add = (item, pinned) => {
+        if (!item?.uri || seen.has(item.uri)) return;
+        seen.add(item.uri);
+        const by = item.kind === 'album' ? item.sub || '' : '';
+        out.push({ ...item, pinned, libSub: [label[item.kind], by].filter(Boolean).join(' • ') });
+      };
+      if (this._config.liked_songs !== false && H.liked?.uri) add({ kind: 'playlist', uri: H.liked.uri, name: 'Liked Songs', liked: true }, true);
+      const known = new Map(this._homeRecentsItems(Infinity).map((item) => [item.uri, item]));
+      for (const pin of this._homePins()) add(known.get(pin.uri) || this._homeShelfItem(pin, pin.kind), true);
+      for (const item of known.values()) add(item, false);
+      let list = out.filter((item) => (!lib.kind || item.kind === lib.kind) &&
+        (!lib.query || [item.name, item.libSub].some((text) => String(text || '').toLowerCase().includes(lib.query))));
+      if (lib.alpha) {
+        const az = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+        list = [...list.filter((item) => item.pinned).sort(az), ...list.filter((item) => !item.pinned).sort(az)];
+      }
+      return list;
+    }
+
+    // v11.81: Draws Your Library (desktop side panel): kind chips, then a row per item (only when something changed).
     _drawHomePins() {
-      const panel = this._els.home.querySelector('.hmpanel');
+      const panel = this._libPanel();
       const list = panel.querySelector('.hmpins');
       const note = panel.querySelector('.hmpin-note');
-      const pins = this._homePins();
+      const lib = this._homeLib || {};
+      const H = this._home || {};
+      const kinds = [['playlist', 'Playlists', H.playlists], ['album', 'Albums', H.albums], ['artist', 'Artists', H.artists],
+        ['podcast', 'Podcasts', H.podcasts], ['radio', 'Radio', H.radio]].filter(([kind, , items]) => (items || []).length || lib.kind === kind);
+      const items = this._libraryItems();
+      const sig = JSON.stringify([lib, kinds.map(([kind]) => kind), items.map((item) => [item.uri, item.name, item.image, item.pinned, item.libSub])]);
+      if (sig === this._libSig) return;
+      this._libSig = sig;
+      // chips: every kind, or ✕ and the chosen one
+      const chips = panel.querySelector('.hmlib-chips');
+      chips.replaceChildren();
+      if (lib.kind) {
+        const clear = document.createElement('button');
+        clear.type = 'button';
+        clear.className = 'hmlib-clear';
+        clear.innerHTML = svgIcon('close');
+        clear.setAttribute('aria-label', 'Clear filter');
+        chips.appendChild(clear);
+      }
+      for (const [kind, name] of kinds) {
+        if (lib.kind && kind !== lib.kind) continue;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.dataset.kind = kind;
+        chip.textContent = name;
+        chip.setAttribute('aria-pressed', String(kind === lib.kind));
+        chips.appendChild(chip);
+      }
       list.replaceChildren();
-      note.textContent = pins.length ? '' : 'Pin items from your library.';
-      for (const item of pins) {
+      note.textContent = items.length ? '' : this._home ? (lib.query || lib.kind ? 'Nothing matches.' : 'Play something and it shows here.') : 'Loading your library…';
+      for (const item of items) {
         const row = document.createElement('li');
-        const play = document.createElement('button');
-        play.type = 'button';
-        play.className = 'hmpin-play';
-        play.setAttribute('aria-label', 'Play ' + item.name);
-        play.title = item.name;
-        const art = document.createElement('span');
+        row.className = 'hmlib-row';
+        // the cover plays it
+        const art = document.createElement('button');
+        art.type = 'button';
         art.className = 'hmpin-art';
+        art.dataset.playItem = item.name;
+        art.setAttribute('aria-label', 'Play ' + item.name);
+        art.title = item.name;
         art.classList.toggle('hm-artist-cover', item.kind === 'artist');
-        this._paintHomeArtwork(art, item.image, item.name, this._homeCoverProvider(item));
+        if (item.liked) {
+          art.classList.add('hm-liked');
+          art.insertAdjacentHTML('afterbegin', svgIcon('heartOn'));
+        } else this._paintHomeArtwork(art, item.image, item.name, '');
+        art.insertAdjacentHTML('beforeend', `<span class="hmlib-playicon" aria-hidden="true">${svgIcon('play')}</span>`);
+        art.addEventListener('click', () => this._homePlay(art, item));
+        // the name opens its preview (albums, playlists), else plays it
+        const info = document.createElement('button');
+        info.type = 'button';
+        info.className = 'hmpin-play';
+        const preview = this._canPreviewHomeItem(item);
+        info.setAttribute('aria-label', (preview ? 'Open ' : 'Play ') + item.name);
+        if (!preview) info.dataset.playItem = item.name;
         const name = document.createElement('span');
         name.className = 'hmpin-name';
         name.textContent = item.name;
         const type = document.createElement('span');
         type.className = 'hmpin-type';
-        type.textContent = { playlist: 'Playlist', album: 'Album', artist: 'Artist', radio: 'Radio', podcast: 'Podcast' }[item.kind] || '';
+        if (item.pinned) type.insertAdjacentHTML('afterbegin', `<span class="hmlib-pinned" title="Pinned">${svgIcon('pushpin')}</span>`);
+        type.append(item.libSub);
         const details = document.createElement('span');
         details.className = 'hmpin-details';
         details.append(name, type);
-        play.append(art, details);
-        play.addEventListener('click', () => this._homePlay(play, item));
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'hmpin-remove';
-        remove.textContent = '×';
-        remove.title = 'Unpin ' + item.name;
-        remove.setAttribute('aria-label', remove.title);
-        remove.addEventListener('click', () => this._toggleHomePin(item, remove));
-        row.append(play, remove);
+        info.appendChild(details);
+        info.addEventListener('click', () => {
+          if (!preview) return this._homePlay(info, item);
+          // v11.82: from the Now Playing screen, the preview opens on the home screen
+          if (!this.hasAttribute('home')) { this._homeManual = true; this._setView('cassette'); this._paintHome(); }
+          this._openHomePreview(item, info);
+        });
+        row.append(art, info);
+        if (!item.liked && HOME_PIN_KINDS.includes(item.kind)) {
+          const pin = this._homePinButton(item);
+          pin.classList.add('hmlib-pin');
+          row.appendChild(pin);
+        }
         list.appendChild(row);
       }
     }
@@ -6984,7 +7467,7 @@
     _homeDraw() {
       const H = this._home, E = this._els;
       const phone = this.hasAttribute('phone');
-      const many = phone ? 8 : 12;
+      const many = 8; // v11.67: phone 4 rows of 2, desktop 2 rows of 4
       const JB = this._lastSong(); // v11.14
       const filter = this._homeFilter || 'all', query = this._homeQuery || '';
       const page = this._paintPhoneHomeGridPager(filter);
@@ -6992,7 +7475,7 @@
       const R = query ? history : history.slice(0, many);
       const remaining = JB?.dur > 0 ? Math.max(0, Math.ceil(JB.dur - (JB.pos || 0))) : null;
       const pins = this._homePins();
-      const shelfSig = JSON.stringify([phone, filter, query, !!this._homeAlphabetical, this._homeRevision,
+      const shelfSig = JSON.stringify([phone, filter, query, !!this._homeAlphabetical, this._homeRevision, this._homeRecentsRev || 0,
         pins.map((item) => item.uri), page?.offset]);
       const sig = JSON.stringify([shelfSig, many, R.map(({ title, artist, art, uri }) => [title, artist, art, uri]), JB?.t, JB?.a, JB?.art, JB?.dev, Math.round((JB?.pos || 0) / 10), remaining]);
       if (sig === this._homeSig) return;
@@ -7103,13 +7586,20 @@
         else recentTiles.appendChild(g);
       }
       recentGrid.replaceChildren(recentTiles);
+      this._drawHomePins(); // v11.81: Your Library follows the loaded library
+      // v11.80: the page top takes the colour of the last played song's cover (the first tile with a cover)
+      // v11.82: the song's own cover first (same site, so its colour can always be read), then the first tile's
+      const nowSrc = this._src();
+      this._homeTintDefault = [nowSrc?.hasTrack ? this._artFor(nowSrc) : '', JB?.art, sorted(grid).find((it) => it.image)?.image].filter(Boolean);
+      if (!this._homeTintHover) this._setHomeTint(this._homeTintDefault);
       const shelfStart = items.length;
       const row = (title, list, kind, shelf = kind) => {
         if (kind && filter !== 'all' && filter !== kind) return;
         if (page?.kind === kind) list = [...list, ...page.items];
         list = (list || []).filter((x) => matches(x.name, ...(x.artists || []).map((a) => a?.name)));
-        if (shelf !== 'featured') list = sorted(list);
-        list = this._pinnedHomeItems(list, kind, shelf !== 'featured' && !query);
+        const recents = shelf === 'recents'; // v11.66: kept in play order, pins not moved to the front
+        if (shelf !== 'featured' && !recents) list = sorted(list);
+        if (!recents) list = this._pinnedHomeItems(list, kind, shelf !== 'featured' && !query);
         if (!list.length) return;
         const head = document.createElement('div'); head.className = 'hmshelfhead';
         const h = document.createElement('h3'); h.textContent = title;
@@ -7132,10 +7622,11 @@
           return b;
         };
         const featured = shelf === 'featured';
+        // v11.69: Recents opens every loaded recent item (a fixed list, like Made For You)
         const more = button('Show all', 'Show all: ' + title,
-          () => this._openHomeShelf(kind, title, more, featured ? list : null));
+          () => this._openHomeShelf(kind, title, more, featured ? list : recents ? this._homeRecentsItems(Infinity) : null, recents));
         more.className = 'hm-show-all';
-        more.dataset.openShelf = featured ? 'featured' : kind;
+        more.dataset.openShelf = featured ? 'featured' : recents ? 'recents' : kind;
         const scroll = (direction) => {
           const tile = r.firstElementChild;
           const step = tile.offsetWidth + (parseFloat(getComputedStyle(r).columnGap) || 0);
@@ -7163,6 +7654,7 @@
       };
       if (redrawShelves) {
         if (!query && pins.length) row(phone ? 'Pins' : 'Made For You', this._madeForYouItems(filter), null, 'featured');
+        if (H && filter === 'all') row('Recents', this._homeRecentsItems(), null, 'recents'); // v11.66
         if (H) {
           row('Your playlists', H.playlists, 'playlist');
           row('Your albums', H.albums, 'album');
@@ -7234,7 +7726,7 @@
       const target = e.composedPath()[0];
       const editing = target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName || '');
       const view = this._homeBrowse;
-      const input = this._els.home.querySelector(view && !view.item ? '.hmbsearch' : '.hmsearch');
+      const input = this._els.home.querySelector(view && !view.item && !view.cats && !view.search ? '.hmbsearch' : '.hmsearch'); // v11.79
       if (e.key === '/' && !editing && !view?.item && this._view === 'cassette' && this._els.menu.hidden) input.focus();
       else if (e.key === 'Escape' && target === input && input.value) {
         input.value = '';
@@ -7255,30 +7747,93 @@
     }
 
     // Opens a shelf, search or preview pane over the home screen.
-    _showHomeBrowse(view) {
+    _showHomeBrowse(view, keepForward = false) { // v11.79: keepForward: going back or forward, not to a new page
       const home = this._els.home;
       const scroll = home.querySelector('.hmscroll');
       const pane = home.querySelector('.hmbrowse');
       if (!this._homeBrowse) this._homeScrollBeforeBrowse = scroll.scrollTop;
+      if (!keepForward) this._browseFwd = [];
       this._homeBrowse = view;
       scroll.hidden = true;
-      home.querySelector('.hmfixed').hidden = true;
+      // v11.79: computers keep the top bar (‹ › Home, search) over the pages; phones hide it
+      home.querySelector('.hmfixed').hidden = this.hasAttribute('phone');
+      home.classList.add('browsing');
       pane.hidden = false;
       pane.scrollTop = 0;
-      pane.querySelector('.hmbtitle').textContent = view.title;
-      pane.querySelector('.hmbtools').hidden = !!view.item || !!view.featured;
+      pane.querySelector('.hmbtitle').textContent = view.cats && this.hasAttribute('phone') ? 'Search' : view.title; // v11.72
+      pane.querySelector('.hmbtools').hidden = !!view.item || !!view.featured || !!view.search;
+      // v11.71: Browse all: the search box searches Music Assistant (Enter); no sort
+      pane.classList.toggle('browse-all', !!view.cats);
+      // v11.72: phone: Browse all is Spotify's Search page; a genre page wears its tile's colour
+      const phonePage = this.hasAttribute('phone');
+      pane.classList.toggle('search-page', phonePage && !!view.cats);
+      pane.classList.toggle('tile-page', !!view.search && !view.flat); // v11.74: a Show all page looks like the home's; v11.75: computers too
+      if (view.colour) pane.style.setProperty('--cat', view.colour); else pane.style.removeProperty('--cat');
+      const avatar = pane.querySelector('.hmbavatar');
+      avatar.hidden = !(phonePage && view.cats);
+      avatar.textContent = ([...(this._hass?.user?.name?.trim() || '')][0] || '♪').toUpperCase();
+      pane.querySelector('.hmbsort').hidden = !!view.cats;
+      const shelfSearch = pane.querySelector('.hmbsearch');
+      // v11.73: a random prompt, as in the home screen's search box (kept while this page is open)
+      if (view.cats && !view.prompt) view.prompt = HOME_SEARCH_PROMPTS[Math.floor(Math.random() * HOME_SEARCH_PROMPTS.length)];
+      shelfSearch.placeholder = view.cats ? view.prompt : 'Search this shelf';
+      shelfSearch.setAttribute('aria-label', view.cats ? 'Search Music Assistant' : 'Search this shelf');
       const back = pane.querySelector('.hmbback');
       const backLabel = view.parent ? 'Back to ' + view.parent.title : 'Back to Home';
       const phoneShelf = !!view.phoneShelf && !view.item;
       pane.classList.toggle('phone-shelf', phoneShelf);
-      if (phoneShelf) back.innerHTML = svgIcon('chevDown');
+      // v11.75: pages from Browse all get a round back button on computers too
+      const roundBack = phoneShelf || (!view.item && this._browseInSearch());
+      pane.classList.toggle('round-back', roundBack);
+      pane.classList.toggle('flat-page', !!view.flat);
+      if (roundBack) back.innerHTML = svgIcon('chevDown');
       else back.textContent = view.parent ? '‹ ' + backLabel : '‹ Home';
       back.setAttribute('aria-label', backLabel);
       const search = pane.querySelector('.hmbsearch');
       search.value = view.query || '';
       pane.querySelector('.hmbsort').value = view.sort || 'recent';
       this._drawHomeBrowse();
-      back.focus({ preventScroll: true });
+      this._paintHomeNav(); // v11.72: lights Search while Browse all is open
+      this._paintDesktopNav();
+      requestAnimationFrame(() => this._placeSheets()); // v11.85: a page's top
+      if (this.hasAttribute('phone')) back.focus({ preventScroll: true });
+      // v11.79: the page has no back button of its own. v11.91: only when opened from the keyboard (a click would leave
+      // a focus ring on ‹)
+      else if (!this._recentPointer()) home.querySelector('.hmnav-back').focus({ preventScroll: true });
+    }
+
+    // v11.79: The desktop top bar: ‹ when a page is open, › after going back, Home filled on the home screen, the
+    // search box's drawer filled on Browse all.
+    _paintDesktopNav() {
+      const home = this._els.home, view = this._homeBrowse;
+      home.querySelector('.hmnav-back').disabled = !view;
+      home.querySelector('.hmnav-fwd').disabled = !(this._browseFwd || []).length;
+      const homeButton = home.querySelector('.hmhomebtn'), onHome = !view;
+      if (homeButton.classList.contains('on') !== onHome || !homeButton.firstElementChild) {
+        homeButton.classList.toggle('on', onHome);
+        homeButton.innerHTML = svgIcon(onHome ? 'homeOn' : 'home');
+        homeButton.setAttribute('aria-pressed', String(onHome));
+      }
+      const drawer = home.querySelector('.hmsearch-browse'), cats = !!view?.cats;
+      if (drawer.classList.contains('on') !== cats || !drawer.firstElementChild) {
+        drawer.classList.toggle('on', cats);
+        drawer.innerHTML = svgIcon(cats ? 'browseOn' : 'browse');
+        drawer.setAttribute('aria-pressed', String(cats));
+      }
+    }
+
+    // v11.79: › in the desktop top bar: the page last left with ‹ (its own pages behind it still go back).
+    _forwardHomeBrowse() {
+      const view = (this._browseFwd || []).pop();
+      if (!view) return;
+      this._showHomeBrowse(view, true);
+      if (view.cats) this._loadBrowseCovers();
+    }
+
+    // v11.72: Whether Browse all, or a page opened from it, is showing (the phone's Search tab is lit then).
+    _browseInSearch() {
+      for (let view = this._homeBrowse; view; view = view.parent) if (view.cats) return true;
+      return false;
     }
 
     // Closes the browse pane and goes back to the home screen where it was.
@@ -7293,35 +7848,306 @@
       const scroll = home.querySelector('.hmscroll');
       scroll.hidden = false;
       home.querySelector('.hmfixed').hidden = false;
+      home.classList.remove('browsing'); // v11.79
+      requestAnimationFrame(() => this._placeSheets()); // v11.85
       scroll.scrollTop = this._homeScrollBeforeBrowse || 0;
+      this._paintHomeFade(); // v11.89
+      this._paintHomeNav(); // v11.72
+      this._paintDesktopNav();
     }
 
     // Back one step in the browse pane (preview → shelf → home).
     _backHomeBrowse() {
       const view = this._homeBrowse;
       if (!view) return;
+      (this._browseFwd = this._browseFwd || []).push(view); // v11.79: › comes back to it
       if (view.parent) {
-        this._showHomeBrowse(view.parent);
+        this._showHomeBrowse(view.parent, true);
         const pane = this._els.home.querySelector('.hmbrowse');
         pane.scrollTop = view.parent.scrollTop || 0;
         const items = [...pane.querySelectorAll('.hmbcover')];
-        items.find((button) => button.dataset.uri === view.item.uri)?.focus({ preventScroll: true });
+        if (view.item) items.find((button) => button.dataset.uri === view.item.uri)?.focus({ preventScroll: true });
+        else if (view.catId) [...pane.querySelectorAll('.hmcat')].find((tile) => tile.dataset.cat === view.catId)?.focus({ preventScroll: true }); // v11.71
+        else if (view.trigger?.isConnected) view.trigger.focus({ preventScroll: true });
         return;
       }
+      const forward = this._browseFwd;
       this._closeHomeBrowse();
+      this._browseFwd = forward; // v11.79: closing by ‹ keeps it for ›
+      this._paintDesktopNav();
       this._homeDraw();
-      const trigger = view.trigger?.isConnected ? view.trigger : (view.featured || view.kind) && this._els.hmB.querySelector(`[data-open-shelf="${view.featured ? 'featured' : view.kind}"]`);
+      const trigger = view.trigger?.isConnected ? view.trigger : (view.featured || view.kind) && this._els.hmB.querySelector(`[data-open-shelf="${view.recents ? 'recents' : view.featured ? 'featured' : view.kind}"]`);
       trigger?.focus({ preventScroll: true });
     }
 
     // Opens a whole shelf (playlists, albums, artists, podcasts, radio, or the pinned items) to browse and search.
-    _openHomeShelf(kind, title, trigger, featured = null) {
+    _openHomeShelf(kind, title, trigger, featured = null, recents = false) { // v11.69: recents = the Recents list
       const phoneShelf = this._phoneHome();
       if (!phoneShelf && !this._desktopHomeAvailable()) return;
-      const view = { kind, title, trigger, items: featured || [], phoneShelf, featured: !!featured,
+      const view = { kind, title, trigger, items: featured || [], phoneShelf, featured: !!featured, recents,
         featuredFilter: this._homeFilter || 'all', query: '', sort: 'recent', offset: 0, more: !featured };
       this._showHomeBrowse(view);
       if (view.more) this._loadHomeShelf(view);
+    }
+
+    // v11.71: Opens Browse all over the home screen (from the home screen, or again from a shelf); if open, focuses its search.
+    _openBrowseAll(trigger) {
+      const phoneShelf = this._phoneHome();
+      if (this._config.browse_all === false || (!phoneShelf && !this._desktopHomeAvailable())) return;
+      if (this._homeBrowse?.cats) { this._els.home.querySelector(phoneShelf ? '.hmbsearch' : '.hmsearch').focus(); return; } // v11.79: the top bar's on computers
+      this._closeHomeBrowse();
+      this._showHomeBrowse({ cats: true, title: 'Browse all', trigger, phoneShelf, items: [], query: '' });
+      this._loadBrowseCovers();
+    }
+
+    // v11.71: The genre and mood tiles: browse_categories (strings or { name, query, color }), else browseDefaults().
+    _browseCategories() {
+      const raw = Array.isArray(this._config.browse_categories) ? this._config.browse_categories : browseDefaults();
+      return raw.map((c) => typeof c === 'string' ? { name: c, query: c, colour: '' }
+        : c && c.name ? { name: String(c.name), query: String(c.query || c.name), colour: String(c.color || c.colour || '') } : null)
+        .filter((c) => c && c.query.trim());
+    }
+
+    // v11.71: The Browse all tiles: your library (kinds with items), then the genres and moods.
+    _browseAllTiles() {
+      const H = this._home || {}, tiles = [];
+      const first = (list) => (list || []).find((item) => item?.image)?.image || null;
+      if (this._config.liked_songs !== false && H.liked?.uri) tiles.push({ id: 'liked', group: 'library', name: 'Liked Songs', liked: true });
+      const recents = this._homeRecentsItems();
+      if (recents.length) tiles.push({ id: 'recents', group: 'library', name: 'Recents', image: first(recents) });
+      for (const [kind, key, name] of [['playlist', 'playlists', 'Playlists'], ['album', 'albums', 'Albums'],
+        ['artist', 'artists', 'Artists'], ['podcast', 'podcasts', 'Podcasts'], ['radio', 'radio', 'Radio']]) {
+        if ((H[key] || []).length) tiles.push({ id: 'kind:' + kind, group: 'library', kind, name, image: first(H[key]) });
+      }
+      const covers = this._browseCovers();
+      for (const c of this._browseCategories()) {
+        const key = c.query.toLowerCase();
+        tiles.push({ id: 'q:' + key, group: 'genre', name: c.name, query: c.query, colour: c.colour, image: covers[key]?.image || null });
+      }
+      tiles.forEach((tile, index) => { tile.colour = tile.colour || BROWSE_COLOURS[index % BROWSE_COLOURS.length]; });
+      return tiles;
+    }
+
+    // v11.71: The genre tiles' saved covers (localStorage c3d-browse-covers), read once.
+    _browseCovers() {
+      if (!this._browseCoverCache) {
+        try { this._browseCoverCache = JSON.parse(localStorage.getItem(BROWSE_COVERS_KEY) || '{}') || {}; } catch (e) { this._browseCoverCache = {}; }
+      }
+      return this._browseCoverCache;
+    }
+
+    // v11.71: Looks up missing or week-old genre tile covers one by one (first matching playlist) while Browse all is open.
+    async _loadBrowseCovers() {
+      if (this._browseCoverBusy || !this._maEntry) return;
+      this._browseCoverBusy = true;
+      const covers = this._browseCovers(), fresh = Date.now() - BROWSE_COVER_DAYS * 864e5;
+      try {
+        for (const c of this._browseCategories()) {
+          if (!this._homeBrowse?.cats) break;
+          const key = c.query.toLowerCase();
+          if (covers[key]?.at > fresh) continue;
+          const found = await this._browseSearch(c.query, ['playlist'], 1).catch(() => null);
+          if (!found) continue;
+          covers[key] = { image: found[0]?.image || null, at: Date.now() };
+          try { localStorage.setItem(BROWSE_COVERS_KEY, JSON.stringify(covers)); } catch (e) { /* storage full or blocked */ }
+          const tile = [...this._els.home.querySelectorAll('.hmcat')].find((el) => el.dataset.cat === 'q:' + key);
+          if (tile) this._paintBrowseTileArt(tile, covers[key].image);
+        }
+      } finally {
+        this._browseCoverBusy = false;
+      }
+    }
+
+    // v11.71: Searches Music Assistant (library and streaming services); results of the kinds asked for, taken in turns.
+    async _browseSearch(query, types, limit) {
+      const response = await this._homeBrowseRequest({ type: 'call_service', domain: 'music_assistant', service: 'search',
+        return_response: true, service_data: { config_entry_id: this._maEntry, name: query, media_type: types, limit } });
+      const found = response?.response || {};
+      const keys = { playlist: 'playlists', album: 'albums', artist: 'artists', track: 'tracks', radio: 'radio', podcast: 'podcasts' };
+      const lists = types.map((kind) => (found[keys[kind]] || []).map((item) => ({ item, kind })));
+      const out = [];
+      for (let i = 0; lists.some((list) => i < list.length); i++) for (const list of lists) if (i < list.length) out.push(list[i]);
+      return out.map(({ item, kind }) => ({ ...item, kind }));
+    }
+
+    // v11.71: Draws the Browse all tiles (two sections), only when they changed.
+    _drawBrowseAll(box) {
+      const tiles = this._browseAllTiles();
+      const sig = JSON.stringify([this.hasAttribute('phone'), tiles.map((tile) => [tile.id, tile.name, tile.image, tile.colour])]);
+      if (box._sig === sig && box.childElementCount) return;
+      box._sig = sig;
+      box.replaceChildren();
+      const phone = this.hasAttribute('phone'); // v11.72: Spotify's phone page: no heading over the first tiles
+      // v11.77: computers: one grid under "Browse all" (your library first, then the genres)
+      const groups = phone ? [['library', ''], ['genre', 'Browse all']] : [['all', 'Browse all']];
+      for (const [group, heading] of groups) {
+        const list = tiles.filter((tile) => group === 'all' || tile.group === group);
+        if (!list.length) continue;
+        const h = document.createElement('h3');
+        h.textContent = heading;
+        h.hidden = !heading;
+        const grid = document.createElement('div');
+        grid.className = 'hmcat-grid';
+        for (const tile of list) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'hmcat';
+          button.dataset.cat = tile.id;
+          button.style.setProperty('--cat', tile.colour);
+          const name = document.createElement('span');
+          name.className = 'hmcat-name';
+          name.textContent = tile.name;
+          button.appendChild(name);
+          if (tile.liked) {
+            button.classList.add('hmcat-liked');
+            button.insertAdjacentHTML('beforeend', `<span class="hmcat-art hmcat-heart" aria-hidden="true">${svgIcon('heartOn')}</span>`);
+          } else this._paintBrowseTileArt(button, tile.image);
+          button.addEventListener('click', () => this._openBrowseTile(tile, button));
+          grid.appendChild(button);
+        }
+        box.append(h, grid);
+      }
+    }
+
+    // v11.72: Phone search results as Spotify's genre page: a heading and a row of covers for each kind.
+    _drawBrowseSections(box, view) {
+      const phone = this.hasAttribute('phone');
+      const sig = JSON.stringify([phone, view.search, view.items.map((item) => item.uri), this._homePins().map((pin) => pin.uri)]); // v11.73: pins redraw
+      if (box._sig === sig && box._view === view) return;
+      box._sig = sig;
+      box._view = view;
+      box.replaceChildren();
+      for (const [kind, heading] of [['playlist', 'Playlists'], ['album', 'Albums'], ['artist', 'Artists'], ['track', 'Songs']]) {
+        const list = view.items.filter((item) => item.kind === kind);
+        if (!list.length) continue;
+        // v11.74: the heading with Show all, as on the home screen's shelves
+        const head = document.createElement('div');
+        head.className = 'hmshelfhead hmsec-head';
+        const h = document.createElement('h3');
+        h.textContent = heading;
+        const controls = document.createElement('div');
+        controls.className = 'hmshelfcontrols';
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'hm-show-all';
+        more.textContent = 'Show all';
+        more.setAttribute('aria-label', 'Show all: ' + heading);
+        more.addEventListener('click', () => this._openBrowseShelf(view, kind, view.title + ' ' + heading.toLowerCase(), more));
+        controls.appendChild(more);
+        head.append(h, controls);
+        const row = document.createElement('div');
+        row.className = 'hmsec-row';
+        for (const item of list) {
+          // v11.73: the cover plays it; the text sits beside the home tiles' pin button (+)
+          const cell = document.createElement('div');
+          cell.className = 'hmsec-item';
+          const art = document.createElement('button');
+          art.type = 'button';
+          art.className = 'hmsec-art';
+          art.dataset.playItem = item.name;
+          art.setAttribute('aria-label', 'Play ' + item.name + (item.sub ? ', ' + item.sub : ''));
+          art.classList.toggle('hm-artist-cover', kind === 'artist');
+          this._paintHomeArtwork(art, item.image, item.name, this._homeCoverProvider(item));
+          // v11.75: on a computer an album or playlist opens its preview (as Spotify opens its page); otherwise it plays
+          const preview = !phone && this._canPreviewHomeItem(item);
+          if (preview) {
+            delete art.dataset.playItem;
+            art.setAttribute('aria-label', 'Open ' + item.name);
+          }
+          art.addEventListener('click', () => preview ? this._openHomePreview(item, art) : this._homePlay(art, item));
+          const info = document.createElement('div');
+          info.className = 'hm-pin-info hmsec-info';
+          const text = document.createElement('span');
+          text.className = 'hmsec-text';
+          if (phone) text.textContent = kind === 'album' || kind === 'track' ? [item.name, item.artist].filter(Boolean).join(' · ') : item.name;
+          else { // v11.75: computers: the name in white, then the kind or the artists in grey (Spotify's two lines)
+            const name = document.createElement('b');
+            name.textContent = item.name;
+            const sub = document.createElement('small');
+            sub.textContent = item.sub || '';
+            text.append(name, sub);
+          }
+          info.appendChild(text);
+          if (item.uri && HOME_PIN_KINDS.includes(kind)) info.appendChild(this._homePinButton(item));
+          cell.append(art, info);
+          row.appendChild(cell);
+        }
+        box.append(head, row);
+      }
+    }
+
+    // v11.74: Show all on a genre page's row: up to 48 of that kind for the same search, as a home Show all page.
+    _openBrowseShelf(parent, kind, title, trigger) {
+      if (this._homeBrowse !== parent) return;
+      parent.scrollTop = this._els.home.querySelector('.hmbrowse').scrollTop;
+      const view = { search: parent.search, flat: true, title, trigger, parent, phoneShelf: this._phoneHome(), items: [], more: false, loading: true };
+      this._showHomeBrowse(view);
+      this._loadBrowseSearch(view, [kind], 48);
+    }
+
+    // v11.71: Puts a cover, tilted, in a Browse all tile's corner (none when there is no picture).
+    _paintBrowseTileArt(tile, url) {
+      tile.querySelector('img.hmcat-art')?.remove();
+      if (!url) return;
+      const image = document.createElement('img');
+      image.className = 'hmcat-art';
+      image.alt = '';
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.onerror = () => image.remove();
+      image.src = url;
+      tile.appendChild(image);
+    }
+
+    // v11.71: A Browse all tile: Liked Songs previews (or plays), library tiles open their shelf, genres search.
+    _openBrowseTile(tile, trigger) {
+      const parent = this._homeBrowse;
+      if (!parent?.cats) return;
+      parent.scrollTop = this._els.home.querySelector('.hmbrowse').scrollTop;
+      if (tile.liked) {
+        const item = { kind: 'playlist', uri: this._home?.liked?.uri, name: 'Liked Songs', liked: true };
+        if (!item.uri) return;
+        if (this._canPreviewHomeItem(item)) this._openHomePreview(item, trigger);
+        else this._homePlay(trigger, item);
+        return;
+      }
+      const base = { title: tile.name, trigger, parent, phoneShelf: this._phoneHome(), catId: tile.id, query: '', sort: 'recent', offset: 0 };
+      if (tile.id === 'recents') {
+        this._showHomeBrowse({ ...base, items: this._homeRecentsItems(Infinity), featured: true, recents: true, more: false });
+      } else if (tile.kind) {
+        const view = { ...base, kind: tile.kind, items: [], more: true };
+        this._showHomeBrowse(view);
+        this._loadHomeShelf(view);
+      } else this._openBrowseSearch(tile.name, tile.query, trigger, tile.id, tile.colour);
+    }
+
+    // v11.71: Search results over Browse all: a genre tile (playlists and albums) or the typed words (more kinds).
+    _openBrowseSearch(title, query, trigger, catId = '', colour = '') { // v11.72: colour = the tile's (phone page header)
+      const parent = this._homeBrowse;
+      if (!parent?.cats) return;
+      parent.scrollTop = this._els.home.querySelector('.hmbrowse').scrollTop;
+      const view = { search: query, title, trigger, parent, phoneShelf: this._phoneHome(), catId, colour, items: [], more: false, loading: true };
+      this._showHomeBrowse(view);
+      this._loadBrowseSearch(view, catId ? ['playlist', 'album'] : ['artist', 'playlist', 'album', 'track'], catId ? 24 : 12);
+    }
+
+    // v11.71: Fills a search view with home tiles (name, artists or kind, cover, service badge).
+    async _loadBrowseSearch(view, types, limit) {
+      try {
+        if (!this._maEntry) throw new Error('no Music Assistant entry');
+        const found = await this._browseSearch(view.search, types, limit);
+        const label = { playlist: 'Playlist', artist: 'Artist', radio: 'Radio', podcast: 'Podcast' };
+        view.items = found.filter((item) => item?.uri).map((item) => {
+          const artists = (item.artists || []).map((artist) => plainArtist(artist?.name)).filter(Boolean).join(', ');
+          return { kind: item.kind, uri: item.uri, name: item.name || 'Untitled', image: item.image, artist: artists,
+            sub: label[item.kind] || (item.kind === 'track' ? 'Song' + (artists ? ' · ' + artists : '') : artists),
+            coverProvider: this._homeCoverProvider(item, item.kind) };
+        });
+      } catch (e) {
+        view.error = this._maEntry ? 'Couldn’t search Music Assistant.' : 'Music Assistant isn’t ready yet. Try again in a moment.';
+      }
+      view.loading = false;
+      if (this._homeBrowse === view) this._drawHomeBrowse();
     }
 
     // Starts a shelf over (new search or sort), optionally after a short pause while typing.
@@ -7628,7 +8454,7 @@
       const playAll = pane.querySelector('.hmbplayall');
       const actions = pane.querySelector('.hmbactions');
       const layout = pane.querySelector('.hmb-layout');
-      layout.hidden = !view.phoneShelf || !!view.item;
+      layout.hidden = !view.phoneShelf || !!view.item || !!view.cats; // v11.71: no List in Browse all
       const showList = !layout.hidden && !!view.list;
       layout.textContent = showList ? 'Grid' : 'List';
       layout.setAttribute('aria-label', showList ? 'Switch to grid view' : 'Switch to list view');
@@ -7648,7 +8474,27 @@
         playAll.onclick = () => this._homePlay(playAll, view.item);
       }
       grid.classList.toggle('tracks', !!view.item);
-      const items = view.item ? view.items : this._pinnedHomeItems(view.items, view.kind, !view.featured && !view.query && !!view.offset);
+      // v11.71: Browse all draws its tiles instead of the grid
+      const cats = pane.querySelector('.hmcats');
+      cats.hidden = !view.cats;
+      grid.hidden = !!view.cats;
+      if (view.cats) {
+        this._drawBrowseAll(cats);
+        pane.querySelector('.hmbstatus').textContent = '';
+        more.hidden = true;
+        return;
+      }
+      // v11.72: phone search results: rows of covers per kind, as on Spotify's genre pages
+      if (view.search && !view.flat) { // v11.75: computers too
+        cats.hidden = false;
+        grid.hidden = true;
+        this._drawBrowseSections(cats, view);
+        pane.querySelector('.hmbstatus').textContent = view.error || (view.loading ? 'Loading…' : view.items.length ? '' : 'Nothing found.');
+        more.hidden = true;
+        this._updateHomePlayLabels();
+        return;
+      }
+      const items = view.item || view.recents || view.search ? view.items : this._pinnedHomeItems(view.items, view.kind, !view.featured && !view.query && !!view.offset);
       const pins = this._homePins().map((item) => item.uri).join('|');
       if (grid._view !== view || grid._length !== items.length || grid._pins !== pins || !items.length) {
         const appendFrom = grid._view === view && grid._pins === pins && grid._length < items.length
@@ -7718,7 +8564,7 @@
       }
       const status = pane.querySelector('.hmbstatus');
       status.textContent = view.error || (view.loading ? 'Loading…' : items.length
-        ? view.item ? `${items.length} tracks` : `${items.length} loaded`
+        ? view.item ? `${items.length} tracks` : view.search ? `${items.length} results` : `${items.length} loaded`
         : view.item ? 'No playable tracks found.' : 'No matching items.');
       more.hidden = view.item ? !view.error : !view.more;
       more.disabled = !!view.loading;
@@ -7846,6 +8692,22 @@
       }
     }
 
+    // v11.101: After a page refresh this browser's player starts "off", and the first song sent to it stops at once
+    // (Browser Mod: playing, then idle about 20 ms later); asking a second time plays it. So when the speaker was off,
+    // send the same request once more if it is still idle 2 s later (not playing, paused or buffering).
+    _retryStalledStart(tg, request, again) {
+      let tries = 0;
+      const check = () => {
+        if (this._playRequest !== request || !this._hass) return;
+        const st = this._hass.states[tg]?.state;
+        if (st === 'playing' || st === 'paused' || st === 'buffering') return;
+        if (st !== 'idle') { if (++tries < 4) setTimeout(check, 1000); return; }
+        console.info('[cassette-3d-card] the first start stalled (player was off); asking once more');
+        Promise.resolve().then(again).then(() => setTimeout(() => this._syncPlayer(), 600), (e) => console.warn('[cassette-3d-card] retry failed', e));
+      };
+      setTimeout(check, 2000);
+    }
+
     _homePlay(el, it = (this._homeItems || [])[+el.dataset.i]) {
       const tg = this._homeTarget();
       if (!it || this._homePlayback) return;
@@ -7853,11 +8715,15 @@
       if (!tg) { this._setView('connect'); return; }
       const data = it.uri ? { media_id: it.uri, media_type: it.kind, enqueue: it.kind === 'track' ? 'play' : 'replace' } : { media_id: it.name, media_type: 'track', enqueue: 'play' };
       if (!it.uri && it.artist) data.artist = it.artist;
+      const cold = this._hass.states[tg]?.state === 'off'; // v11.101: see _retryStalledStart
       const pending = this._startHomePlayback(el, tg, it.name, it);
       try { localStorage.setItem(HOME_KEY, tg); } catch (e) { /* blocked */ }
-      Promise.resolve().then(() => this._hass.callService('music_assistant', 'play_media', { ...data, entity_id: tg }))
+      this._noteHomePlayed(it); // v11.66: for the Recents shelf
+      const send = () => this._hass.callService('music_assistant', 'play_media', { ...data, entity_id: tg });
+      Promise.resolve().then(send)
         .then(() => {
           if (this._playRequest !== pending.request) return;
+          if (cold) this._retryStalledStart(tg, pending.request, send);
           // follow it while it plays, unless Connect / entity already points at this speaker (its Music Assistant copy)
           const S = this._hass.states, mine = [this._picked, this._config.entity].some((c) => c && S[c] && maTwin(this._hass, c) === tg);
           if (!mine) this._followStarted(tg); // v11.23: not saved, so the card goes back to its usual choice afterwards
@@ -8847,10 +9713,10 @@
       let size = Math.floor(Math.max(0, phone ? Math.min(rw * 0.776, rh - 8)
         : small ? Math.min(rw * 0.92, rh * 0.94) : Math.min(rw * 0.8, rh * 0.86)));
       let cy = y + rh / 2;
-      if (!small && !f) {
+      if (!small && (!f || f.lib || f.side)) { // v11.83: f.lib = beside the library sheet. v11.100: f.side = beside Queue / Connect (same size)
         // v11.34: Spotify's desktop full-screen view: 65% of the height above the player bar, centred 53.7% down
         const room = Math.max(1, h - (E.ctl.offsetHeight || 0) * 0.85);
-        size = Math.floor(Math.max(0, Math.min(room * 0.65, w * 0.8)));
+        size = Math.floor(Math.max(0, Math.min(room * 0.65, rw * 0.8)));
         cy = room * 0.537;
       }
       if (phone && this._view === 'cassette' && f) {
@@ -9463,6 +10329,22 @@ ha-card {
 }
 :host([panel]) ha-card { height: var(--c3d-fill-h, 100%); border-radius: 0; }
 [hidden] { display: none !important; }
+/* v11.83: Your Library on the Now Playing screen: a sheet on the left, like Queue and Connect on the right */
+.libsheet {
+  position: absolute; z-index: 5; top: calc(12px + var(--c3d-safe-top, 0px)); left: 12px; bottom: max(12px, calc(var(--c3d-ctl-h, 160px) - 40px));
+  width: var(--c3d-lw, 300px); display: flex; flex-direction: column; overflow: hidden;
+  background: rgba(18, 18, 18, .78); -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3);
+  border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .45); color: #fff; font-family: var(--t);
+  transform: translateX(calc(-100% - 24px)); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s ease, visibility 0s linear .35s, width .25s ease;
+}
+:host([libsheet]) .libsheet { transform: none; opacity: 1; visibility: visible; pointer-events: auto; transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s ease, visibility 0s, width .25s ease; }
+.libsheet .hmpanel { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; min-height: 0; margin: 0; padding: 10px 8px; background: none; }
+:host([libsheet][art-theme]:not([phone]):not([land]):not([home])) .art-title { left: calc(var(--c3d-lw) + 36px); }
+:host([libsheet]:not([narrow])) .lyv { left: max(38%, calc(var(--c3d-lw) + 24px)); }
+.ext .lbtn { display: none; }
+:host(:not([phone]):not([land]):not([home]):not([narrow])) .ext .lbtn { display: grid; }
+:host(:is([phone], [land], [home], [narrow])) .ext .lbtn { display: none !important; } /* the home screen has the library itself */
 
 /* the cassette fills the stage */
 /* card (v8): the stage sits on top of the canvas but is empty apart from .cta, so it lets clicks
@@ -9662,6 +10544,8 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .ctl .ext button.on { color: #1ed760; }
 .ctl .ext button.on::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: #1ed760; }
 .vol { display: flex; align-items: center; gap: 2px; }
+/* v11.95: the player cannot change the volume right now: the bar stays, greyed out (computers) */
+.ext .vol.off .vbar { opacity: .4; pointer-events: none; cursor: default; }
 .vol .vbar { flex: none; width: 96px; }
 @container (max-width: 760px) { .vol .vbar { width: 64px; } }
 /* short cards (a phone held sideways): a slimmer control bar, so the queue and lyrics keep room */
@@ -9809,6 +10693,13 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
   z-index: 4; height: 2.4em; font: 600 clamp(20px, 3.8cqw, 34px)/1.2 var(--t); pointer-events: none; overflow: hidden;
   -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
 }
+/* v11.98: Your Library open (computers): the line starts after the panel, so it stays centred under the cover, which
+   moves right by the same amount (_arrange's frame: --c3d-lw + 12px) */
+.lyr { transition: left .35s cubic-bezier(.2, .8, .2, 1); }
+:host([libsheet]:not([phone]):not([land])) .lyr { left: calc(var(--c3d-lw, 300px) + 12px + clamp(16px, 6cqw, 48px)); }
+/* v11.99: Queue / Connect open (computers): the line stays, centred under the cover in the space left of the panel */
+.lyr { transition: left .35s cubic-bezier(.2, .8, .2, 1), right .35s cubic-bezier(.2, .8, .2, 1); }
+:host([view="queue"]:not([phone]):not([land]):not([narrow]):not([home])) .lyr, :host([view="connect"]:not([phone]):not([land]):not([narrow]):not([home])) .lyr { visibility: visible; right: calc(var(--c3d-qw, 340px) + 12px + clamp(16px, 6cqw, 48px)); }
 .lyr .ln {
   position: absolute; left: 0; right: 0; top: 50%; margin: 0 auto; max-width: 900px; text-align: center; color: #fff;
   letter-spacing: -.01em; text-shadow: 0 2px 12px rgba(0, 0, 0, .45); text-wrap: balance;
@@ -10632,12 +11523,13 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .hmtile-play:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 @container cassette-card (min-width: 900px) {
   :host([home]:not([phone])) .hmpanel {
-    display: flex; flex: 0 0 clamp(208px, 22cqw, 270px); flex-direction: column; gap: 10px; min-width: 0;
+    display: flex; flex: 0 0 clamp(240px, 24cqw, 320px); flex-direction: column; gap: 8px; min-width: 0; /* v11.81: wider, Spotify's */
     margin-left: calc(8px - clamp(18px, 3cqw, 36px));
     margin-right: 14px; padding: 10px 8px;
-    border-radius: 8px; background: rgba(12, 10, 14, .3);
+    border-radius: 12px; background: rgba(18, 18, 18, .78); /* v11.84: see-through like the Queue sheet */
+    -webkit-backdrop-filter: blur(22px) saturate(1.3); backdrop-filter: blur(22px) saturate(1.3);
   }
-  :host([home]:not([phone])) .hmpanel.collapsed { flex-basis: 68px; padding-inline: 7px; }
+  :host([home]:not([phone])) .hmpanel.collapsed { flex-basis: 72px; padding-inline: 8px; }
   :host([home]:not([phone])) .hmp { display: none; }
 }
 .hm-pin-info { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -10660,6 +11552,13 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .home .hmpin svg { display: block; width: 20px; height: 20px; fill: currentColor; }
 :host([home][phone]) .home .hmpin[aria-pressed="true"] svg { width: 12px; height: 12px; }
 :host([home]:not([phone])) .hmq:has(> .hmtile-play-now) > .hm-pin-info { padding-inline-end: 48px; }
+/* v11.81: the top grid's names get the whole tile; its pin button shows over it on hover (or once pinned) */
+:host([home]:not([phone])) .hmq .hm-pin-info { padding-inline-end: 8px; }
+:host([home]:not([phone])) .hmq .hm-pin-info > .hmpin {
+  position: absolute; right: 52px; top: 50%; transform: translateY(-50%); opacity: 0; transition: opacity .15s;
+}
+:host([home]:not([phone])) .hmq:is(:hover, :focus-within) .hm-pin-info > .hmpin,
+:host([home]:not([phone])) .hmq .hm-pin-info > .hmpin[aria-pressed="true"] { opacity: 1; }
 .hmpanel button, .hmpin {
   border: 0; border-radius: 6px; color: inherit; background: transparent; cursor: pointer;
 }
@@ -10695,6 +11594,57 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .hmpanel-device { width: 100%; padding: 8px; text-align: left; }
 .hmpanel.collapsed .hmpanel-device { justify-content: center; }
 .hmpin-play.busy { opacity: .65; }
+/* v11.81: Your Library, Spotify's */
+.hmpanel .hmpanel-device { display: none; }
+.hmpanel .hmpanel-head { min-height: 40px; padding: 0 4px; }
+.hmpanel .hmpanel-toggle { display: flex; align-items: center; gap: 12px; width: auto; height: 40px; padding: 0 8px; color: #b3b3b3; font: 700 16px var(--t); }
+.hmpanel .hmpanel-toggle:hover { color: #fff; background: none; }
+.hmpanel .hmpanel-toggle svg { width: 24px; height: 24px; transform: none; }
+.hmpanel.collapsed .hmpanel-toggle svg { transform: none; }
+.hmpanel.collapsed .hmpanel-toggle b, .hmpanel.collapsed :is(.hmlib-chips, .hmlib-tools, .hmlib-pin) { display: none; }
+.hmpanel.collapsed .hmpanel-toggle { padding: 0; width: 48px; justify-content: center; }
+.hmpanel :is(.hmpanel-head, .hmlib-chips, .hmlib-tools, .hmpin-note) { flex: none; } /* only the list shrinks */
+.hmlib-chips { display: flex; gap: 8px; padding: 2px 4px; overflow-x: auto; scrollbar-width: none; }
+.hmlib-chips::-webkit-scrollbar { display: none; }
+.hmpanel .hmlib-chips button {
+  flex: none; height: 32px; padding: 0 12px; border-radius: 16px; background: rgba(255, 255, 255, .1); color: #fff; font: 500 14px var(--t); white-space: nowrap;
+}
+.hmpanel .hmlib-chips button:hover { background: rgba(255, 255, 255, .16); }
+.hmpanel .hmlib-chips button[aria-pressed="true"] { background: #fff; color: #000; }
+.hmpanel .hmlib-chips .hmlib-clear { display: grid; place-items: center; width: 32px; padding: 0; }
+.hmlib-clear svg { width: 16px; height: 16px; }
+.hmlib-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; min-height: 36px; }
+.hmpanel .hmlib-find { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; color: #b3b3b3; }
+.hmpanel .hmlib-find:hover { color: #fff; }
+.hmlib-search {
+  flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 0; border-radius: 4px; background: rgba(255, 255, 255, .1); color: #fff; font: 400 14px var(--t);
+}
+.hmlib-search[hidden], .hmlib-find[hidden] { display: none; }
+.hmpanel .hmlib-sort { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; height: 32px; padding: 0 8px; color: #b3b3b3; font: 400 14px var(--t); }
+.hmpanel .hmlib-sort:hover { color: #fff; background: none; }
+.hmpanel .hmlib-sort svg { width: 16px; height: 16px; }
+.hmpanel .hmpins { padding: 0; }
+.hmpanel .hmlib-row { display: flex; align-items: center; gap: 0; margin: 0; padding: 0 4px 0 8px; border-radius: 6px; }
+.hmpanel .hmlib-row:hover { background: rgba(255, 255, 255, .07); }
+.hmpanel.collapsed .hmlib-row { justify-content: center; padding: 4px 0; margin: 0; }
+.hmpanel .hmpin-art { width: 48px; height: 48px; padding: 0; border-radius: 4px; cursor: pointer; }
+.hmpanel .hmpin-art.hm-artist-cover { border-radius: 50%; }
+.hmpanel .hmpin-art.hm-liked { background: linear-gradient(135deg, #450af5, #8e8ee5 60%, #c4efd9); color: #fff; }
+.hmpanel .hmpin-art.hm-liked > svg { width: 20px; height: 20px; }
+.hmlib-playicon { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .5); opacity: 0; transition: opacity .15s; }
+.hmlib-playicon svg { width: 22px !important; height: 22px !important; fill: #fff; }
+.hmlib-row:hover .hmlib-playicon, .hmpin-art:focus-visible .hmlib-playicon { opacity: 1; }
+.hmpanel .hmlib-row .hmpin-play { min-height: 64px; padding: 8px 4px 8px 12px; background: none; }
+.hmpanel.collapsed .hmlib-row .hmpin-play { display: none; }
+.hmpanel .hmpin-name { font: 400 16px/1.3 var(--t); color: #fff; }
+.hmpanel .hmpin-type { display: flex; align-items: center; gap: 6px; overflow: hidden; color: #b3b3b3; font: 400 14px/1.3 var(--t); white-space: nowrap; text-overflow: ellipsis; }
+.hmlib-pinned { display: inline-grid; flex: none; color: #1ed760; }
+.hmlib-pinned svg { width: 13px !important; height: 13px !important; }
+.hmpanel .hmlib-row .hmlib-pin { flex: none; opacity: 0; }
+.hmpanel .hmlib-row:hover .hmlib-pin, .hmpanel .hmlib-row .hmlib-pin:focus-visible { opacity: 1; }
+.hmpanel .hmlib-pin { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: #fff; }
+.hmpanel .hmlib-pin[aria-pressed="true"] { color: #1ed760; }
+.hmpanel .hmlib-pin svg { width: 18px; height: 18px; }
 .home::-webkit-scrollbar, .hmscroll::-webkit-scrollbar { display: none; }
 :host([home][phone]) .home {
   display: flex; flex-direction: column; overflow: hidden;
@@ -10715,7 +11665,10 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host([phone]:not([fs])) .ctl .ext button:is(.mic, .qb, .cb, .fsb):not([hidden])::after {
   content: attr(aria-label); position: static; display: block; width: auto; height: auto; margin: 0; background: none; font: 600 10px/1 var(--t); white-space: nowrap;
 }
-:host([home][phone]) .ctl .ext button.cb.away:not(.on) { color: inherit; }
+:host([home][phone]) .ctl .ext button.cb.away:not(.on) { color: #b3b3b3; } /* v11.74: grey like the others */
+/* v11.74: the home screen's bottom bar: grey, white (filled icon) when on */
+:host([home][phone]:not([fs])) .ctl .ext button:is(.mic, .qb, .cb, .fsb) { color: #b3b3b3; }
+:host([home][phone]:not([fs])) .ctl .ext button:is(.mic, .qb, .cb, .fsb).on { color: #fff; }
 .hmtools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 16px 14px; }
 .hmsearch-area { display: contents; }
 :host([home][phone]) .hmsearch-area { display: flex; align-items: center; gap: 8px; margin: 12px 16px 14px; }
@@ -10753,7 +11706,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host([home][phone]) .hmrow[data-shelf="featured"] .hm-pin-info > .hmpin {
   width: 22px; padding-top: 2px;
 }
-:is(.hmtools, .hmsearch-area) button, .hmsearch { min-height: 36px; padding: 0 12px; border: 0; border-radius: 18px; background: #343038; color: inherit; font: 600 13px var(--t); }
+:is(.hmtools, .hmsearch-area, .hmsearch-wrap) button, .hmsearch { min-height: 36px; padding: 0 12px; border: 0; border-radius: 18px; background: #343038; color: inherit; font: 600 13px var(--t); }
 :is(.hmtools, .hmsearch-area) button { cursor: pointer; }
 .hmrefresh { order: 1; }
 .hmrefresh svg { display: none; }
@@ -10764,16 +11717,17 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host([home][phone]) .hmrefresh span { display: none; }
 .hmfilterbar button { background: rgba(68, 63, 72, .62); }
 .hmfilterbar button[aria-pressed="true"] { background: rgba(30, 215, 96, .86); color: #111; }
+:host([home]:not([phone])) .hmfilterbar button[aria-pressed="true"] { background: #fff; color: #000; } /* v11.70 */
 :is(.hmtools, .hmsearch-area) button:disabled { opacity: .55; cursor: wait; }
 .hmsearch-wrap { position: relative; flex: 1 1 160px; min-width: 0; }
-.hmsearch-area .hmsearch { width: 100%; min-width: 0; padding-inline: 36px 40px; }
+.hmsearch-wrap .hmsearch { width: 100%; min-width: 0; padding-inline: 36px 40px; }
 .hmsearch-icon {
   position: absolute; inset-block: 0; inset-inline-start: 12px;
   display: grid; place-items: center; color: rgba(255, 255, 255, .65); pointer-events: none;
 }
 .hmsearch-icon svg { width: 16px; height: 16px; fill: currentColor; }
 .hmsearch::-webkit-search-cancel-button { -webkit-appearance: none; }
-.hmsearch-area .hmsearch-clear {
+.hmsearch-wrap .hmsearch-clear {
   position: absolute; inset-block: 0; inset-inline-end: 2px; display: grid; place-items: center;
   width: 36px; padding: 0; background: transparent; cursor: pointer;
 }
@@ -10827,7 +11781,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .hmjb.busy { opacity: .6; }
 :host([home]:not([phone])) .hmjb { margin: 0 0 18px; width: var(--hm-two-columns); box-sizing: border-box; }
 :host([home]:not([phone])) .hmjb:hover { filter: brightness(1.12); }
-.np.ghost .art, .np.ghost .ti, .np.ghost .ar { opacity: .6; }
+/* v11.92: .np.ghost (Jump back in) is no longer dimmed (was .6): Spotify shows the last song as a normal paused one */
 /* v11.12: the like button next to the song (Music Assistant favourites) and the toast */
 .np-actions { display: contents; }
 .np .lk { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin-left: auto; padding: 0; border: 0; border-radius: 50%; background: none; color: rgba(255, 255, 255, .8); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s ease, color .15s ease; }
@@ -10890,10 +11844,92 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host([home][desktop-home-controls]:not([phone])) .home {
   bottom: 0; padding-bottom: calc(var(--c3d-ctl-h, 110px) + 6px);
 }
+/* v11.85: the sheets run down to the player bar. v11.86: Spotify's layout: black page, #121212 panels, 8px gaps */
+:host([home]:not([phone]):not([land])) .home { background: #000; padding-inline: 20px; }
+:host([home]:not([phone]):not([land])) .hmain { position: relative; isolation: isolate; }
+:host([home]:not([phone]):not([land])) :is(.hmscroll, .hmbrowse, .hmtools, .hmresults, .hmg) { transition: margin-right .35s cubic-bezier(.2, .8, .2, 1); }
+/* the content measures its own width (the grid's columns follow when Queue / Connect narrow it) */
+:host([home]:not([phone]):not([land])) :is(.hmscroll, .hmbrowse) { container-type: inline-size; }
+:host([home]:not([phone]):not([land])) .hmain::before {
+  content: ''; position: absolute; z-index: -1; top: var(--c3d-main-top, 56px); left: -20px; right: -12px; bottom: -6px;
+  border-radius: 8px; pointer-events: none; transition: right .35s cubic-bezier(.2, .8, .2, 1), background-color .6s ease;
+  background-color: var(--hm-tint, #121212); background-image: linear-gradient(rgba(18, 18, 18, 0) 0, #121212 340px);
+}
+:host([home]:not([phone]):not([land])) .home.browsing .hmain::before { background-color: #121212; }
+:host([home]:not([phone]):not([land])) .home.browsing { background-color: #000; } /* the page stays black on pages */
+:host([home]:not([phone]):not([land])) .hmh { row-gap: 32px; }
+/* v11.87: ‹ › where Spotify has them; the greeting and pills are see-through and the tiles scroll up under them */
+:host([home]:not([phone]):not([land])) .hmnav { position: relative; left: var(--c3d-nav-left, 0px); }
+:host([home]:not([phone]):not([land])) .home:not(.browsing) .hmfixed { position: relative; z-index: 2; pointer-events: none; }
+:host([home]:not([phone]):not([land])) .home:not(.browsing) .hmfixed :is(button, input, h2, .hmsearch-wrap) { pointer-events: auto; }
+:host([home]:not([phone]):not([land])) .home:not(.browsing) .hmscroll {
+  margin-top: calc(-1 * var(--c3d-hm-over, 0px)); padding-top: var(--c3d-hm-over, 0px);
+}
+:host([home]:not([phone]):not([land])) .home.browsing .hmh { margin-block-end: 24px; }
+/* v11.89: Spotify's sticky header: a backing in the panel's top colour fades in behind the greeting and pills as the
+   tiles scroll under them (see-through at the top, solid after 120px) */
+:host([home]:not([phone]):not([land])) .home:not(.browsing) .hmain::after {
+  content: ''; position: absolute; z-index: 1; top: var(--c3d-main-top, 56px); left: -20px; right: -12px;
+  height: var(--c3d-hm-over, 0px); border-radius: 8px 8px 0 0; pointer-events: none;
+  background-color: var(--hm-tint, #121212); opacity: var(--c3d-hm-fade, 0);
+  transition: right .35s cubic-bezier(.2, .8, .2, 1), background-color .6s ease;
+}
+:host([home]:not([phone]):not([land]):is([view="queue"], [view="connect"])) .home:not(.browsing) .hmain::after { right: calc(var(--c3d-qw, 340px) - 4px); }
+/* Queue / Connect open: the main panel and what is in it get narrower; the top bar keeps the whole width */
+:host([home]:not([phone]):not([land]):is([view="queue"], [view="connect"])) .hmain::before { right: calc(var(--c3d-qw, 340px) - 4px); }
+:host([home]:not([phone]):not([land]):is([view="queue"], [view="connect"])) :is(.hmscroll, .hmbrowse, .hmtools, .hmresults, .hmg) { margin-right: calc(var(--c3d-qw, 340px) + 8px); }
+:host([home]:not([phone]):not([land])) .home > .hmpanel {
+  margin-left: -12px; margin-right: 28px; border-radius: 8px; background: #121212; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl { background: #000; }
+/* sheets: solid Spotify grey on computers */
+:host(:not([phone]):not([land])) :is(.qp, .libsheet) {
+  background: #121212; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 8px;
+}
+:host([home]:not([phone]):not([land])) .qp { right: 8px; box-shadow: none; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .home .hmpanel { margin-bottom: -6px; }
+:host([home]:not([phone]):not([land])) .qp { top: var(--c3d-sheet-top, 12px); bottom: var(--c3d-ctl-h, 110px);
+}
 :host([home][desktop-home-controls]:not([phone])) .ctl {
   z-index: 5; padding-block: 6px 8px; background: #121212;
 }
 :host([home][desktop-home-controls]:not([phone])) .hmmini.on { display: none; }
+/* v11.90: the tiles and their buttons stay in their own layer, under the greeting / pills and their backing */
+:host([home]) .home:not(.browsing) .hmscroll { position: relative; z-index: 0; }
+/* v11.90: Spotify's player bar on the desktop home screen (v11.94: the home screen only; Now Playing keeps the themes' bar): 72px tall with 8px above and below; 56px cover, 14px / 12px
+   text, 32px buttons with 16px icons, a 32px play button, 11px times, a 93px volume bar; the middle is 40% (up to 722px) */
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl {
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(40%, 722px)) minmax(0, 1fr); grid-template-rows: 72px;
+  gap: 8px; padding: 8px; background: #000;
+}
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .np { gap: 14px; margin-left: 8px; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .np .art { width: 56px; height: 56px; border-radius: 4px; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .np .ti { font: 400 14px/1.3 var(--t); }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .np .ar { font: 400 12px/1.4 var(--t); }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .np .dev { gap: 4px; font: 400 12px/1.4 var(--t); }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .artist-info-toggle { width: 32px; height: 32px; color: #b3b3b3; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .artist-info-toggle svg { width: 16px; height: 16px; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .mid { gap: 8px; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .btns { gap: 8px; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl :is(.sh, .rp, .pv, .nx) { width: 32px; height: 32px; color: #b3b3b3; opacity: 1; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl :is(.sh, .rp, .pv, .nx):hover { color: #fff; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl :is(.sh, .rp).on { color: #1ed760; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl :is(.sh, .rp, .pv, .nx) svg { width: 16px; height: 16px; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl button.pp { width: 32px; height: 32px; margin-inline: 8px; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .pp svg { width: 16px; height: 16px; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .prog { gap: 8px; height: 17px; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .prog .tc { min-width: 40px; font: 400 11px/1 var(--t); }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .prog .tc.cur { text-align: right; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .prog .tc.tot { text-align: left; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .bar { height: 17px; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .ext { gap: 0; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .ext button { width: 32px; height: 32px; color: #b3b3b3; filter: none; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .ext button svg { width: 16px; height: 16px; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .ext button:hover { color: #fff; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .ext button.on { color: #1ed760; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .ext button.on::after { bottom: 2px; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .vol { gap: 0; }
+:host([home][desktop-home-controls]:not([phone]):not([land])) .ctl .vol .vbar { width: 93px; }
 :host([home][desktop-home-controls]:not([phone])) .np > .tx { cursor: pointer; }
 :host([home][desktop-home-controls]:not([phone])) .np > .tx:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .hmstatus { flex: none; padding: 10px 16px; color: #fff; background: #27232c; font: 600 14px/1.3 var(--t); }
@@ -11015,28 +12051,74 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
   --hm-tile-min: 250px;
   --hm-grid-gap: 10px;
   --hm-two-columns: min(100%, 640px);
-  top: 0; bottom: 0; z-index: 4; padding: var(--c3d-desktop-header-top, clamp(18px, 4cqh, 32px)) clamp(18px, 3cqw, 36px) 28px; background: linear-gradient(#24202c, #121212 45%); }
+  top: 0; bottom: 0; z-index: 4; padding: var(--c3d-desktop-header-top, clamp(18px, 4cqh, 32px)) clamp(18px, 3cqw, 36px) 28px;
+  /* v11.80: a dark shade of the last played cover's colour at the top (--hm-tint), fading to Spotify's #121212 */
+  background-color: var(--hm-tint, #1c1922); background-image: linear-gradient(rgba(18, 18, 18, 0) 0, #121212 360px);
+  transition: background-color .6s ease; }
+:host([home]:not([phone])) .home.browsing { background-color: #121212; }
 :host([home]:not([phone])) .hmh {
   min-height: var(--c3d-desktop-header-height, 0px); padding: 0; margin-block-end: 18px;
 }
 /* Keep the desktop header actions clear of the 44px overflow button. */
-:host([home]:not([phone]):not([land]):not([deck])) .hmh { padding-inline-end: 54px; }
+/* v11.79: ⋯ shows only on the Now Playing screen, so the home bar needs no room for it */
+:host([home]:not([phone])) .dmore { display: none !important; }
 :host([home]:not([phone])) .hmg { font-size: 32px; }
 :host([home]:not([phone])) .hmp { max-width: 40%; font-size: 15px; padding: 9px 14px; }
 :host([home]:not([phone])) .hmb h3 { margin: 28px 0 12px; font-size: 24px; }
 :host([home]:not([phone])) .hmgrid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--hm-tile-min)), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr)); /* v11.67: 2 rows of 4 */
   gap: var(--hm-grid-gap); padding: 0;
+  /* v11.65: two rows of recent tiles at most */
+  grid-auto-rows: 64px; max-height: calc(2 * 64px + var(--hm-grid-gap)); overflow: hidden;
 }
-:host([home]:not([phone])) .hmsearch-wrap {
-  flex: 0 0 var(--hm-two-columns); width: var(--hm-two-columns); box-sizing: border-box;
+/* v11.67: a narrow home keeps two columns (the tiles would be too small for their names) */
+@container (max-width: 760px) { :host([home]:not([phone])) .hmgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* v11.68: greeting | search | Now Playing in one row. v11.70: the search sits in the middle of the row (out of the
+   flow); it narrows from 440px to 180px as the row gets short, then the greeting gives way (…) */
+:host([home]:not([phone])) .hmh {
+  position: relative; flex-wrap: wrap; justify-content: flex-start; gap: 18px 24px; min-height: 48px;
+  --hm-search-w: clamp(200px, 100cqw - 520px, 480px);
 }
-@supports (width: calc(1px * round(down, 5px / 2px, 1))) {
-  :host([home]:not([phone])) :is(.hmtools, .hmb) {
-    --hm-columns: max(1, round(down, (100cqw + var(--hm-grid-gap)) / (var(--hm-tile-min) + var(--hm-grid-gap)), 1));
-    --hm-two-columns: min(100%, calc(2 * (100cqw + var(--hm-grid-gap)) / var(--hm-columns) - var(--hm-grid-gap)));
-  }
+/* v11.79: Spotify's top bar: ‹ › on the left, Home + search in the middle, Now Playing on the right; the greeting
+   moves under it (and hides on the pages) */
+.hmnav, .hmhomebtn { display: none; }
+:host([home]:not([phone])) .hmnav { display: flex; align-items: center; gap: 8px; height: 48px; order: 0; }
+:host([home]:not([phone])) .hmnav button {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: #fff; cursor: pointer; /* v11.80: plain chevrons, as on Spotify */
 }
+:host([home]:not([phone])) .hmnav button:disabled { color: #6a6a6a; cursor: default; }
+:host([home]:not([phone])) .hmnav button:not(:disabled):hover { background: rgba(255, 255, 255, .08); }
+:host([home]:not([phone])) .hmnav svg { width: 22px; height: 22px; fill: currentColor; }
+:host([home]:not([phone])) .hmnav-back svg { transform: rotate(90deg); }
+:host([home]:not([phone])) .hmnav-fwd svg { transform: rotate(-90deg); }
+:host([home]:not([phone])) .hmg {
+  order: 2; flex: 0 0 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+:host([home]:not([phone])) .home.browsing .hmg,
+:host([home]:not([phone])) .home.browsing :is(.hmtools, .hmresults) { display: none; }
+:host([home]:not([phone])) .home.browsing .hmh { margin-block-end: 12px; }
+:host([home]:not([phone])) .hmhomebtn {
+  position: absolute; top: 0; left: calc(50cqw - (var(--hm-search-w) + 56px) / 2); display: grid; place-items: center;
+  width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: #1f1f1f; color: #b3b3b3; cursor: pointer;
+}
+:host([home]:not([phone])) .hmhomebtn:hover { color: #fff; background: #2a2a2a; }
+:host([home]:not([phone])) .hmhomebtn.on { color: #fff; }
+:host([home]:not([phone])) .hmhomebtn svg { width: 24px; height: 24px; fill: currentColor; }
+:host([home]:not([phone])) .hmh .hmsearch-wrap {
+  position: absolute; left: calc(50cqw + 28px); top: 24px; transform: translate(-50%, -50%);
+  width: var(--hm-search-w); box-sizing: border-box;
+}
+:host([home]:not([phone])) .hmh .hmsearch { min-height: 48px; border-radius: 24px; font-size: 15px; }
+:host([home]:not([phone])) .hmh .hmnow { order: 1; margin-inline-start: auto; flex: none; align-self: center; }
+:host([home]:not([phone])) .hmh .hmsearch-browse.on { color: #fff; }
+/* the pages lose their own back button, and Browse all its own search box (the top bar has both) */
+:host([home]:not([phone])) .hmbrowse .hmbback { display: none !important; }
+:host([home]:not([phone])) .hmbrowse.browse-all :is(.hmbheading, .hmbtools) { display: none; }
+:host([home]:not([phone])) .hmbrowse.browse-all .hmcats > h3:first-child { margin-top: 4px; }
+/* v11.67: two of the grid's four columns (all of it when it has two) */
+:host([home]:not([phone])) :is(.hmtools, .hmb) { --hm-two-columns: calc((100cqw - var(--hm-grid-gap)) / 2); }
+@container (max-width: 760px) { :host([home]:not([phone])) :is(.hmtools, .hmb) { --hm-two-columns: 100%; } }
 :host([home]:not([phone])) .hmq { height: 64px; transition: background-color .15s ease; }
 :host([home]:not([phone])) .hmq:hover { background: rgba(255, 255, 255, .18); }
 :host([home]:not([phone])) .hmq .hma { width: 64px; height: 64px; }
@@ -11067,6 +12149,183 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .hmbtools input { width: min(100%, 320px); }
 .hmbstatus { color: #c5bac9; font: 500 13px var(--t); }
 .hmbgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr)); gap: 12px; }
+.hmbgrid[hidden] { display: none; }
+/* v11.71: Browse all: colourful tiles with a tilted cover in the corner */
+.hmcats h3 { margin: 6px 0 14px; font: 700 22px/1.2 var(--t); }
+.hmcats .hmcat-grid + h3 { margin-top: 30px; }
+.hmcat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 16px; }
+:host([home][phone]) .hmcat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.hmbrowse .hmcat {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start;
+  overflow: hidden; aspect-ratio: 16 / 9; min-height: 0; padding: 14px 16px;
+  border-radius: 8px; background: var(--cat); color: #fff; text-align: start;
+  font: 700 clamp(17px, 2cqw, 26px)/1.15 var(--t); letter-spacing: -.01em;
+}
+:host([home][phone]) .hmbrowse .hmcat { aspect-ratio: 1.75; padding: 10px 12px; border-radius: 6px; font-size: 16px; }
+.hmbrowse .hmcat.hmcat-liked { background: linear-gradient(135deg, #450af5, #8e8ee5 60%, #c4efd9); }
+/* v11.76: whole words only, wrapping before the cover (a single long word may run over it) */
+.hmcat-name { position: relative; z-index: 1; display: block; max-width: 76%; overflow-wrap: normal; word-break: normal; hyphens: none; text-shadow: 0 1px 6px rgba(0, 0, 0, .25); }
+.hmcat-art {
+  position: absolute; right: -7%; bottom: -9%; width: 46%; aspect-ratio: 1; object-fit: cover; border-radius: 4px;
+  transform: rotate(25deg); box-shadow: 0 2px 4px rgba(0, 0, 0, .2), 0 8px 24px rgba(0, 0, 0, .4); transition: transform .2s ease;
+}
+.hmbrowse .hmcat:hover .hmcat-art { transform: rotate(25deg) scale(1.05); }
+.hmcat-heart { display: grid; place-items: center; box-shadow: none; }
+.hmcat-heart svg { width: 62%; height: 62%; fill: #fff; }
+.hmbrowse .hmcat:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.hmbrowse.browse-all .hmbtools input { width: min(100%, 480px); min-height: 44px; border-radius: 22px; padding-inline: 18px; font-size: 15px; }
+:host([home][phone]) .hmbrowse.browse-all .hmbtools input { width: 100%; }
+.hmbtools [hidden] { display: none; }
+/* the drawer button at the right end of the desktop search box */
+.hmsearch-browse { display: none; }
+.hmbavatar[hidden], .hmcats h3[hidden] { display: none; }
+/* v11.72: no focus rings from taps on the phone's browse pages (focus moves there when a page opens) */
+:host([home][phone]) .hmbrowse :focus-visible { outline: none; box-shadow: none; }
+/* v11.72: phone Browse all = Spotify's Search page (sizes from an iPhone screenshot, 375pt wide) */
+:host([home][phone]) .hmbrowse.search-page .hmbback { display: none; }
+/* v11.75: computers: Browse all and its pages like Spotify's */
+:host([home]:not([phone])) .hmbrowse.round-back .hmbback {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%;
+  background: rgba(0, 0, 0, .55); color: #fff;
+}
+:host([home]:not([phone])) .hmbrowse.round-back .hmbback svg { width: 20px; height: 20px; fill: currentColor; transform: rotate(90deg); }
+:host([home]:not([phone])) .hmbrowse.round-back .hmbback:hover { background: rgba(0, 0, 0, .75); }
+:host([home]:not([phone])) .hmbrowse.browse-all .hmbheading {
+  /* v11.78: the top row stays put; the tiles scroll under it */
+  position: sticky; top: -2px; z-index: 3; box-sizing: content-box; /* -2px: over the pane's top padding */ min-height: 48px; margin: 0 -4px; padding: 8px 4px;
+  background: #1e1b24; box-shadow: 0 6px 12px -6px rgba(0, 0, 0, .5);
+}
+:host([home]:not([phone])) .hmbrowse.browse-all .hmbtitle {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+:host([home]:not([phone])) .hmbrowse.browse-all .hmbtools {
+  position: sticky; top: 6px; z-index: 4; justify-content: center; margin: -56px auto 16px; max-width: 840px; pointer-events: none;
+}
+:host([home]:not([phone])) .hmbrowse.browse-all .hmbtools > * { pointer-events: auto; }
+:host([home]:not([phone])) .hmbrowse.browse-all .hmcats > h3:first-child { margin-top: 12px; }
+:host([home]:not([phone])) .hmbrowse.browse-all .hmbtools input {
+  width: min(100% - 96px, 480px); min-height: 48px; padding: 0 16px 0 48px; border-radius: 24px; background: #1f1f1f;
+  color: #fff; font: 400 16px var(--t); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+  background: #1f1f1f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23b3b3b3'%3E%3Cpath d='M10 2.5a7.5 7.5 0 0 1 5.9 12.1l5.3 5.3-1.4 1.4-5.3-5.3A7.5 7.5 0 1 1 10 2.5zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z'/%3E%3C/svg%3E") no-repeat 14px center / 24px;
+}
+:host([home]:not([phone])) .hmbrowse.browse-all .hmbtools input:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); background-color: #2a2a2a; }
+:host([home]:not([phone])) .hmbrowse.browse-all .hmbtools input:focus { box-shadow: inset 0 0 0 2px #fff; outline: none; }
+:host([home]:not([phone])) .hmbrowse.browse-all .hmcats { max-width: 840px; margin-inline: auto; padding-bottom: 24px; }
+:host([home]:not([phone])) .hmbrowse.browse-all .hmcats h3 { margin: 28px 0 16px; font: 700 24px/1.2 var(--t); letter-spacing: -.02em; }
+:host([home]:not([phone])) .hmbrowse.browse-all .hmcat-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 176px), 1fr)); gap: 24px; }
+:host([home]:not([phone])) .hmbrowse.browse-all .hmcat { padding: 16px; font-size: clamp(18px, 2cqw, 24px); }
+:host([home]:not([phone])) .hmbrowse.browse-all .hmcat-art { width: 43%; right: -6%; bottom: -7%; }
+/* the genre page: a coloured band with a huge title, then rows */
+:host([home]:not([phone])) .hmbrowse.tile-page {
+  padding: 16px 24px 24px; border-radius: 8px;
+  background: linear-gradient(var(--cat, #535353) 0, color-mix(in srgb, var(--cat, #535353) 70%, #000) 300px,
+    color-mix(in srgb, var(--cat, #535353) 22%, #121212) 300px, #121212 620px) no-repeat;
+}
+:host([home]:not([phone])) .hmbrowse.tile-page .hmbheading { flex-wrap: wrap; align-content: flex-end; min-height: 268px; margin: 0 0 32px; } /* v11.79: title at the band's foot */
+:host([home]:not([phone])) .hmbrowse.tile-page .hmbtitle {
+  flex-basis: 100%; font: 800 clamp(48px, 8cqw, 96px)/1 var(--t); letter-spacing: -.04em; overflow-wrap: anywhere;
+}
+:host([home]:not([phone])) .hmbrowse.tile-page .hmbstatus:empty { display: none; }
+:host([home]:not([phone])) .hmbrowse.tile-page .hmsec-head { margin: 8px 0 8px; }
+:host([home]:not([phone])) .hmbrowse.tile-page .hmsec-head h3 { margin: 0; font: 700 24px/1.2 var(--t); letter-spacing: -.02em; }
+:host([home]:not([phone])) .hmbrowse.tile-page .hmsec-head .hm-show-all {
+  min-height: 0; padding: 0; border-radius: 0; background: none; color: #b3b3b3; font: 700 14px var(--t);
+}
+:host([home]:not([phone])) .hmbrowse.tile-page .hmsec-head .hm-show-all:hover { color: #fff; text-decoration: underline; }
+:host([home]:not([phone])) .hmbrowse.tile-page .hmsec-row {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); grid-auto-rows: 0; grid-template-rows: auto;
+  gap: 0 4px; margin: 0 -12px 28px; padding: 0; overflow: hidden;
+}
+:host([home]:not([phone])) .hmbrowse.tile-page .hmsec-item { width: auto; padding: 12px; border-radius: 8px; transition: background-color .15s ease; }
+:host([home]:not([phone])) .hmbrowse.tile-page .hmsec-item:hover { background: rgba(255, 255, 255, .07); }
+:host([home]:not([phone])) .hmbrowse.tile-page .hmsec-art { width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+:host([home]:not([phone])) .hmbrowse.tile-page .hmsec-art.hm-artist-cover { border-radius: 50%; }
+:host([home]:not([phone])) .hmbrowse.tile-page .hmsec-info { margin-top: 8px; }
+:host([home]:not([phone])) .hmbrowse.tile-page .hmsec-text { display: block; -webkit-line-clamp: unset; }
+.hmsec-text b { display: block; overflow: hidden; color: #fff; font: 400 16px/1.35 var(--t); white-space: nowrap; text-overflow: ellipsis; }
+.hmsec-text small {
+  display: -webkit-box; overflow: hidden; margin-top: 2px; color: #b3b3b3; font: 400 14px/1.35 var(--t);
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.hmsec-text small:empty { display: none; }
+/* a Show all page from it: a plain grid of covers */
+:host([home]:not([phone])) .hmbrowse.flat-page .hmbheading { margin: 8px 0 24px; gap: 16px; }
+:host([home]:not([phone])) .hmbrowse.flat-page .hmbtitle { font: 700 32px/1.2 var(--t); letter-spacing: -.02em; }
+:host([home]:not([phone])) .hmbrowse.flat-page .hmbstatus { display: none; }
+:host([home]:not([phone])) .hmbrowse.flat-page .hmbgrid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px 4px; margin-inline: -12px; }
+:host([home]:not([phone])) .hmbrowse.flat-page .hmbgrid article { padding: 12px; background: none; }
+:host([home]:not([phone])) .hmbrowse.flat-page .hmbgrid article:hover { background: rgba(255, 255, 255, .07); }
+:host([home]:not([phone])) .hmbrowse.flat-page .hmbgrid .hmbcover { border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
+:host([home][phone]) .hmbrowse.search-page .hmbheading { gap: 12px; margin: 10px 0 18px; min-height: 40px; }
+:host([home][phone]) .hmbrowse.search-page .hmbtitle { font: 700 26px/1.1 var(--t); letter-spacing: -.02em; }
+.hmbavatar {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
+  background: #1ed760; color: #000; font: 500 16px/1 var(--t);
+}
+:host([home][phone]) .hmbrowse.search-page .hmbtools { margin-bottom: 16px; }
+:host([home][phone]) .hmbrowse.search-page .hmbtools input {
+  width: 100%; min-height: 48px; padding: 0 12px 0 48px; border-radius: 6px; color: #000; font: 500 16px var(--t);
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 2.5a7.5 7.5 0 0 1 5.9 12.1l5.3 5.3-1.4 1.4-5.3-5.3A7.5 7.5 0 1 1 10 2.5zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z'/%3E%3C/svg%3E") no-repeat 14px center / 24px;
+}
+:host([home][phone]) .hmbrowse.search-page .hmbtools input::placeholder { color: #535353; opacity: 1; }
+:host([home][phone]) .hmbrowse.search-page .hmcat-grid { gap: 16px; }
+:host([home][phone]) .hmbrowse.search-page .hmcat {
+  aspect-ratio: 2.68; padding: 9px 9px; border-radius: 4px; font: 700 17px/1.15 var(--t); letter-spacing: -.01em;
+}
+:host([home][phone]) .hmbrowse.search-page .hmcat-name { max-width: 76%; }
+:host([home][phone]) .hmbrowse.search-page .hmcat-art { width: 31%; right: -3%; bottom: -14%; border-radius: 3px; }
+:host([home][phone]) .hmbrowse.search-page .hmcats h3 { margin: 30px 0 14px; font: 700 22px/1.2 var(--t); letter-spacing: -.02em; }
+/* v11.72: phone genre page: the tile's colour at the top, a big title, rows of covers */
+:host([home][phone]) .hmbrowse.tile-page {
+  /* v11.73: the colour starts at the very top (over the home screen's top padding) */
+  margin-top: calc(-1 * max(8px, var(--c3d-safe-top, 0px))); padding-top: max(8px, var(--c3d-safe-top, 0px));
+  background: linear-gradient(color-mix(in srgb, var(--cat, #535353) 55%, #121212) 0, #121212 220px) no-repeat;
+}
+:host([home][phone]) .hmbrowse.tile-page .hmbheading { flex-wrap: wrap; row-gap: 0; margin: 4px 0 0; }
+:host([home][phone]) .hmbrowse.tile-page .hmbback { width: 44px; height: 44px; background: rgba(0, 0, 0, .22); }
+:host([home][phone]) .hmbrowse.tile-page .hmbtitle { flex-basis: 100%; margin-top: 14px; font: 700 40px/1.2 var(--t); letter-spacing: -.03em; }
+:host([home][phone]) .hmbrowse.tile-page .hmb-layout { display: none; }
+:host([home][phone]) .hmbrowse.tile-page .hmbstatus:empty { display: none; }
+:host([home][phone]) .hmbrowse.tile-page .hmcats h3 { margin: 16px 0 10px; font: 700 22px/1.2 var(--t); letter-spacing: -.02em; }
+:host([home][phone]) .hmbrowse.tile-page .hmcats > h3:first-child { margin-top: 12px; }
+/* v11.74: row headings with Show all on the genre page */
+:host([home][phone]) .hmbrowse.tile-page .hmsec-head { margin: 16px 0 10px; }
+:host([home][phone]) .hmbrowse.tile-page .hmcats > .hmsec-head:first-child { margin-top: 12px; }
+:host([home][phone]) .hmbrowse.tile-page .hmsec-head h3 { margin: 0; }
+:host([home][phone]) .hmbrowse.tile-page .hmsec-head .hm-show-all { font: 600 13px var(--t); }
+.hmsec-row {
+  display: flex; gap: 12px; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px; scrollbar-width: none;
+}
+.hmsec-row::-webkit-scrollbar { display: none; }
+/* v11.73: every cover in a row the same size, lined up at the top */
+.hmsec-row { align-items: flex-start; }
+.hmsec-item { flex: none; display: flex; flex-direction: column; width: 140px; scroll-snap-align: start; }
+.hmbrowse .hmsec-art {
+  position: relative; display: block; flex: none; width: 140px; height: 140px; min-height: 0; padding: 0; overflow: hidden;
+  border-radius: 4px; background: #282828;
+}
+.hmsec-info { align-items: flex-start; margin-top: 10px; }
+.hmsec-art .hm-real-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hmsec-art.hm-artist-cover { border-radius: 50%; }
+.hmsec-text {
+  flex: 1; min-width: 0; display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  color: #b3b3b3; font: 400 14px/1.3 var(--t);
+}
+:host([home]:not([phone])) .hmh .hmsearch-browse:not([hidden]) {
+  position: absolute; inset-block: 0; inset-inline-end: 6px; display: grid; place-items: center; width: 40px;
+  min-height: 0; padding: 0; border-radius: 50%; background: transparent; color: rgba(255, 255, 255, .7); cursor: pointer;
+}
+:host([home]:not([phone])) .hmh .hmsearch-browse::before {
+  content: ''; position: absolute; inset-inline-start: -5px; inset-block: 10px; width: 1px; background: rgba(255, 255, 255, .3);
+}
+:host([home]:not([phone])) .hmh .hmsearch-browse:hover { color: #fff; }
+/* v11.93: Spotify's search field: #1f1f1f (like the Home button), #2a2a2a with a faint edge on hover */
+:host([home]:not([phone])) .hmh .hmsearch { background: #1f1f1f; transition: background-color .2s ease, box-shadow .2s ease; }
+:host([home]:not([phone])) .hmh .hmsearch-wrap:hover .hmsearch { background: #2a2a2a; box-shadow: inset 0 0 0 1px #333; }
+.hmsearch-browse svg { width: 22px; height: 22px; fill: currentColor; }
+:host([home]:not([phone])) .hmh .hmsearch-wrap:has(.hmsearch-browse:not([hidden])) .hmsearch { padding-inline-end: 88px; }
+:host([home]:not([phone])) .hmh .hmsearch-wrap:has(.hmsearch-browse:not([hidden])) .hmsearch-clear { inset-inline-end: 50px; }
 .hmbgrid article { position: relative; min-width: 0; padding: 8px; border-radius: 8px; background: rgba(255,255,255,.05); }
 .hmbgrid article:hover, .hmbgrid article:focus-within { background: rgba(255,255,255,.10); }
 .hmbgrid article b, .hmbgrid article small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 5px; }
@@ -11178,7 +12437,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 }
 :host([art-theme]:not([home])) .art-box:not(.off) { display: block; }
 .art-box.drag { transition: none; }
-.art-box.dim { opacity: .45; }
+.art-box.dim { opacity: 1; } /* v11.92: Jump back in shows the last song at full brightness, as on Spotify (was .45) */
 .art-box:focus { outline: none; }
 .art-box.kbd:focus-visible { outline: 2px solid #fff; outline-offset: 4px; } /* v11.35: no ring after a tap (iPhone showed one) */
 :host(:not([phone]):not([land])) .art-box { border-radius: 2.2%; } /* v11.34: Spotify's desktop cover corners */
@@ -11193,7 +12452,9 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host([art-theme][ctl]:not([phone]):not([land]):not([home])) .art-title { opacity: 1; visibility: visible; transition: opacity .25s ease; }
 .art-box img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
 .art-box img[hidden] { display: none; }
-:host([art-theme]) .np-cover { display: none; }
+/* v11.88: the home screen shows it (no big cover there). v11.96: computers show it on Now Playing too, like the other
+   themes; phones (upright or sideways) still hide it */
+:host([art-theme][phone]:not([home])) .np-cover, :host([art-theme][land]:not([home])) .np-cover { display: none; }
 /* v11.39 (v11.40: every theme but the Tape Recorder deck), phone held upright, Spotify's layout: no bottom row (Home / Queue / Connect / Full screen);
    Connect + where the song comes from under shuffle, Queue under repeat (.npx); no source line under the artist;
    the page's first card peeks in at the bottom (.pgs shorter) so it is clear there is more below. */
@@ -12143,6 +13404,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
         <div class="npx"><button class="npx-c" type="button" aria-label="Connect to a device">${svgIcon('connect')}<span class="npx-t"></span></button><span class="npx-r"><button class="phone-lyrics" type="button" aria-label="Lyrics unavailable" aria-pressed="false" disabled hidden>${svgIcon('mic')}</button><button class="npx-q" type="button" aria-label="Queue">${svgIcon('queue')}</button></span></div>
         <div class="ext">
           <button class="mic" type="button" aria-label="Lyrics" aria-pressed="false">${svgIcon('mic')}<span class="pl"><b>Lyrics</b><span class="plt"></span></span></button>
+          <button class="lbtn" type="button" aria-label="Your Library" aria-pressed="true" data-tip="Your Library">${svgIcon('library')}</button>
           <button class="qb" type="button" aria-label="Queue" aria-pressed="false">${svgIcon('queue')}</button>
           <button class="cb" type="button" aria-label="Connect to a device" aria-pressed="false">${svgIcon('connect')}<span class="pl cbt"></span></button>
           <div class="vol" hidden><button class="vb" type="button" aria-label="Mute">${svgIcon('volHigh')}</button><div class="bar vbar" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div><div class="knob"></div></div></div>
@@ -12185,21 +13447,24 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
         <section class="pgd" aria-label="Playing on" hidden><div class="pgh"><h3>Playing on</h3></div><div class="pgdr"><span class="pgdi">${svgIcon('connect')}</span><div class="pgdt"><b></b><span></span></div><button class="pgdo" type="button">Devices</button></div></section>
       </div></div>
       <section class="home" aria-label="Home">
-        <aside class="hmpanel" aria-label="Shortcuts">
-          <div class="hmpanel-head"><b>Shortcuts</b><button class="hmpanel-toggle" type="button">${svgIcon('chevDown')}</button></div>
+        <aside class="hmpanel" aria-label="Your Library">
+          <div class="hmpanel-head"><button class="hmpanel-toggle" type="button">${svgIcon('library')}<b>Your Library</b></button></div>
+          <div class="hmlib-chips" role="group" aria-label="Your Library filters"></div>
+          <div class="hmlib-tools"><button class="hmlib-find" type="button" aria-label="Search in Your Library" title="Search in Your Library">${svgIcon('search')}</button><input class="hmlib-search" type="search" placeholder="Search in Your Library" aria-label="Search in Your Library" hidden><button class="hmlib-sort" type="button" aria-label="Sort: Recents"><span>Recents</span>${svgIcon('queue')}</button></div>
           <p class="hmpin-note" role="status"></p>
           <ul class="hmpins"></ul>
-          <button class="hmpanel-device" type="button" aria-label="Choose a speaker">${svgIcon('connect')}<span>Choose a speaker</span></button>
+          <button class="hmpanel-device" type="button" aria-label="Choose a speaker" hidden>${svgIcon('connect')}<span>Choose a speaker</span></button>
         </aside>
-        <div class="hmain"><div class="hmfixed"><div class="hmh"><h2 class="hmg">Good evening</h2><button type="button" class="hmnow"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Now Playing</button><button class="hmp" type="button" aria-label="Choose a speaker">${svgIcon('connect')}<span></span></button></div><div class="hmtools"><div class="hmsearch-area"><div class="hmsearch-wrap"><span class="hmsearch-icon" aria-hidden="true">${svgIcon('search')}</span><input class="hmsearch" type="search" aria-label="Search loaded library" placeholder="What do you want to play?"><button class="hmsearch-clear" type="button" aria-label="Clear search" hidden>${svgIcon('close')}</button></div><button class="hmrefresh" type="button" aria-label="Refresh library" title="Refresh library">${svgIcon('refresh')}<span>Refresh</span></button></div><div class="hmfilterbar"><div class="hmfilters" role="group" aria-label="Library filters"><button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="playlist" aria-pressed="false">Playlists</button><button type="button" data-filter="album" aria-pressed="false">Albums</button><button type="button" data-filter="artist" aria-pressed="false">Artists</button><button type="button" data-filter="podcast" aria-pressed="false">Podcasts</button><button type="button" data-filter="radio" aria-pressed="false">Radio</button></div><button class="hmsort" type="button" aria-label="Sort alphabetically" aria-pressed="false">Recently played</button></div></div><p class="hmresults" role="status"></p></div><div class="hmscroll"><div class="hmb"><div class="hmrecent"></div></div><div class="hmgrid-pager" hidden><p role="status"></p><button type="button" class="hmgrid-more">Load more</button></div></div>
+        <div class="hmain"><div class="hmfixed"><div class="hmh"><div class="hmnav"><button type="button" class="hmnav-back" aria-label="Go back" disabled>${svgIcon('chevDown')}</button><button type="button" class="hmnav-fwd" aria-label="Go forward" disabled>${svgIcon('chevDown')}</button></div><h2 class="hmg">Good evening</h2><button type="button" class="hmhomebtn" aria-label="Home" title="Home">${svgIcon('homeOn')}</button><button type="button" class="hmnow"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Now Playing</button><button class="hmp" type="button" aria-label="Choose a speaker">${svgIcon('connect')}<span></span></button></div><div class="hmtools"><div class="hmsearch-area"><div class="hmsearch-wrap"><span class="hmsearch-icon" aria-hidden="true">${svgIcon('search')}</span><input class="hmsearch" type="search" aria-label="Search loaded library" placeholder="What do you want to play?"><button class="hmsearch-clear" type="button" aria-label="Clear search" hidden>${svgIcon('close')}</button><button class="hmsearch-browse" type="button" aria-label="Browse all" title="Browse all">${svgIcon('browse')}</button></div><button class="hmrefresh" type="button" aria-label="Refresh library" title="Refresh library">${svgIcon('refresh')}<span>Refresh</span></button></div><div class="hmfilterbar"><div class="hmfilters" role="group" aria-label="Library filters"><button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="playlist" aria-pressed="false">Playlists</button><button type="button" data-filter="album" aria-pressed="false">Albums</button><button type="button" data-filter="artist" aria-pressed="false">Artists</button><button type="button" data-filter="podcast" aria-pressed="false">Podcasts</button><button type="button" data-filter="radio" aria-pressed="false">Radio</button></div><button class="hmsort" type="button" aria-label="Sort alphabetically" aria-pressed="false">Recently played</button></div></div><p class="hmresults" role="status"></p></div><div class="hmscroll"><div class="hmb"><div class="hmrecent"></div></div><div class="hmgrid-pager" hidden><p role="status"></p><button type="button" class="hmgrid-more">Load more</button></div></div>
         <section class="hmbrowse" aria-label="Browse library" hidden>
-          <div class="hmbheading"><button type="button" class="hmbback">‹ Home</button><h2 class="hmbtitle"></h2><div class="hmbactions"><button type="button" class="hmb-layout" hidden>List</button><button type="button" class="hmbplayall hmbplay" hidden>Play all</button><button type="button" data-enqueue="next" hidden>Play next</button><button type="button" data-enqueue="add" hidden>Add to queue</button></div></div>
+          <div class="hmbheading"><button type="button" class="hmbback">‹ Home</button><span class="hmbavatar" aria-hidden="true" hidden></span><h2 class="hmbtitle"></h2><div class="hmbactions"><button type="button" class="hmb-layout" hidden>List</button><button type="button" class="hmbplayall hmbplay" hidden>Play all</button><button type="button" data-enqueue="next" hidden>Play next</button><button type="button" data-enqueue="add" hidden>Add to queue</button></div></div>
           <div class="hmbqueue-status" role="status"></div>
           <div class="hmbtools"><input class="hmbsearch" type="search" placeholder="Search this shelf" aria-label="Search this shelf"><select class="hmbsort" aria-label="Sort this shelf"><option value="recent">Recently played</option><option value="name">A–Z</option></select></div>
-          <p class="hmbstatus" role="status"></p><div class="hmbgrid"></div><button type="button" class="hmbmore" hidden>Load more</button>
+          <p class="hmbstatus" role="status"></p><div class="hmcats" hidden></div><div class="hmbgrid"></div><button type="button" class="hmbmore" hidden>Load more</button>
         </section><div class="hmstatus" role="status" aria-atomic="true"></div><div class="hmmini" role="button" tabindex="0" aria-label="Open the player"><div class="hmmini-cover"><img alt="" hidden><span class="quality-sticker" hidden></span></div><div class="hmmt"><b></b><div class="hmmt-detail">${svgIcon('speaker')}<span></span></div></div><span class="hmmini-progress" aria-hidden="true" hidden></span><button class="hmmdev" type="button" aria-label="Connect to a device">${svgIcon('speakerBox')}</button><button class="hmmlk" type="button" aria-label="Save to your favourites" hidden></button><button class="hmmpp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button></div></div></section>
       <section class="lyv" aria-label="Lyrics"><h3 class="lyv-card-title">Lyrics</h3><div class="sc"><div class="lines"></div></div><div class="one" role="button" tabindex="0" aria-label="Open full-screen lyrics" aria-live="off"></div><button class="lyx" type="button" aria-label="Full-screen lyrics">${svgIcon('expand')}</button></section>
       <div class="qdim"></div>
+      <aside class="libsheet" aria-label="Your Library"></aside>
       <aside class="qp cp" aria-label="Connect to a device">
         <div class="qh">
           <div class="grip" aria-hidden="true"></div>
