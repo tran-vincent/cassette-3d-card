@@ -872,6 +872,13 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.104) ................. Safari after a page refresh: a tile, Jump back in, a queue row or the play button start
+ *                              Browser Mod's empty audio player during the click (_blessBrowserAudio), so Safari
+ *                              lets Music Assistant's song play when it arrives a moment later (it blocked the first)
+ *   (v11.103) ................. _retryStalledStart: idle on any new song counts (a playlist / album / artist tile
+ *                              loads its first song, whose id is not the tile's uri)
+ *   (v11.102) ................. _retryStalledStart watches from the click (every 0.5 s for 20 s): idle on the asked-for
+ *                              song for 1.5 s = ask once more. Music Assistant's answer can come long after the stall.
  *   (v11.101) ................. A song started on a player that was off (this browser's player after a page refresh)
  *                              is asked for once more if the player is still idle 2 s later: Browser Mod drops
  *                              the first one ~20 ms after starting it (_retryStalledStart; tiles and Jump back in)
@@ -4006,6 +4013,7 @@
     }
 
     _control(what, src = this._src(), play = !this._canPause(src)) {
+      if (play) this._blessBrowserAudio(); // v11.104: a play press, during the click
       this._resumeAt = null;
       if (what !== 'play') this._finishTransport();
       if (what === 'play' && this._transport) {
@@ -5171,6 +5179,7 @@
 
     // Plays the song in a tapped row: a queue row (kind = source key) or a Recently played row (kind = 'r' + key).
     _playFromRow(row) {
+      this._blessBrowserAudio(); // v11.104: during the click
       this._cancelPlaybackRequest();
       const kind = row.dataset.kind, v = row.dataset.v;
       if (kind === 'maQueue') { this._playQueueItem(row.dataset.player, v); return; }
@@ -6197,6 +6206,7 @@
 
     // Plays the last song again from where it stopped (Jump back in); tile is the home tile to mark busy.
     _resumeLast(tile) {
+      this._blessBrowserAudio(); // v11.104: during the click
       const L = this._lastSong(), h = this._hass;
       if (!L || !h) return;
       const S = h.states, up = (x) => !!(x && S[x] && S[x].state !== 'unavailable');
@@ -6213,7 +6223,7 @@
         const d = L.uri ? { media_id: L.uri, media_type: 'track', enqueue: 'play' } : { media_id: L.t, media_type: 'track', enqueue: 'play', ...(L.a ? { artist: L.a } : {}) };
         const send = () => this._hass.callService('music_assistant', 'play_media', { ...d, entity_id: tg });
         job = send();
-        if (st.state === 'off') Promise.resolve(job).then(() => this._retryStalledStart(tg, request, send), () => {}); // v11.101
+        if (st.state === 'off') this._retryStalledStart(tg, request, send, L.uri); // v11.101 / v11.102: watched from the click
       } else if (L.cid) job = this._hass.callService('media_player', 'play_media', { entity_id: tg, media_content_id: L.cid, media_content_type: L.ctype || 'music' });
       else {
         if (pending) this._finishHomePlayback("Couldn’t start playback.");
@@ -8694,21 +8704,49 @@
 
     // v11.101: After a page refresh this browser's player starts "off", and the first song sent to it stops at once
     // (Browser Mod: playing, then idle about 20 ms later); asking a second time plays it. So when the speaker was off,
-    // send the same request once more if it is still idle 2 s later (not playing, paused or buffering).
-    _retryStalledStart(tg, request, again) {
-      let tries = 0;
+    // send the same request once more if it sits idle on that song for 1.5 s. v11.102: watched from the click (every
+    // 0.5 s for up to 20 s), not from when Music Assistant answers: its answer can come much later than the failure.
+    _retryStalledStart(tg, request, again, uri) {
+      const t0 = Date.now(), before = this._hass?.states[tg]?.attributes?.media_content_id || '';
+      let idleSince = 0;
       const check = () => {
-        if (this._playRequest !== request || !this._hass) return;
-        const st = this._hass.states[tg]?.state;
-        if (st === 'playing' || st === 'paused' || st === 'buffering') return;
-        if (st !== 'idle') { if (++tries < 4) setTimeout(check, 1000); return; }
-        console.info('[cassette-3d-card] the first start stalled (player was off); asking once more');
-        Promise.resolve().then(again).then(() => setTimeout(() => this._syncPlayer(), 600), (e) => console.warn('[cassette-3d-card] retry failed', e));
+        if (this._playRequest !== request || !this._hass || Date.now() - t0 > 20000) return;
+        const st = this._hass.states[tg], state = st?.state;
+        if (state === 'playing' || state === 'paused' || state === 'buffering') return;
+        // v11.103: a playlist / album / artist tile loads its first song, so any new song counts, not just the tile's uri
+        const cid = st?.attributes?.media_content_id || '';
+        const onSong = !!cid && (cid === uri || cid !== before);
+        if (state === 'idle' && onSong) {
+          if (!idleSince) idleSince = Date.now();
+          else if (Date.now() - idleSince >= 1500) {
+            console.info('[cassette-3d-card] the first start stalled (player was off); asking once more');
+            Promise.resolve().then(again).then(() => setTimeout(() => this._syncPlayer(), 600), (e) => console.warn('[cassette-3d-card] retry failed', e));
+            return;
+          }
+        } else idleSince = 0;
+        setTimeout(check, 500);
       };
-      setTimeout(check, 2000);
+      setTimeout(check, 500);
+    }
+
+    // v11.104: Safari lets a page start sound only from a click, and only on an audio element that was started from a
+    // click before. After a page refresh Browser Mod's player has not been, and Music Assistant's song reaches it too late
+    // after the first click (the player is switched on first), so Safari blocks it (paused / idle at once). Starting
+    // Browser Mod's empty player during the click (nothing loaded, so nothing plays) lets Safari trust it from then on.
+    // Elements that already hold a song are left alone (it would restart). Other browsers do not need it.
+    _blessBrowserAudio() {
+      const bm = window.browser_mod;
+      for (const el of [bm?._audio_player, bm?._video_player]) {
+        if (!el || el._c3dBlessed) continue;
+        const loaded = !!el.src && el.src !== window.location.href;
+        if (loaded) continue;
+        el._c3dBlessed = true;
+        try { const r = el.play(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* not allowed: nothing to do */ }
+      }
     }
 
     _homePlay(el, it = (this._homeItems || [])[+el.dataset.i]) {
+      this._blessBrowserAudio(); // v11.104: during the click
       const tg = this._homeTarget();
       if (!it || this._homePlayback) return;
       if (it.kind === 'resume') { this._resumeLast(el); return; }
@@ -8720,10 +8758,10 @@
       try { localStorage.setItem(HOME_KEY, tg); } catch (e) { /* blocked */ }
       this._noteHomePlayed(it); // v11.66: for the Recents shelf
       const send = () => this._hass.callService('music_assistant', 'play_media', { ...data, entity_id: tg });
+      if (cold) this._retryStalledStart(tg, pending.request, send, it.uri); // v11.102: watched from the click
       Promise.resolve().then(send)
         .then(() => {
           if (this._playRequest !== pending.request) return;
-          if (cold) this._retryStalledStart(tg, pending.request, send);
           // follow it while it plays, unless Connect / entity already points at this speaker (its Music Assistant copy)
           const S = this._hass.states, mine = [this._picked, this._config.entity].some((c) => c && S[c] && maTwin(this._hass, c) === tg);
           if (!mine) this._followStarted(tg); // v11.23: not saved, so the card goes back to its usual choice afterwards
