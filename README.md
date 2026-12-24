@@ -87,6 +87,7 @@ All options are optional and can be set in the visual editor.
 | `turntable_finish` | `black` | `silver` or `oak` |
 | `cd_finish` | `clear` | `black`, `white`, `neon_yellow` or `neo_blue` |
 | `artist_bio` | `true` | Short artist biographies from Wikipedia (`false` turns them off and makes no requests) |
+| `liked_songs` | `true` | A **Liked Songs** tile first on the home screen. It plays Music Assistant's *All favorited tracks* playlist, which collects the songs you favourite with ⊕ (`liked_songs_uri` picks another playlist) |
 | `source` | `auto` | `auto`, `entity`, or `always` (the tape always spins, no player) |
 | `height` | `460px` | Card height outside panel views |
 | `connect_include` | none | Players to always list in Connect |
