@@ -873,6 +873,17 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.144) ................. Turning the phone with the queue / Connect sheet open redraws it at once (_setPhone /
+ *                              _setLand), so the old layout's covers no longer flash; .npc only on the upright phone
+ *   (v11.143) ................. The theme covers in the sideways Queue sheet too (cassettes / sleeves / jewel cases; the
+ *                              playing song's reels, record or disc turn while playing)
+ *   (v11.142) ................. Phone Queue sheet theme covers: Turntable = record sleeve with the record peeking out,
+ *                              CD Player = clear jewel case; in the Now playing card the record / a printed disc (--art)
+ *                              slides out and spins while playing (c3d-queue-reel)
+ *   (v11.141) ................. Sideways Queue sheet: song lengths line up at the right end (.tx flex 1)
+ *   (v11.140) ................. Phone Queue sheet: Shuffle lines up with the songs' lengths on the right
+ *   (v11.139) ................. Upright phone, cassette theme: the 3D cassette shows again (the page's solid gradient
+ *                              (.pg, v11.50) covered the canvas; its first screen is now see-through for that theme)
  *   (v11.135) ................. Sideways phone: no scroll bar in the Queue and Connect sheets either
  *   (v11.134) ................. Phone sheets, second pass against Spotify: Queue title / pill / Next up alignment, Connect
  *                              title, card inset and row gap; no scroll bars; Connect swipes up to full height
@@ -5252,8 +5263,9 @@
     // Puts a cover picture in a queue row.
     _setRowArt(box, url) {
       const im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; im.loading = 'lazy'; im.src = url;
-      im.onerror = () => im.remove();
+      im.onerror = () => { im.remove(); box.style.removeProperty('--art'); };
       box.textContent = ''; box.appendChild(im);
+      box.style.setProperty('--art', `url("${String(url).replace(/"/g, '%22')}")`); // v11.142: the CD theme prints it on the disc
     }
 
     // Loads a missing queue cover (the picture inside the music file), at most 3 at a time, and shares it with
@@ -5399,6 +5411,10 @@
       // v11.7: on the phone the controls live in the page that scrolls up (.pg .pgs); elsewhere back in the card
       if (on) E.pgs.appendChild(E.ctl); else { E.pg.scrollTop = 0; E.pg.parentNode.insertBefore(E.ctl, E.pg); }
       this._qsig = null; this._csig = null; this._lyvKey = null;
+      // v11.144: redraw an open queue / Connect sheet for the new layout now (it waited for the next player sync,
+      // so turning the phone showed the old layout's covers, e.g. the upright sheet's cassettes, for a moment)
+      if (this._view === 'queue') this._renderQueue();
+      if (this._view === 'connect') this._renderConnect();
       this._closeMenu();
       if (on && !this._fs) this._showControls(this._input);
       this._paintTop();
@@ -5426,6 +5442,10 @@
       if (!on) this._landSides(false);
       if (on) E.cvs.appendChild(E.vol); else if (!this.hasAttribute('phone')) E.ext.insertBefore(E.vol, E.fs);
       this._qsig = null; this._csig = null; this._lyvKey = null;
+      // v11.144: redraw an open queue / Connect sheet for the new layout now (it waited for the next player sync,
+      // so turning the phone showed the old layout's covers, e.g. the upright sheet's cassettes, for a moment)
+      if (this._view === 'queue') this._renderQueue();
+      if (this._view === 'connect') this._renderConnect();
       this._closeMenu();
       if (on) this._showControls(this._input); else this._armHide();
       this._paintTop();
@@ -11115,6 +11135,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .ql .row .du { flex: none; color: rgba(255, 255, 255, .65); font: 500 15px/1 var(--t); font-variant-numeric: tabular-nums; }
 .npc { display: flex; align-items: center; gap: 18px; margin: 16px 16px 6px; padding: 16px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .05); }
 .npc .art { flex: none; width: 140px; height: 90px; border-radius: 8px; }
+:host(:not([phone])) .npc { display: none; } /* v11.144: the Now playing card is the upright phone's only */
 .npc .tx { min-width: 0; }
 .npc .k { color: #fff; font: 600 13px/1.4 var(--t); text-transform: uppercase; letter-spacing: .06em; }
 .npc .ti { color: #1ed760; font: 700 24px/1.25 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -11289,10 +11310,16 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host([phone]) .qtop .qtt { gap: calc(var(--u, 1) * 1px); }
 :host([phone]) .qtop .qclr { margin-top: calc(var(--u, 1) * -2px); }
 :host([phone]) .qu .nxh, :host([phone]) .qu .queue-summary { margin-left: calc(var(--u, 1) * 15px); }
+/* v11.140: Shuffle ends at the same right edge as the songs' lengths (the rows' 14 pt right padding, no button padding) */
+:host([phone]) .qu .nxh { margin-right: calc(var(--u, 1) * 14px); }
+:host([phone]) .qu .nxs { padding-inline: 0; }
 :host([phone]) .cp .qh { padding-top: calc(var(--u, 1) * 32px); }
 :host([phone]) .cp .row.dev.cur { margin: 0 calc(var(--u, 1) * 7px) calc(var(--u, 1) * 6px); }
 :host([phone]) .cp .row.dev:not(.cur) { gap: calc(var(--u, 1) * 8.5px); }
 :host(:is([phone], [land])) .qp .ql { scrollbar-width: none; } /* v11.135: sideways too */
+/* v11.141: sideways Queue sheet: the song text takes the free width, so every length sits at the right end */
+:host([land]) .qu .ql .row .tx { flex: 1; min-width: 0; }
+:host([land]) .qu .ql .row .du { margin-left: auto; text-align: right; }
 :host(:is([phone], [land])) .qp .ql::-webkit-scrollbar { display: none; }
 :host([phone][connect-expanded]) .qp.cp { height: calc(100% - calc(var(--u, 1) * 10px) - max(env(safe-area-inset-bottom, 0px), var(--c3d-bot, 0px)) - 8px - var(--c3d-safe-top, 0px)); }
 :host([home][phone][connect-expanded]) .qp.cp { height: calc(100% - var(--c3d-nav-h, 0px) - calc(var(--u, 1) * 10px) - 8px - var(--c3d-safe-top, 0px)); }
@@ -12355,6 +12382,99 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host(:is([art-theme], [tn], [cd-player])) .hm-tape-art { background: rgba(68, 63, 72, .62); color: transparent; }
 :host(:is([art-theme], [tn], [cd-player])) .hm-tape-art::before { content: none; }
 :host(:is([art-theme], [tn], [cd-player])) .hmpin-art { background: rgba(68, 63, 72, .62); }
+/* v11.142: theme covers in the phone Queue sheet. Turntable: the cover is a record sleeve with the black record peeking
+   out on the right (its label in the cover's colour); in the Now playing card the record is further out and spins while
+   music plays. CD Player: the cover sits in a clear jewel case (hinge strip on the left); in the Now playing card a silver
+   disc with the cover printed on it (--art, _setRowArt) slides out on the right and spins while music plays. A missing
+   cover is the plain grey sleeve / booklet. The spin is the cassette's (c3d-queue-reel, paused unless playing, none with
+   reduced motion). */
+:host([phone][tn]) .qu .ql .row .art, :host([phone][tn]) .qu .npc .art, :host([phone][cd-player]) .qu .ql .row .art, :host([phone][cd-player]) .qu .npc .art {
+  overflow: visible; border: 0; border-radius: 0; background: none;
+}
+:host([phone][tn]) .qu .ql .row .art { width: calc(var(--u, 1) * 62px); height: calc(var(--u, 1) * 46px); }
+:host([phone][tn]) .qu .npc .art { width: calc(var(--u, 1) * 88px); height: calc(var(--u, 1) * 56px); }
+:host([phone][tn]) .qu .ql .row .art img, :host([phone][tn]) .qu .npc .art img { position: absolute; inset: auto; left: 0; top: 0; width: calc(var(--u, 1) * 46px); height: calc(var(--u, 1) * 46px); z-index: 2; border-radius: calc(var(--u, 1) * 2px); object-fit: cover; }
+:host([phone][tn]) .qu .npc .art img { width: calc(var(--u, 1) * 56px); height: calc(var(--u, 1) * 56px); }
+:host([phone][tn]) .qu .ql .row .art::after, :host([phone][tn]) .qu .npc .art::after {
+  content: ""; position: absolute; top: auto; right: auto; bottom: auto; left: auto; aspect-ratio: auto; animation: none; left: 0; top: 0; width: calc(var(--u, 1) * 46px); height: calc(var(--u, 1) * 46px); z-index: 1;
+  border-radius: calc(var(--u, 1) * 2px); background: rgba(68, 63, 72, .62); box-shadow: calc(var(--u, 1) * 2px) 0 calc(var(--u, 1) * 4px) rgba(0, 0, 0, .55);
+}
+:host([phone][tn]) .qu .npc .art::after { width: calc(var(--u, 1) * 56px); height: calc(var(--u, 1) * 56px); }
+:host([phone][tn]) .qu .ql .row .art::before, :host([phone][tn]) .qu .npc .art::before {
+  content: ""; position: absolute; top: auto; right: auto; bottom: auto; left: auto; aspect-ratio: auto; animation: none; left: calc(var(--u, 1) * 18px); top: calc(var(--u, 1) * 2px); width: calc(var(--u, 1) * 42px); height: calc(var(--u, 1) * 42px); z-index: 0;
+  border-radius: 50%; background: radial-gradient(circle, #111 0 3%, transparent 3.5%), radial-gradient(circle at 50% 38%, rgba(255, 255, 255, .85) 0 2%, transparent 2.6%), radial-gradient(circle, var(--c3d-bg-top, #b0372b) 0 30%, #0a0a0a 31% 33%, transparent 34%), repeating-radial-gradient(circle, #1c1c1c 0 1px, #0b0b0b 1px 2px); box-shadow: 0 calc(var(--u, 1) * 1px) calc(var(--u, 1) * 3px) rgba(0, 0, 0, .6);
+}
+:host([phone][tn]) .qu .npc .art::before { left: calc(var(--u, 1) * 34px); width: calc(var(--u, 1) * 52px); height: calc(var(--u, 1) * 52px); }
+:host([phone][cd-player]) .qu .ql .row .art { width: calc(var(--u, 1) * 50px); height: calc(var(--u, 1) * 46px); }
+:host([phone][cd-player]) .qu .npc .art { width: calc(var(--u, 1) * 88px); height: calc(var(--u, 1) * 56px); }
+:host([phone][cd-player]) .qu .ql .row .art img, :host([phone][cd-player]) .qu .npc .art img { position: absolute; inset: auto; left: calc(var(--u, 1) * 5px); top: calc(var(--u, 1) * 1px); width: calc(var(--u, 1) * 44px); height: calc(var(--u, 1) * 44px); z-index: 2; border-radius: 0; object-fit: cover; }
+:host([phone][cd-player]) .qu .npc .art img { left: calc(var(--u, 1) * 6px); width: calc(var(--u, 1) * 53px); height: calc(var(--u, 1) * 54px); }
+:host([phone][cd-player]) .qu .ql .row .art::after, :host([phone][cd-player]) .qu .npc .art::after {
+  content: ""; position: absolute; top: auto; right: auto; bottom: auto; left: auto; aspect-ratio: auto; animation: none; left: 0; top: 0; width: calc(var(--u, 1) * 50px); height: calc(var(--u, 1) * 46px); z-index: 3; box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, .38); border-radius: calc(var(--u, 1) * 2px); pointer-events: none;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .3) 0 calc(var(--u, 1) * 4px), rgba(255, 255, 255, .1) calc(var(--u, 1) * 4px) calc(var(--u, 1) * 5px), transparent calc(var(--u, 1) * 5px)),
+    linear-gradient(135deg, rgba(255, 255, 255, .26), transparent 38%, transparent 72%, rgba(255, 255, 255, .1));
+  box-shadow: 0 calc(var(--u, 1) * 1px) calc(var(--u, 1) * 4px) rgba(0, 0, 0, .5);
+}
+:host([phone][cd-player]) .qu .npc .art::after { width: calc(var(--u, 1) * 60px); height: calc(var(--u, 1) * 56px); }
+:host([phone][cd-player]) .qu .ql .row .art::before {
+  content: ""; position: absolute; top: auto; right: auto; bottom: auto; left: auto; aspect-ratio: auto; animation: none; left: calc(var(--u, 1) * 5px); top: calc(var(--u, 1) * 1px); width: calc(var(--u, 1) * 44px); height: calc(var(--u, 1) * 44px); z-index: 1; border-radius: 0; background: rgba(68, 63, 72, .62);
+}
+:host([phone][cd-player]) .qu .npc .art { background: linear-gradient(rgba(68, 63, 72, .62), rgba(68, 63, 72, .62)) calc(var(--u, 1) * 6px) calc(var(--u, 1) * 1px) / calc(var(--u, 1) * 53px) calc(var(--u, 1) * 54px) no-repeat; }
+:host([phone][cd-player]) .qu .npc .art::before {
+  content: ""; position: absolute; top: auto; right: auto; bottom: auto; left: auto; aspect-ratio: auto; animation: none; left: calc(var(--u, 1) * 34px); top: calc(var(--u, 1) * 2px); width: calc(var(--u, 1) * 52px); height: calc(var(--u, 1) * 52px); z-index: 0; border-radius: 50%;
+  background: radial-gradient(circle, transparent 0 13%, rgba(255, 255, 255, .75) 13.5% 15%, rgba(205, 210, 217, .92) 15.5% 30%, rgba(255, 255, 255, .5) 30.5% 31%, transparent 31.5%), conic-gradient(from 20deg, rgba(255, 255, 255, .28), rgba(255, 190, 240, .18), rgba(170, 220, 255, .22), rgba(220, 255, 200, .16), rgba(255, 240, 190, .2), rgba(255, 255, 255, .28)), var(--art, none) center / cover no-repeat, conic-gradient(#d4d8de, #f3e8f6, #c8d6e6, #e8f1de, #f5ecd6, #d4d8de);
+  -webkit-mask: radial-gradient(circle, transparent 0 6.5%, #000 7%); mask: radial-gradient(circle, transparent 0 6.5%, #000 7%);
+  box-shadow: 0 calc(var(--u, 1) * 1px) calc(var(--u, 1) * 3px) rgba(0, 0, 0, .45);
+}
+:host([phone][view="queue"]:is([tn], [cd-player])) .qu .npc .art::after { animation: none; }
+/* v11.143: the same theme covers in the sideways Queue sheet (fixed px: --u is the upright phone's scale). Cassette:
+   little cassettes; Turntable: sleeves with the record peeking out; CD Player: jewel cases, the playing song's with its
+   printed disc out; the playing song's reels / record / disc turn while music plays (ha-card:has(.ctl .pp.on)).
+   Default keeps plain square covers. */
+:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row .art {
+  position: relative; width: 66px; height: 42px; border-radius: 5px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .28);
+  background: linear-gradient(#e9e1c9, #e9e1c9) 50% 14.706% / 86% 32% no-repeat, linear-gradient(160deg, #3b3b3b, #121212);
+}
+:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row .art img { position: absolute; left: 7%; top: 10%; width: 86%; height: 32%; object-fit: cover; border-radius: 2px; }
+:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row .art::before, :host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row .art::after {
+  content: ""; position: absolute; top: 48%; width: 26%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle closest-side, #211d1e 0 50%, transparent 52% 71%, #f7f7f7 74% 90%, #211d1e 93%),
+    repeating-conic-gradient(from -8deg, #f7f7f7 0deg 16deg, #211d1e 16deg 60deg);
+}
+:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row .art::before { left: 14%; }
+:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row .art::after { right: 14%; }
+:host([land][tn]) .qu .ql .row .art, :host([land][cd-player]) .qu .ql .row .art { position: relative; overflow: visible; border: 0; border-radius: 0; background: none; }
+:host([land][tn]) .qu .ql .row .art { width: 64px; height: 48px; }
+:host([land][tn]) .qu .ql .row .art img { position: absolute; inset: auto; left: 0; top: 0; width: 48px; height: 48px; z-index: 2; border-radius: 2px; object-fit: cover; }
+:host([land][tn]) .qu .ql .row .art::after { content: ""; position: absolute; top: auto; right: auto; bottom: auto; left: auto; aspect-ratio: auto; animation: none; left: 0; top: 0; width: 48px; height: 48px; z-index: 1; border-radius: 2px; background: rgba(68, 63, 72, .62); box-shadow: 2px 0 4px rgba(0, 0, 0, .55); }
+:host([land][tn]) .qu .ql .row .art::before { content: ""; position: absolute; top: auto; right: auto; bottom: auto; left: auto; aspect-ratio: auto; animation: none; left: 19px; top: 2px; width: 44px; height: 44px; z-index: 0; border-radius: 50%; background: radial-gradient(circle, #111 0 3%, transparent 3.5%), radial-gradient(circle at 50% 38%, rgba(255, 255, 255, .85) 0 2%, transparent 2.6%), radial-gradient(circle, var(--c3d-bg-top, #b0372b) 0 30%, #0a0a0a 31% 33%, transparent 34%), repeating-radial-gradient(circle, #1c1c1c 0 1px, #0b0b0b 1px 2px); box-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+:host([land][cd-player]) .qu .ql .row .art { width: 52px; height: 48px; }
+:host([land][cd-player]) .qu .ql .row.cur .art { width: 80px; }
+:host([land][cd-player]) .qu .ql .row .art img { position: absolute; inset: auto; left: 5px; top: 1px; width: 46px; height: 46px; z-index: 2; border-radius: 0; object-fit: cover; }
+:host([land][cd-player]) .qu .ql .row .art::after {
+  content: ""; position: absolute; top: auto; right: auto; bottom: auto; left: auto; aspect-ratio: auto; animation: none; left: 0; top: 0; width: 52px; height: 48px; z-index: 3; box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, .38); border-radius: 2px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .3) 0 4px, rgba(255, 255, 255, .1) 4px 5px, transparent 5px),
+    linear-gradient(135deg, rgba(255, 255, 255, .26), transparent 38%, transparent 72%, rgba(255, 255, 255, .1));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .5);
+}
+:host([land][cd-player]) .qu .ql .row .art::before { content: ""; position: absolute; top: auto; right: auto; bottom: auto; left: auto; aspect-ratio: auto; animation: none; left: 5px; top: 1px; width: 46px; height: 46px; z-index: 1; border-radius: 0; background: rgba(68, 63, 72, .62); }
+:host([land][cd-player]) .qu .ql .row.cur .art { background: linear-gradient(rgba(68, 63, 72, .62), rgba(68, 63, 72, .62)) 5px 1px / 46px 46px no-repeat; }
+:host([land][cd-player]) .qu .ql .row.cur .art::before {
+  left: 34px; top: 3px; width: 42px; height: 42px; z-index: 0; border-radius: 50%; background: radial-gradient(circle, transparent 0 13%, rgba(255, 255, 255, .75) 13.5% 15%, rgba(205, 210, 217, .92) 15.5% 30%, rgba(255, 255, 255, .5) 30.5% 31%, transparent 31.5%), conic-gradient(from 20deg, rgba(255, 255, 255, .28), rgba(255, 190, 240, .18), rgba(170, 220, 255, .22), rgba(220, 255, 200, .16), rgba(255, 240, 190, .2), rgba(255, 255, 255, .28)), var(--art, none) center / cover no-repeat, conic-gradient(#d4d8de, #f3e8f6, #c8d6e6, #e8f1de, #f5ecd6, #d4d8de);
+  -webkit-mask: radial-gradient(circle, transparent 0 6.5%, #000 7%); mask: radial-gradient(circle, transparent 0 6.5%, #000 7%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row.cur .art::before, :host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row.cur .art::after, :host([land]:is([tn], [cd-player])) .qu .ql .row.cur .art::before { animation: c3d-queue-reel 1.8s linear infinite paused; }
+  :host([land]) ha-card:has(.ctl .pp.on) .qu .ql .row.cur .art::before, :host([land]:not([tn]):not([cd-player])) ha-card:has(.ctl .pp.on) .qu .ql .row.cur .art::after { animation-play-state: running; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :host([phone][view="queue"]:is([tn], [cd-player])) .qu .npc .art::before { animation: c3d-queue-reel 1.8s linear infinite paused; }
+  :host([phone][view="queue"]:is([tn], [cd-player])) .qu:has(.qmini .mpp.on) .npc .art::before { animation-play-state: running; }
+}
 .hmstatus.pending::before {
   content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px;
   border: 2px solid #aaa; border-top-color: #fff; border-radius: 50%;
@@ -13479,6 +13599,14 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host([spx]) .pg {
   background: linear-gradient(180deg, var(--c3d-bg-top, rgb(83, 83, 83)) 0, var(--c3d-bg-bot, rgb(24, 24, 24)) var(--c3d-pg-h, 100vh),
     #121212 calc(var(--c3d-pg-h, 100vh) + var(--u, 1) * 200px)) #121212;
+  background-attachment: local;
+}
+/* v11.139: the 3D cassette is drawn on the canvas UNDER the page (.pg), so the page's solid gradient hid it on the
+   upright phone. With the cassette theme the first screen of the page is see-through (ha-card's own gradient, the same
+   colours, shows behind the cassette) and only the fade to #121212 below it stays. */
+:host([spx]:not([art-theme]):not([cd-player]):not([tn])) .pg {
+  background: linear-gradient(180deg, transparent 0, transparent var(--c3d-pg-h, 100vh),
+    #121212 calc(var(--c3d-pg-h, 100vh) + var(--u, 1) * 200px)) transparent;
   background-attachment: local;
 }
 :host([spx][phone]:not([deck]):not([home])) .ctl { padding: 0 calc(var(--u, 1) * 24px) calc(var(--u, 1) * 6px); }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phone Queue sheet theme covers: in the Turntable theme songs show as record sleeves with the record peeking out, in the CD Player theme as clear jewel cases. In the Now playing card the record (or a disc printed with the cover) slides out and spins while music plays. The sideways Queue sheet uses the same covers, cassettes included.
 - Phone Connect sheet: swipe up on its header to expand it to full height (swipe down to shrink, then close). Neither sheet shows a scroll bar.
 - Default, Turntable and CD Player themes: the phone Queue sheet shows square covers instead of little cassettes, and anything without a cover (songs, tiles, albums, playlists) shows a plain grey square.
 - Phone held sideways in full screen: the top bar (down arrow, album name, ⋯) hides by itself; tap the screen to show it for a few seconds.
