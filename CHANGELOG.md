@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Phone Connect sheet: swipe up on its header to expand it to full height (swipe down to shrink, then close). Neither sheet shows a scroll bar.
+- Default, Turntable and CD Player themes: the phone Queue sheet shows square covers instead of little cassettes, and anything without a cover (songs, tiles, albums, playlists) shows a plain grey square.
+- Phone held sideways in full screen: the top bar (down arrow, album name, ⋯) hides by itself; tap the screen to show it for a few seconds.
+- Phone full screen (upright and sideways): swipe down to exit full screen.
+- Phone held sideways in full screen: a down arrow at the top left (in line with the ⋯ at the top right) exits full screen.
+- The sticker on the cover shows the file type (MP3, FLAC, M4A, OGG …) for more songs, reading it from Music Assistant's stream and library details.
+- Phone held sideways: in the Queue sheet, the playing song's title and artist slide back and forth when too long.
+- Phone full screen: the album title stays at the top while the controls are showing. The + (favourite) button no longer flickers when you skip a song.
+- Phone home screen: the bottom menu stays visible and usable while the Queue or Connect sheet is open.
+- Phone Connect sheet: same width, bottom gap, rounded corners and glass as the Queue sheet.
+- Phone Connect sheet: a song line too long for the current device card slides back and forth, and it updates when the song changes.
+- Phone Queue sheet: sized like Spotify's (narrower side and bottom gaps, rounder corners, a greyer glass), with a Queue title in sentence case, Clear all as a pill, and smaller text, rows and mini player, all scaled with the card.
+- Phone Connect sheet: text, icons and spacing sized to match Spotify's sheet (scaled with the card), and no close button.
+- Phone Connect sheet redesigned like Spotify's: Connect title alone at the top, the current device as a large grey card (big name, green live bars with the song, a big green device icon), then the other devices as plain rows. Drag the handle down to close it.
+- Phone held sideways: lyrics open as a Spotify-style card the size of the Queue sheet (the cover's colour, a Lyrics title and an ✕ to close it), with the line just sung at the top; the header keeps the album's title.
+- Phone full screen: the lyrics card scrolls the same way, with the line just sung at the top and the current line under it, never cut in half.
+- Phone top bar (after scrolling down): the mini player shows the song title over the artists (joined with commas), like Spotify, without the speaker line.
+- Phone lyrics card (under the player): like Spotify, the line just sung sits at the top with the current line below it, and no line is cut in half at the top of the card any more.
 - **Browse all** page (`browse_all`, on by default), like Spotify's: colourful tiles for your library and for genres and moods (`browse_categories` to choose your own). Opens from the drawer button in the desktop search box or the phone's Search tab. Genre tiles and the page's search box search Music Assistant, streaming services included.
 - Home screen: a **Recents** shelf (with Show all) below Made For You / Pins; on computers the recent tiles at the top are two rows of four, and the search box sits centred in the greeting's row with a white highlight on the selected filter.
 - CD Player theme: drag the disc left or right for the next or previous song (it stays inside the window), press and hold to pause, turn it while holding to scrub.

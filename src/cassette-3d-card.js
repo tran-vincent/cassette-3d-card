@@ -131,7 +131,7 @@
  *   bottom edge (_phoneBottom, checked each second).
  *   phone_layout: false keeps the v9 phone layout.
  *   (v11.52) Upright phone: the header is one line (the player's name); once the controls scroll under it, it turns
- *   into a mini player like Spotify's (host attribute topmini; .tmini: title • artist, the green source line, ⊕,
+ *   into a mini player like Spotify's (host attribute topmini; .tmini: title over the artists (v11.106, no source line), ⊕,
  *   play / pause and a thin progress line; a tap on the song scrolls back up). Phones show the time left.
  *   (v11.42) Spotify scale: host attribute "spx" (upright phone, not the deck) and --u = min(card width / 375,
  *   card height / 647), Spotify's iPhone SE screen in points. The CSS block "Spotify-scaled upright phone" at the
@@ -257,7 +257,8 @@
  *   anywhere scroll it, sideways drags over the cassette turn it (_bindPg →
  *   scene spinStart / spinMove / spinEnd).
  *   - Lyrics card (_renderPgLyr, _tickPgLyr from _lyricTick): every line in
- *     the cover's colour, the current one near the top; a tap opens the
+ *     the cover's colour, one sung line above the current one (both whole,
+ *     like Spotify); a tap opens the
  *     full-screen lyrics. Hidden when the song has none.
  *   - Next in queue (_paintPg from _syncPlayer): the next three songs as little
  *     cassettes (tap to play) and Open queue (Music Assistant: get_queue, cached a minute).
@@ -872,6 +873,70 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.135) ................. Sideways phone: no scroll bar in the Queue and Connect sheets either
+ *   (v11.134) ................. Phone sheets, second pass against Spotify: Queue title / pill / Next up alignment, Connect
+ *                              title, card inset and row gap; no scroll bars; Connect swipes up to full height
+ *                              (connect-expanded, _bindSheetDrag; cleared when the view changes)
+ *   (v11.133) ................. Phone Queue head: "Playing" + the album in white (.qt2 b), the device in green with its
+ *                              icon (.qt3, the Connect source's device); Next up / count in line with the title; the
+ *                              Connect list scrolls vertically only
+ *   (v11.132) ................. Phone Connect / Queue sheets measured against Spotify's screenshots: Connect title 20 pt
+ *                              further in and down, current-device card 7 pt from the sides, name 24 pt, device rows 9 pt
+ *                              left; Queue title 15 pt in with "Playing …" (.qt2), Clear all a 30 pt pill, artists 13 pt
+ *   (v11.131) ................. Default / Turntable / CD Player themes: square covers (46 pt, 4 pt corners) in the phone
+ *                              Queue sheet instead of little cassettes; missing covers are plain grey (rows, tiles, pins)
+ *   (v11.130) ................. Sideways full screen: one card-wide tap handler (_bindLandTopTap) shows / hides the top
+ *                              bar; _toggleControls ignores that layout so no second path toggles it straight back
+ *   (v11.129) ................. Sideways full screen with a cover theme: a tap on the background shows the top bar (the
+ *                              tap handler's canWake skipped the sideways layout, so only the cassette's canvas worked)
+ *   (v11.128) ................. Sideways phone full screen: the top bar (⌄, album, ⋯) is hidden until a tap shows it for
+ *                              4 s (_toggleControls → _revealLandTop, host attribute ltop; stays while the ⋯ menu is open)
+ *   (v11.127) ................. Phone full screen (upright and sideways): swipe down exits full screen (fsSwipe in the
+ *                              touch handlers that also dismiss the phone player)
+ *   (v11.126) ................. Sideways phone full screen: a ⌄ top left (in line with the ⋯ top right) exits full screen
+ *                              (_paintTop shows it, the .tdn tap calls _exitFs); both fade with the controls
+ *   (v11.125) ................. Cover sticker shows the file type for more songs: _songInfo reads Music Assistant's
+ *                              streamdetails / audio_format and the track's provider mappings (mp3, flac, m4a …)
+ *   (v11.124) ................. Sideways Queue sheet: only the playing song's row slides (the others keep their "…")
+ *   (v11.123) ................. Sideways phone Queue sheet: song titles / artists too long for a row slide back and forth
+ *                              (_pingPongText → _pingPong, .ppx)
+ *   (v11.122) ................. Phone home screen: search box and refresh button in the filter pills' grey
+ *   (v11.121) ................. Sideways phone: Queue sheet and lyrics card line up with the artwork on the left (its top /
+ *                              bottom band and side inset; _landFrame sets --c3d-land-t / -b / -in)
+ *   (v11.120) ................. Sideways phone lyrics card sized like the Queue sheet (controls hidden while open) with a
+ *                              ✕ (.lyc → _setView('cassette')) in place of the full-screen button (.lyx hidden sideways)
+ *   (v11.119) ................. Sideways phone lyrics: the .npx row (microphone, Queue, Connect) takes taps again, so
+ *                              the microphone closes the lyrics card (v11.118 had let taps through it)
+ *   (v11.118) ................. Sideways phone lyrics: the card's full-screen button works (the empty controls box over
+ *                              the right half let no taps through; now only its bottom row takes them)
+ *   (v11.117) ................. Phone full screen: the album title stays in the top bar while the controls show (fades
+ *                              with them); the + no longer flickers on a skip (_paintLike waits 1.5 s before hiding it,
+ *                              _syncPhoneLikeCopies)
+ *   (v11.116) ................. Phone home screen: the black bottom menu stays visible (and usable) under the Queue and
+ *                              Connect sheets, which sit 10 pt above it (--c3d-nav-h)
+ *   (v11.115) ................. Phone home screen: no black strip under the Connect sheet (.ctl::before and .home's
+ *                              bottom now treat Connect like the Queue)
+ *   (v11.114) ................. Phone Connect sheet: same width, bottom gap, corners and glass as the Queue sheet;
+ *                              covers the bottom buttons like the queue (hidden there, dim to the bottom)
+ *   (v11.113) ................. Phone Connect sheet: the current device's song line slides back and forth when it is
+ *                              too long (_pingPong, .cmq, c3d-pp); the sheet redraws when the song changes
+ *   (v11.111) ................. Phone Queue sheet sized like Spotify's x --u: 9 / 10 pt insets, 32 pt corners, greyer
+ *                              glass; "Queue" 21 pt (not capitals), Clear all a pill, 16 / 14 pt rows, smaller mini player
+ *   (v11.110) ................. Phone Connect sheet: sizes measured from Spotify's (title 21, device card name 26,
+ *                              rows 15.5 / 13.5, icons 22 / 42 pt) x --u; the ✕ hidden in every phone layout
+ *   (v11.109) ................. Phone Connect sheet like Spotify's (_phoneConnect + CSS): "Connect" alone at the top,
+ *                              no section titles; the current device a grey card (big name, green bars + song,
+ *                              big green icon on the right); the others plain rows without the Wi-Fi / AirPlay icon
+ *   (v11.108) ................. Sideways phone lyrics (land): a Spotify card (cover colour, "Lyrics" title and the
+ *                              full-screen button on one row), the line just sung flush at the top; the header
+ *                              keeps the album's title instead of "Lyrics · song" (_paintTop)
+ *   (v11.107) ................. Phone full screen, lyrics card (fs-lyrics-expanded; _tickLyricsView): one sung line
+ *                              above the current one, flush at the top like Spotify's card, never cut in half
+ *   (v11.106) ................. Phone top-bar mini player (.tmini): Spotify's two lines, title (16 px white) over the
+ *                              artists (14 px grey, joined with ", "); the speaker / source line is hidden
+ *   (v11.105) ................. Phone lyrics card (_tickPgLyr): one sung line above the current one, flush at the top
+ *                              like Spotify; .pglb is position: relative so offsetTop is measured from the box
+ *                              (it was measured from .pgc, which scrolled a line too far and cut the top one in half)
  *   (v11.104) ................. Safari after a page refresh: a tile, Jump back in, a queue row or the play button start
  *                              Browser Mod's empty audio player during the click (_blessBrowserAudio), so Safari
  *                              lets Music Assistant's song play when it arrives a moment later (it blocked the first)
@@ -3868,8 +3933,40 @@
 
     // A tap: shows the controls, or hides them if they are already up.
     _toggleControls() {
+      // v11.128 / v11.130: sideways in full screen the controls stay; taps there are read by _bindLandTopTap instead
+      // (several tap paths could each toggle the top bar, so one tap showed and hid it again)
+      if (this._fs && this.hasAttribute('land')) return;
       if (this._els.ctl.classList.contains('show')) this._hideControls();
       else this._showControls('touch');
+    }
+
+    // v11.130: sideways in full screen, one handler for the whole card reads a short tap (pointerdown → pointerup, under
+    // 12 px and 600 ms) anywhere that is not a button, the cover, a sheet or the menu, and shows / hides the top bar.
+    _bindLandTopTap() {
+      const E = this._els;
+      let t0 = null;
+      const skip = 'button, a, input, select, textarea, [role="slider"], [role="button"], .art-box, .qp, .lyv, .lyf, .menu, .tn-grab, .cd-box';
+      E.card.addEventListener('pointerdown', (e) => {
+        t0 = this._fs && this.hasAttribute('land') && e.isPrimary && this._view === 'cassette' ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() } : null;
+      }, true);
+      E.card.addEventListener('pointerup', (e) => {
+        const d = t0; t0 = null;
+        if (!d || d.id !== e.pointerId || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 || performance.now() - d.t > 600) return;
+        const el = e.composedPath()[0];
+        if (el && el.closest && el.closest(skip)) return;
+        this._revealLandTop(!this.hasAttribute('ltop'));
+      }, true);
+      E.card.addEventListener('pointercancel', () => { t0 = null; }, true);
+    }
+
+    // v11.128: shows the sideways full-screen top bar (host attribute ltop) for 4 s, or hides it; it stays while the ⋯
+    // menu is open.
+    _revealLandTop(on) {
+      clearTimeout(this._ltopT);
+      this.toggleAttribute('ltop', on);
+      if (!on) return;
+      const later = () => { this._ltopT = setTimeout(() => { if (this._els.menu.hidden) this.removeAttribute('ltop'); else later(); }, 4000); };
+      later();
     }
 
     // (Re)starts the fade timer: 3 s after mouse movement, 4 s after a tap. In auto mode the
@@ -4103,6 +4200,8 @@
         if (type === 'mpeg') return 'MP3';
         if (type === 'mp4') return 'M4A';
         if (type === 'wave' || type === 'vnd.wave') return 'WAV';
+        if (type === 'vorbis') return 'OGG'; // v11.125
+        if (type === 'aiff' || type === 'aif') return 'AIFF';
         return /^(?:flac|mp3|aac|m4a|alac|wav|aiff|ogg|opus|wma|dsf|dff)$/.test(type) ? type.toUpperCase() : '';
       };
       const knownFormat = [file, url, attrs?.media_content_id]
@@ -4323,12 +4422,14 @@
       // a tap anywhere else shows or hides the controls (the lyrics cover the cassette's tap area)
       ['wheel', 'touchmove', 'pointerdown'].forEach((n) => E.lyvScroll.addEventListener(n, () => { this._lyvUser = performance.now(); }, { passive: true }));
       E.lyv.addEventListener('click', (e) => {
+        if (e.target.closest('.lyc')) { e.stopPropagation(); this._setView('cassette'); return; } // v11.120: sideways ✕
         if (e.target.closest('.one, .lyx')) { e.stopPropagation(); this._openLyf(); return; } // v11.4
         const ln = e.target.closest('.ln[data-t]');
         if (ln) { this._seekSeconds(+ln.dataset.t); this._lyvUser = 0; return; }
         this._toggleControls();
       });
       this._bindLyf(); // v11.4: full-screen lyrics
+      this._bindLandTopTap(); // v11.130
       // the browser's own full screen ended (Esc, swipe, back button)
       this._onFsChange = () => { if (this._fs === 'api' && fsElement() !== this) this._exitFs(); }; // v11.29: fsElement looks inside Home Assistant's shadow roots
       this._onKey = (e) => this._key(e);
@@ -4767,6 +4868,7 @@
       if (v !== 'lyrics') this._setPhoneFsLyricsExpanded(false);
       const was = this._view;
       if (v !== 'queue' || was !== 'queue') this._setPhoneQueueExpanded(false);
+      if (v !== 'connect') this.removeAttribute('connect-expanded'); // v11.134
       if (was === 'queue' && v !== 'queue') this._releaseSheetDrag(this._els.qp);
       if (v !== 'cassette' && this._els.pg.scrollTop) this._els.pg.scrollTop = 0; // v11.7
       if (v === 'queue') setTimeout(() => this._fitMq(this._els.mTi), 350); // v11.15: measure the mini player's line once the sheet is up
@@ -4947,6 +5049,11 @@
             if (this.hasAttribute('queue-expanded')) this._setPhoneQueueExpanded(false);
             else this._setView('cassette');
           }
+        } else if (!portraitQueue && qp === this._els.cp && this.hasAttribute('phone') && Math.abs(dy) > Math.abs(e.clientX - x) * 1.4 && (dy < -55 || dy > 55)) {
+          // v11.134: the phone Connect sheet grows like the queue: up = full height, down = back, then closed
+          if (dy < -55) this.toggleAttribute('connect-expanded', true);
+          else if (this.hasAttribute('connect-expanded')) this.toggleAttribute('connect-expanded', false);
+          else this._setView('cassette');
         } else if (!portraitQueue && dy > 90) this._setView('cassette');
       };
       for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) head.addEventListener(event, end);
@@ -5031,6 +5138,8 @@
         this._paintProgress();
         if (data.next.length) { head(this.hasAttribute('land') ? 'Next up' : 'Next from: ' + data.context); data.next.forEach((it) => this._row(E.qlist, it)); }
         else msg(data.none || 'Nothing after this song.'); // v10.1: no "Next from" heading over an empty list
+        // v11.123: sideways, the playing song's title and artist slide back and forth when too long (v11.124: that row only)
+        if (this.hasAttribute('land')) requestAnimationFrame(() => E.qlist.querySelectorAll('.row.cur .ti, .row.cur .ar').forEach((el) => this._pingPongText(el)));
       } else {
         if (!R.length) { msg('Songs you play here will show up in this list.'); return; }
         R.forEach((r) => {
@@ -5340,6 +5449,11 @@
       const bottomInset = Math.max(0, parseFloat(getComputedStyle(E.ctl).paddingBottom) || 0);
       const artworkTop = top + 10;
       const artworkHeight = Math.max(1, h - top - bottomInset - 20);
+      // v11.121: the Queue sheet and lyrics card on the right use the artwork's band (same top and bottom) and the same
+      // inset from the right edge as the artwork has from the left (--c3d-land-t / -b / -in)
+      this.style.setProperty('--c3d-land-t', artworkTop + 'px');
+      this.style.setProperty('--c3d-land-b', Math.round(bottomInset + 10) + 'px');
+      this.style.setProperty('--c3d-land-in', Math.round(left - (this._gl || 0)) + 'px');
       return {
         x: left / w, y: artworkTop / h,
         w: Math.max(1, right - left) / w, h: artworkHeight / h, m: 0.58,
@@ -5410,7 +5524,8 @@
       if (src === undefined) src = this._src();
       const has = !!(src && src.hasTrack);
       let t1 = 'Now playing from', t2 = '', one = false;
-      if (this._view === 'lyrics') { t1 = 'Lyrics'; t2 = has ? src.title : ''; one = true; }
+      // v11.108: sideways the lyrics card has its own "Lyrics" title, so the header keeps the album's title
+      if (this._view === 'lyrics' && !this.hasAttribute('land')) { t1 = 'Lyrics'; t2 = has ? src.title : ''; one = true; }
       else if (src) t2 = src.hasTrack && src.album ? src.album : niceName(src.name); // v11.53: the album's title, as Spotify (the player when there is none)
       E.top.classList.toggle('album', !one && !!(src && src.hasTrack && src.album)); // v11.56: sideways: an album icon beside it
       if (!t2 && !one) t1 = 'Now playing';
@@ -5421,8 +5536,10 @@
       // v11.11: on the phone player with Music Assistant it is the Home button instead (hidden on the home screen)
       const homeBtn = this._canDismissPhonePlayer();
       if (E.tdn.dataset.ic !== 'chevDown') { E.tdn.dataset.ic = 'chevDown'; E.tdn.innerHTML = svgIcon('chevDown'); }
-      E.tdn.style.visibility = this.hasAttribute('home') ? 'hidden' : homeBtn || this._view !== 'cassette' || history.length > 1 ? '' : 'hidden';
-      E.tdn.setAttribute('aria-label', homeBtn ? 'Back to Home' : this._view !== 'cassette' ? 'Close' : 'Back');
+      // v11.126: sideways in full screen the ⌄ always shows and exits full screen
+      const landFs = this._fs && this.hasAttribute('land') && this._view === 'cassette';
+      E.tdn.style.visibility = this.hasAttribute('home') ? 'hidden' : landFs || homeBtn || this._view !== 'cassette' || history.length > 1 ? '' : 'hidden';
+      E.tdn.setAttribute('aria-label', landFs ? 'Exit full screen' : homeBtn ? 'Back to Home' : this._view !== 'cassette' ? 'Close' : 'Back');
     }
 
     // The phone extras that follow the song: top bar and the queue sheet's mini player.
@@ -5446,16 +5563,20 @@
       const E = this._els;
       const on = (el, fn) => el.addEventListener('click', (e) => { e.stopPropagation(); fn(e); });
       on(E.tdn, () => {
+        if (this._fs && this.hasAttribute('land') && this._view === 'cassette') { this._exitFs(); return; } // v11.126: sideways full screen: the ⌄ exits it
         if (this._dismissPhonePlayer()) return;
         if (this._view !== 'cassette') this._setView('cassette');
         else if (this._fs) this._exitFs();
         else if (history.length > 1) history.back();
       });
       let swipe;
+      // v11.127: on a phone in full screen (upright or sideways) the same swipe down exits full screen
+      const fsSwipe = () => !!this._fs && this._view === 'cassette' && (this.hasAttribute('phone') || this.hasAttribute('land')) &&
+        !this.hasAttribute('lyf') && !this.hasAttribute('fs-lyrics-expanded');
       E.card.addEventListener('touchstart', (e) => {
         const target = e.composedPath()[0];
         swipe = null;
-        if (!this._canDismissPhonePlayer() || E.pg.scrollTop > 2 || !E.menu.hidden || e.touches.length !== 1 ||
+        if (!(fsSwipe() || this._canDismissPhonePlayer()) || E.pg.scrollTop > 2 || !E.menu.hidden || e.touches.length !== 1 ||
             target?.closest?.('button, a, input, [role="slider"], .tn-grab, .pgc')) return;
         const touch = e.touches[0];
         swipe = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
@@ -5468,7 +5589,7 @@
         const touch = [...e.changedTouches].find((point) => point.identifier === start.id);
         if (!touch) return;
         const down = touch.clientY - start.y;
-        if (down >= 56 && down > Math.abs(touch.clientX - start.x) * 1.5) this._dismissPhonePlayer();
+        if (down >= 56 && down > Math.abs(touch.clientX - start.x) * 1.5) { if (fsSwipe()) this._exitFs(); else this._dismissPhonePlayer(); }
       }, { passive: true });
       on(E.more, () => { if (E.menu.hidden) this._openMenu(); else this._closeMenu(); });
       on(E.menu, (e) => {
@@ -5619,6 +5740,22 @@
     _paintQueueHead(tab, data, src) {
       const E = this._els;
       E.qt1.textContent = tab === 'queue' ? 'Queue' : 'Recently played';
+      // v11.132 / v11.133: under the title, "Playing" in grey with the album's title in white, then the device it plays
+      // on in green with its icon (as Spotify's queue)
+      const box = E.qt1.parentNode, qt2 = box.querySelector('.qt2'), qt3 = box.querySelector('.qt3');
+      const album = tab === 'queue' && src?.hasTrack ? String(src.album || '') : '';
+      if (qt2) {
+        qt2.textContent = '';
+        if (album) { const b = document.createElement('b'); b.textContent = album; qt2.append('Playing ', b); }
+        qt2.hidden = !album;
+      }
+      if (qt3) {
+        const S = tab === 'queue' && src ? safe(() => this._connectSource(src)) : null;
+        const dev = S ? safe(() => S.device(this, src)) : null;
+        qt3.innerHTML = '';
+        if (dev && dev.name) { qt3.innerHTML = svgIcon(dev.kind || 'speaker'); const t = document.createElement('span'); t.textContent = dev.name; qt3.appendChild(t); }
+        qt3.hidden = !(dev && dev.name);
+      }
       E.qmini.hidden = tab === 'queue' && !data?.current;
       E.qclr.hidden = !(tab === 'queue' && data && data.next.length && src && src.key === 'entity' && maQueuePlayer(this._hass, src.entity));
     }
@@ -5658,26 +5795,29 @@
       const head = (t) => { const h = document.createElement('h4'); h.textContent = t; L.appendChild(h); };
       const sub = (row, t) => { const a = row.querySelector('.ar'); if (a) a.textContent = t; };
       const via = (d) => (d.via ? d.via + ' • ' : '');
+      // v11.109: Spotify's layout: no section titles; the current device is a big grey card (its name large, a green
+      // line with live bars and the song, the device icon large and green on the right); the others plain rows.
       if (cur) {
-        head('Currently playing on');
         const r = this._deviceRow(cur, 'cur');
-        sub(r, cur.kind === 'browser' ? (cur.name === 'This Browser' ? via(cur) + 'Internal speaker' : 'Internal speaker') : via(cur) + 'Connected');
-        const end = document.createElement('div'); end.className = 'end';
-        end.innerHTML = `<span class="eq${playing ? ' on' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${svgIcon('check')}`;
-        r.appendChild(end); L.appendChild(r);
+        const s0 = this._src(), song = s0 && s0.hasTrack && s0.title ? s0.title + (s0.artist ? ' – ' + plainArtist(s0.artist) : '') : '';
+        sub(r, song || (cur.kind === 'browser' ? (cur.name === 'This Browser' ? via(cur) + 'Internal speaker' : 'Internal speaker') : via(cur) + 'Connected'));
+        const a = r.querySelector('.ar'), eq = document.createElement('span');
+        eq.className = 'eq' + (playing ? ' on' : ''); eq.setAttribute('aria-hidden', 'true'); eq.innerHTML = '<i></i><i></i><i></i>';
+        // v11.113: the song line slides back and forth when it is too long for the card (.cmq, keyframes c3d-pp)
+        const box = document.createElement('span'), inner = document.createElement('span');
+        box.className = 'cmq'; inner.textContent = a.textContent; box.appendChild(inner);
+        a.textContent = ''; a.append(eq, box);
+        r.setAttribute('aria-label', 'Playing on ' + cur.name);
+        L.appendChild(r);
+        requestAnimationFrame(() => this._pingPong(box, inner));
       }
       if (locked) msg(locked, 'note');
       if (!others.length) msg('No speakers found.');
       else {
-        head(got.title === 'Select a player' ? 'Select a player' : 'Select a device');
+        if (got.title === 'Select a player') head('Select a player'); // v11.109: only when nothing plays yet
         others.forEach((x) => {
           const r = this._deviceRow(x, locked || x.off ? 'gone' : '');
           sub(r, x.off && x.note ? x.note : x.kind === 'browser' ? (x.name === 'This Browser' ? via(x) + 'Internal speaker' : 'Internal speaker') : via(x) + 'Available');
-          if (x.kind !== 'browser') {
-            const end = document.createElement('div'); end.className = 'end';
-            end.innerHTML = svgIcon(/airplay|apple/i.test(x.via || '') ? 'airplay' : 'wifi');
-            r.appendChild(end);
-          }
           if (!locked && !x.off) {
             r.dataset.target = x.id; r.setAttribute('role', 'button'); r.tabIndex = 0;
             r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._connectTo(x.id); } });
@@ -5688,6 +5828,22 @@
       this._autoRow(L, true); // v11.23
       msg(got.tip || S.tip || 'Speakers come from your media integrations in Home Assistant. New ones show up here on their own.', 'tip');
       this._paintVolume();
+    }
+
+    // v11.113: makes `inner` slide back and forth inside `box` when it is wider (about 30 px a second, pausing at each end).
+    _pingPong(box, inner) {
+      const over = inner.offsetWidth - box.clientWidth;
+      box.classList.toggle('on', over > 4);
+      if (over <= 4) return;
+      box.style.setProperty('--d', -over + 'px');
+      box.style.setProperty('--s', Math.max(3, over / 30 + 1.5).toFixed(2) + 's');
+    }
+
+    // v11.123: lets a one-line text element (no child elements) slide back and forth when it is too long (.ppx).
+    _pingPongText(el) {
+      if (!el.isConnected || (el.children.length && !el.classList.contains('ppx'))) return;
+      if (!el.classList.contains('ppx')) { const inner = document.createElement('span'); inner.textContent = el.textContent; el.textContent = ''; el.appendChild(inner); el.classList.add('ppx'); }
+      this._pingPong(el, el.firstElementChild);
     }
 
     // ---------- v10: hover captions (desktop) ----------
@@ -5816,7 +5972,7 @@
       const cur = safe(() => S.device(this, src));
       const got = safe(() => S.devices(this, cur)) || {}, others = got.list || [], locked = got.locked || '';
       const phone = this.hasAttribute('phone'), playing = !!(src && src.playing);
-      const sig = JSON.stringify([S.key, cur, locked, others.map((x) => x.id + x.name), phone, phone && playing, this._picked || '']);
+      const sig = JSON.stringify([S.key, cur, locked, others.map((x) => x.id + x.name), phone, phone && playing, this._picked || '', phone && src && src.hasTrack ? (src.title || '') + '|' + (src.artist || '') : '']); // v11.113: the song too (the phone card's song line)
       if (sig === this._csig) return;
       this._csig = sig;
       const L = E.clist;
@@ -5983,10 +6139,18 @@
       const lines = this._els.lyvLines.querySelectorAll('.ln[data-t]');
       lines.forEach((el, k) => { el.classList.toggle('cur', k === i); el.classList.toggle('past', k < i); });
       if (i < 0 || performance.now() - (this._lyvUser || 0) < LYRIC_USER_MS) return;
-      const el = lines[i], sc = this._els.lyvScroll;
+      const sc = this._els.lyvScroll, smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // v11.107: the phone's full-screen lyrics card (fs-lyrics-expanded) works like Spotify's card: the line before
+      // the current one sits flush at the top (offsetTop is measured from .lines, position: relative), never cut.
+      // v11.108: the same in the sideways lyrics card (land).
+      if (this.hasAttribute('land') || (this.hasAttribute('phone') && this._fs && this.hasAttribute('fs-lyrics-expanded'))) {
+        const prev = lines[Math.max(0, i - 1)];
+        if (prev) sc.scrollTo({ top: i > 0 ? prev.offsetTop : 0, behavior: smooth ? 'smooth' : 'auto' });
+        return;
+      }
+      const el = lines[i];
       if (!el) return;
       const top = el.offsetTop - sc.clientHeight * 0.33 + el.offsetHeight / 2;
-      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       sc.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
     }
 
@@ -6142,8 +6306,14 @@
               (artist && queueArtists.length && !queueArtists.some((name) => artist.includes(name)))) return null;
           const image = mi.image || mi.album?.image || item.image || '';
           const art = typeof image === 'string' && !/(?:media_player_proxy|proxy_image|^blob:)/i.test(image) ? image : '';
-          return { uri: mi.uri || '', art, album: mi.album || null, format: item.stream_details?.content_type,
-            provider: item.stream_details?.provider,
+          // v11.125: the file type for the cover sticker from every place Music Assistant may give it: the stream
+          // (stream_details, or streamdetails in newer versions, and their audio_format), else the track's own
+          // provider mappings (the file in the library: mp3, flac, m4a …)
+          const sd = item.stream_details || item.streamdetails || {};
+          const pm = (mi.provider_mappings || []).find((m) => m?.audio_format?.content_type && m.audio_format.content_type !== '?');
+          const format = sd.content_type || sd.audio_format?.content_type || pm?.audio_format?.content_type || '';
+          return { uri: mi.uri || '', art, album: mi.album || null, format,
+            provider: sd.provider,
             trackNumber: mi.track_number,
             fav: mi.favorite === true, ctx: d.name || '' };
         }, () => null);
@@ -6278,8 +6448,15 @@
     // song is already a favourite (the queue's current item).
     _paintLike(src) {
       const E = this._els, T = this._likeTarget(src);
-      E.lk.hidden = !T;
-      if (!T) return;
+      // v11.117: on a skip the player has no song (or its favourite button is unavailable) for a moment, which hid the
+      // + and showed it again (a flicker). A + already showing now waits 1.5 s before hiding; it stays if it comes back.
+      if (!T) {
+        if (!E.lk.hidden && !this._lkHideT) this._lkHideT = setTimeout(() => { this._lkHideT = null; if (!this._likeTarget(this._src())) { E.lk.hidden = true; this._syncPhoneLikeCopies(); } }, 1500);
+        else if (E.lk.hidden) { clearTimeout(this._lkHideT); this._lkHideT = null; }
+        return;
+      }
+      clearTimeout(this._lkHideT); this._lkHideT = null;
+      E.lk.hidden = false;
       const key = `${T[0]}|${src.title}|${src.artist}`;
       this._liked = this._liked || new Map();
       if (key !== this._likeKey) {
@@ -6299,6 +6476,12 @@
       E.lk.classList.toggle('on', on);
       const t = on ? 'In your favourites' : 'Save to your favourites';
       E.lk.setAttribute('aria-label', t); E.lk.dataset.tip = t; E.lk.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+
+    // v11.117: after a delayed hide of the +, the copies of it (top-bar and home mini players) follow.
+    _syncPhoneLikeCopies() {
+      if (this.hasAttribute('topmini')) this._paintMini();
+      if (this.hasAttribute('home')) this._paintHomeMiniLike();
     }
 
     // Heart tapped: presses the player's "Favorite current song" button (Music Assistant adds the song to its
@@ -8822,7 +9005,9 @@
       if (src === undefined) src = this._src();
       const has = !!src?.hasTrack, ti = has ? src.title || '' : '', ar = has ? src.artist || '' : '';
       if (E.tmTi.textContent !== ti) E.tmTi.textContent = ti;
-      if (E.tmAr.textContent !== ar) E.tmAr.textContent = ar;
+      // v11.106: artists joined with ", " like Spotify ("A/B", "A; B" and "A & B" lists from the player)
+      const arList = ar.split(/\s*(?:\/|;|\s&\s)\s*/).filter(Boolean).join(', ');
+      if (E.tmAr.textContent !== arList) E.tmAr.textContent = arList;
       E.tmAr.hidden = !ar;
       const where = E.npxT.textContent;
       if (E.tmSrc.textContent !== where) E.tmSrc.textContent = where;
@@ -9040,16 +9225,18 @@
       E.pglb.scrollTop = 0;
     }
 
-    // Lyrics card: sung lines white, the current one bright, the next ones dark; the current line stays near the top.
+    // Lyrics card: sung lines white, the current one bright, the next ones dark; one sung line stays above the current one (Spotify), both whole.
     _tickPgLyr(i) {
       if (i === this._pgLyrIdx || !this._lyr || this._lyr.status !== 'synced') return;
       this._pgLyrIdx = i;
       const lines = this._els.pgll.children;
       [...lines].forEach((el, k) => { el.classList.toggle('cur', k === i); el.classList.toggle('past', k < i); });
-      const el = lines[Math.max(0, i)], box = this._els.pglb;
+      // v11.105: the line before the current one sits flush at the top of the box, so no line is ever cut in half
+      // (offsetTop is measured from .pglb, which is position: relative).
+      const el = lines[Math.max(0, i - 1)], box = this._els.pglb;
       if (!el) return;
       const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      box.scrollTo({ top: Math.max(0, el.offsetTop - box.clientHeight * 0.18), behavior: smooth ? 'smooth' : 'auto' });
+      box.scrollTo({ top: i > 0 ? el.offsetTop : 0, behavior: smooth ? 'smooth' : 'auto' });
     }
 
     // ---------- v11.16: Turntable theme (all layouts) ----------
@@ -9889,7 +10076,7 @@
       E.npxQ.addEventListener('click', (e) => { e.stopPropagation(); E.qbtn.click(); });
       // v11.37: a tap is read from pointerdown / pointerup (iPhone does not send click for a tap on a plain area)
       const canWake = (e) => this.hasAttribute('art-theme') && this._view === 'cassette' && !this.hasAttribute('home') &&
-        !this._phoneFixed() && [E.card, E.artP, E.pg, E.pgs].includes(e.composedPath()[0]);
+        (!this._phoneFixed() || (this._fs && this.hasAttribute('land'))) && [E.card, E.artP, E.pg, E.pgs].includes(e.composedPath()[0]); // v11.129: sideways full screen too (shows the top bar)
       let wake = null;
       E.card.addEventListener('pointerdown', (e) => {
         wake = e.isPrimary && e.button === 0 && canWake(e) ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() } : null;
@@ -10765,7 +10952,11 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
   display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; position: absolute; z-index: 3; left: 0; right: 0; top: 0;
   padding: calc(8px + var(--c3d-safe-top, 0px)) 10px 4px; color: #fff; pointer-events: none;
 }
-:host([phone][fs]) .top :is(.tdn, .tt) { display: none; }
+:host([phone][fs]) .top .tdn { display: none; }
+/* v11.117: full screen keeps the album's title at the top while the controls show, and fades it with them */
+:host([phone][fs]) .top .tt { grid-column: 2; transition: opacity .25s ease, visibility 0s; }
+:host([phone][fs]:not([ctl])) .top .tt { opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s; }
+:host([phone][fs][fs-lyrics-expanded]) .top .tt, :host([phone][fs]) ha-card:has(.ctl[hidden]) .top .tt { opacity: 0; visibility: hidden; transition: none; }
 :host([phone][fs]) .top .more { grid-column: 3; transition: opacity .25s ease, visibility 0s; }
 :host([phone][fs]:not([ctl])) .top .more {
   opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s;
@@ -10938,6 +11129,41 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .nxs { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border: 0; background: none; color: rgba(255, 255, 255, .75); font: 500 16px/1 var(--t); cursor: pointer; }
 .nxs svg { width: 20px; height: 20px; fill: currentColor; }
 .nxs.on { color: #1ed760; }
+/* v11.111: the phone Queue sheet sized like Spotify's (points x --u): 9 pt in from the sides and 10 pt from the bottom,
+   32 pt corners, a greyer, more solid glass; "Queue" 21 pt in sentence case, Clear all a grey pill, 16 / 14 pt rows */
+:host([phone]) .qp.qu {
+  left: calc(var(--u, 1) * 9px); right: calc(var(--u, 1) * 9px); bottom: calc(calc(var(--u, 1) * 10px) + max(env(safe-area-inset-bottom, 0px), var(--c3d-bot, 0px)));
+  border-radius: calc(var(--u, 1) * 32px); border: 1px solid rgba(255, 255, 255, .14); background: rgba(40, 40, 42, .72);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3);
+}
+:host([phone]) .qresize { height: calc(var(--u, 1) * 20px); }
+:host([phone]) .qresize::before { width: calc(var(--u, 1) * 34px); height: calc(var(--u, 1) * 4px); background: rgba(255, 255, 255, .35); }
+:host([phone]) .qu .qh { padding: calc(var(--u, 1) * 22px) calc(var(--u, 1) * 14px) calc(var(--u, 1) * 6px) calc(var(--u, 1) * 15px); }
+:host([phone]) .qtop .qt1 { font: 700 calc(var(--u, 1) * 21px)/1.25 var(--t); text-transform: none; letter-spacing: -.01em; }
+:host([phone]) .qtop .qclr { padding: calc(var(--u, 1) * 8px) calc(var(--u, 1) * 17px); border-radius: 999px; background: rgba(255, 255, 255, .12); color: #fff; font: 600 calc(var(--u, 1) * 15px)/1.2 var(--t); }
+:host([phone]) .qu .npc { gap: calc(var(--u, 1) * 14px); margin: calc(var(--u, 1) * 10px) calc(var(--u, 1) * 14px) calc(var(--u, 1) * 4px); padding: calc(var(--u, 1) * 12px); border-radius: calc(var(--u, 1) * 14px); }
+:host([phone]) .qu .npc .art { width: calc(var(--u, 1) * 96px); height: calc(var(--u, 1) * 62px); border-radius: calc(var(--u, 1) * 6px); }
+:host([phone]) .qu .npc .k { font: 600 calc(var(--u, 1) * 11px)/1.4 var(--t); letter-spacing: .06em; color: rgba(255, 255, 255, .7); }
+:host([phone]) .qu .npc .ti { font: 500 calc(var(--u, 1) * 16px)/1.3 var(--t); }
+:host([phone]) .qu .npc .ar { font: 500 calc(var(--u, 1) * 14px)/1.3 var(--t); color: rgba(255, 255, 255, .6); }
+:host([phone]) .queue-summary { margin: calc(var(--u, 1) * 6px) calc(var(--u, 1) * 24px) calc(var(--u, 1) * 4px); font: 500 calc(var(--u, 1) * 13px)/1.4 var(--t); color: rgba(255, 255, 255, .6); }
+:host([phone]) .nxh { margin: calc(var(--u, 1) * 14px) calc(var(--u, 1) * 20px) calc(var(--u, 1) * 6px) calc(var(--u, 1) * 24px); }
+:host([phone]) .nxh h3 { font: 700 calc(var(--u, 1) * 16px)/1.3 var(--t); text-transform: none; letter-spacing: 0; }
+:host([phone]) .nxs { font: 500 calc(var(--u, 1) * 14px)/1 var(--t); gap: calc(var(--u, 1) * 6px); }
+:host([phone]) .nxs svg { width: calc(var(--u, 1) * 18px); height: calc(var(--u, 1) * 18px); }
+:host([phone]) .qu .ql .row { gap: calc(var(--u, 1) * 12px); padding: calc(var(--u, 1) * 7px) calc(var(--u, 1) * 14px) calc(var(--u, 1) * 7px) calc(var(--u, 1) * 15px); }
+:host([phone]) .qu .ql .row .art { width: calc(var(--u, 1) * 66px); height: calc(var(--u, 1) * 42px); }
+:host([phone]) .qu .ql .row .ti { font: 500 calc(var(--u, 1) * 16px)/1.3 var(--t); }
+:host([phone]) .qu .ql .row .ar { margin-top: calc(var(--u, 1) * 3px); font: 500 calc(var(--u, 1) * 14px)/1.3 var(--t); color: rgba(255, 255, 255, .6); }
+:host([phone]) .qu .ql .row .du { font: 500 calc(var(--u, 1) * 14px)/1 var(--t); }
+:host([phone]) .qmini { grid-template-columns: calc(var(--u, 1) * 46px) minmax(0, 1fr) auto auto auto; padding: calc(var(--u, 1) * 10px) calc(var(--u, 1) * 15px) calc(var(--u, 1) * 14px); }
+:host([phone]) .qmini .art { width: calc(var(--u, 1) * 46px); height: calc(var(--u, 1) * 46px); }
+:host([phone]) .qmini .ti { font: 500 calc(var(--u, 1) * 15px)/1.3 var(--t); }
+:host([phone]) .qmini .ar { font: 500 calc(var(--u, 1) * 13px)/1.3 var(--t); }
+:host([phone]) .qmini button { width: calc(var(--u, 1) * 40px); height: calc(var(--u, 1) * 40px); }
+:host([phone]) .qmini button svg { width: calc(var(--u, 1) * 22px); height: calc(var(--u, 1) * 22px); }
+:host([phone]) .qmini .mpp { width: calc(var(--u, 1) * 38px); height: calc(var(--u, 1) * 38px); }
+:host([phone]) .qmini .mbar { left: calc(var(--u, 1) * 76px); right: calc(var(--u, 1) * 15px); bottom: calc(var(--u, 1) * 6px); height: calc(var(--u, 1) * 3px); }
 /* little live bars (Playing): move while the music plays */
 .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
 .eq i { width: 2.5px; height: 40%; border-radius: 1px; background: currentColor; }
@@ -10982,10 +11208,95 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host([phone]) .cp .row.dev .ti { font-size: 20px; }
 :host([phone]) .cp .row.dev .ar { font-size: 16px; }
 :host([phone]) .cp .row.dev.cur .ar { font-size: 15px; }
+/* v11.114: the Connect sheet the same width, bottom gap, corners and glass as the Queue sheet (9 / 10 pt x --u); it
+   covers the bottom buttons like the queue does, so they are hidden and the dim reaches the bottom */
+:host([phone]) .qp.cp {
+  left: calc(var(--u, 1) * 9px); right: calc(var(--u, 1) * 9px); bottom: calc(calc(var(--u, 1) * 10px) + max(env(safe-area-inset-bottom, 0px), var(--c3d-bot, 0px)));
+  height: min(68%, calc(100% - calc(var(--u, 1) * 10px) - max(env(safe-area-inset-bottom, 0px), var(--c3d-bot, 0px)) - 40px));
+  border-radius: calc(var(--u, 1) * 32px); border: 1px solid rgba(255, 255, 255, .14); background: rgba(40, 40, 42, .72);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3);
+}
+:host([phone][view="connect"]) .qdim { bottom: 0; }
+:host([phone][view="connect"]) .ctl .ext { visibility: hidden; pointer-events: none; }
 :host([phone]) .cp .row.dev.cur { margin: 0 12px; padding: 14px 18px; border-radius: 14px; background: rgba(30, 215, 96, .16); }
 :host([phone]) .cp .row.dev.cur .ic, :host([phone]) .cp .row.dev.cur .ar, :host([phone]) .cp .row.dev.cur .end { color: #1ed760; }
 :host([phone]) .cp .row.dev.cur .ti { color: #fff; }
 :host([phone]) .cp .row.dev.cur .ic { width: 44px; height: 44px; border-radius: 10px; background: rgba(30, 215, 96, .18); }
+/* v11.109: the phone Connect sheet laid out like Spotify's: "Connect" alone at the top left (no icon, no ✕: drag the
+   handle down to close), the current device a grey card, the others plain rows with an outlined icon */
+:host([phone]) .cp .cic, :host([phone]) .cp .qx, :host([phone]) .cp .qh .qx, :host([spx]) .cp .qx { display: none !important; }
+/* v11.110: sizes measured from Spotify's sheet in points, x --u (the card's Spotify scale) */
+:host([phone]) .cp .qh { padding: calc(var(--u, 1) * 20px) calc(var(--u, 1) * 20px) calc(var(--u, 1) * 14px) calc(var(--u, 1) * 27px); }
+:host([phone]) .cp .ttl { margin: 0; font: 700 calc(var(--u, 1) * 21px)/1.2 var(--t); letter-spacing: -.01em; }
+:host([phone]) .cp .row.dev.cur { margin: 0 calc(var(--u, 1) * 16px) calc(var(--u, 1) * 6px); padding: calc(var(--u, 1) * 18px) calc(var(--u, 1) * 20px) calc(var(--u, 1) * 18px) calc(var(--u, 1) * 15px); gap: calc(var(--u, 1) * 12px); border-radius: calc(var(--u, 1) * 14px); background: rgba(255, 255, 255, .1); }
+:host([phone]) .cp .row.dev.cur .tx { order: 1; min-width: 0; }
+:host([phone]) .cp .row.dev.cur .ic { order: 2; width: calc(var(--u, 1) * 44px); height: calc(var(--u, 1) * 44px); border-radius: 0; background: none; color: #1ed760; }
+:host([phone]) .cp .row.dev.cur .ic svg { width: calc(var(--u, 1) * 42px); height: calc(var(--u, 1) * 42px); }
+:host([phone]) .cp .row.dev.cur .ti { color: #fff; font: 700 calc(var(--u, 1) * 26px)/1.15 var(--t); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:host([phone]) .cp .row.dev.cur .ar { display: flex; align-items: center; gap: calc(var(--u, 1) * 6px); margin-top: calc(var(--u, 1) * 8px); color: #1ed760; font: 500 calc(var(--u, 1) * 14px)/1.3 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:host([phone]) .cp .row.dev.cur .ar .eq { flex: none; display: inline-flex; align-items: flex-end; gap: calc(var(--u, 1) * 2px); height: calc(var(--u, 1) * 11px); }
+/* v11.113: the song line slides back and forth when it is too long (_pingPong) */
+:host([phone]) .cp .cmq { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:host([phone]) .cp .cmq > span { display: inline-block; }
+:host([phone]) .cp .cmq.on { text-overflow: clip;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 12px), transparent); }
+:host([phone]) .cp .cmq.on > span { animation: c3d-pp var(--s, 6s) ease-in-out infinite alternate; will-change: transform; }
+/* v11.123: the same back-and-forth for any one-line text (.ppx, _pingPongText) */
+.ppx > span { display: inline-block; }
+.ppx.on { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 12px), transparent); }
+.ppx.on > span { animation: c3d-pp var(--s, 6s) ease-in-out infinite alternate; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .ppx.on > span { animation: none; } .ppx.on { text-overflow: ellipsis; -webkit-mask-image: none; mask-image: none; } }
+@keyframes c3d-pp { 0%, 18% { transform: translateX(0); } 82%, 100% { transform: translateX(var(--d, 0)); } }
+@media (prefers-reduced-motion: reduce) { :host([phone]) .cp .cmq.on > span { animation: none; } :host([phone]) .cp .cmq.on { text-overflow: ellipsis; } }
+:host([phone]) .cp .row.dev.cur .ar .eq i { width: calc(var(--u, 1) * 2.5px); }
+:host([phone]) .cp .row.dev:not(.cur) { gap: calc(var(--u, 1) * 14px); padding: calc(var(--u, 1) * 13px) calc(var(--u, 1) * 20px) calc(var(--u, 1) * 13px) calc(var(--u, 1) * 28px); }
+:host([phone]) .cp .row.dev:not(.cur) .ic { width: calc(var(--u, 1) * 22px); height: calc(var(--u, 1) * 22px); color: rgba(255, 255, 255, .75); }
+:host([phone]) .cp .row.dev:not(.cur) .ic svg { width: calc(var(--u, 1) * 22px); height: calc(var(--u, 1) * 22px); }
+:host([phone]) .cp .row.dev:not(.cur) .ti { font: 500 calc(var(--u, 1) * 15.5px)/1.3 var(--t); color: #fff; }
+:host([phone]) .cp .row.dev:not(.cur) .ar { margin-top: calc(var(--u, 1) * 2px); font: 500 calc(var(--u, 1) * 13.5px)/1.3 var(--t); color: rgba(255, 255, 255, .6); }
+/* v11.132: measured against Spotify's sheets (iPhone screenshots, pt x --u): Connect title 20 pt, 18 pt in and 30 pt
+   under the sheet's top; the current-device card 7 pt in from the sheet's sides, name 24 pt; device rows 9 pt further left
+   with a 5 pt icon gap. Queue: the title 15 pt in and 17 pt down with "Playing …" under it, Clear all a 30 pt pill, artists 13 pt */
+:host([phone]) .cp .qh { padding: calc(var(--u, 1) * 30px) calc(var(--u, 1) * 20px) calc(var(--u, 1) * 11px) calc(var(--u, 1) * 18px); }
+:host([phone]) .cp .ttl { font-size: calc(var(--u, 1) * 20px); }
+:host([phone]) .cp .row.dev.cur { margin: 0 calc(calc(var(--u, 1) * 7px) - 8px) calc(var(--u, 1) * 6px); padding: calc(var(--u, 1) * 15px) calc(var(--u, 1) * 20px) calc(var(--u, 1) * 16.5px) calc(var(--u, 1) * 16px); }
+:host([phone]) .cp .row.dev.cur .ti { font-size: calc(var(--u, 1) * 24px); }
+:host([phone]) .cp .row.dev:not(.cur) { gap: calc(var(--u, 1) * 5px); padding-left: calc(var(--u, 1) * 20px); }
+:host([phone]) .qu .qh { padding: calc(var(--u, 1) * 17px) calc(var(--u, 1) * 14px) calc(var(--u, 1) * 6px) calc(var(--u, 1) * 15px); }
+:host([phone]) .qtop { padding-inline: 0; }
+:host([phone]) .qtop .qtt { display: flex; flex-direction: column; gap: calc(var(--u, 1) * 2px); }
+:host([phone]) .qtop .qt2 { color: rgba(255, 255, 255, .7); font: 500 calc(var(--u, 1) * 14px)/1.3 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:host([phone]) .qtop .qt2[hidden] { display: none; }
+:host([phone]) .qtop .qclr { display: grid; place-items: center; height: calc(var(--u, 1) * 30px); padding: 0 calc(var(--u, 1) * 16px); }
+:host([phone]) .qu .ql .row .ar { font-size: calc(var(--u, 1) * 13px); }
+:host([phone]) .qtop .qt2 b { color: #fff; font-weight: 500; }
+:host([phone]) .qtop .qt3 { display: flex; align-items: center; gap: calc(var(--u, 1) * 5px); min-width: 0; color: #1ed760; font: 500 calc(var(--u, 1) * 14px)/1.3 var(--t); }
+:host([phone]) .qtop .qt3[hidden] { display: none; }
+:host([phone]) .qtop .qt3 svg { flex: none; width: calc(var(--u, 1) * 15px); height: calc(var(--u, 1) * 15px); fill: currentColor; }
+:host([phone]) .qtop .qt3 span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* v11.133: "Next up" and the upcoming count start in line with the "Queue" title (15 pt in; the list has 8 px padding) */
+:host([phone]) .qu .nxh { margin-left: calc(calc(var(--u, 1) * 15px) - 8px); }
+:host([phone]) .qu .queue-summary { margin-left: calc(calc(var(--u, 1) * 15px) - 8px); }
+/* v11.133: the Connect sheet scrolls up and down only (the current-device card's sliding song line and its edge margins
+   could make it scroll sideways) */
+:host([phone]) .cp .ql { overflow-x: hidden; overscroll-behavior-x: none; touch-action: pan-y; }
+/* v11.134: second pass against Spotify's screenshots. Queue: title 4.5 pt lower, the Clear all pill level with the title
+   (not centred on the three lines), "Next up" / count exactly under the title (the list has no side padding). Connect:
+   title 2 pt lower, the device card 7 pt in from the sheet, device names 3.5 pt further from their icons. No scroll bars
+   in either sheet. The Connect sheet swipes up to full height like the queue (connect-expanded). */
+:host([phone]) .qu .qh { padding-top: calc(var(--u, 1) * 21.5px); }
+:host([phone]) .qtop { align-items: start; }
+:host([phone]) .qtop .qtt { gap: calc(var(--u, 1) * 1px); }
+:host([phone]) .qtop .qclr { margin-top: calc(var(--u, 1) * -2px); }
+:host([phone]) .qu .nxh, :host([phone]) .qu .queue-summary { margin-left: calc(var(--u, 1) * 15px); }
+:host([phone]) .cp .qh { padding-top: calc(var(--u, 1) * 32px); }
+:host([phone]) .cp .row.dev.cur { margin: 0 calc(var(--u, 1) * 7px) calc(var(--u, 1) * 6px); }
+:host([phone]) .cp .row.dev:not(.cur) { gap: calc(var(--u, 1) * 8.5px); }
+:host(:is([phone], [land])) .qp .ql { scrollbar-width: none; } /* v11.135: sideways too */
+:host(:is([phone], [land])) .qp .ql::-webkit-scrollbar { display: none; }
+:host([phone][connect-expanded]) .qp.cp { height: calc(100% - calc(var(--u, 1) * 10px) - max(env(safe-area-inset-bottom, 0px), var(--c3d-bot, 0px)) - 8px - var(--c3d-safe-top, 0px)); }
+:host([home][phone][connect-expanded]) .qp.cp { height: calc(100% - var(--c3d-nav-h, 0px) - calc(var(--u, 1) * 10px) - 8px - var(--c3d-safe-top, 0px)); }
+:host([phone][view="connect"]) .qp.cp { transition: height .32s cubic-bezier(.2, .8, .2, 1), transform .32s cubic-bezier(.2, .8, .2, 1), opacity .25s ease; }
 .cp .row.dev .end { flex: none; display: flex; align-items: center; gap: 12px; color: rgba(255, 255, 255, .6); }
 .cp .row.dev .end svg { width: 24px; height: 24px; fill: currentColor; }
 .cp .row.dev .end .eq { height: 20px; }
@@ -11025,6 +11336,13 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
   padding: calc(4px + var(--c3d-safe-top, 0px)) calc(14px + var(--c3d-padr, 0px)) 0 calc(14px + var(--c3d-padl, 0px)); color: #fff; pointer-events: none;
 }
 :host([land]:not([fs])) .top .tdn { display: none; }
+/* v11.126: sideways full screen: the ⌄ (exit) top left in the same 48 px column as the ⋯ top right, so the two line up;
+   both fade with the controls */
+:host([land][fs]) .top .tdn { grid-column: 1; justify-self: start; }
+:host([land][fs]) .top .more { grid-column: 3; justify-self: end; }
+:host([land][fs]) .top :is(.tdn, .tt, .more) { transition: opacity .25s ease, visibility 0s; }
+/* v11.128: hidden until a tap shows them for 4 s (ltop, _revealLandTop) */
+:host([land][fs]:not([ltop])) .top :is(.tdn, .tt, .more) { opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s; }
 :host([land]) .top .tt { grid-column: 2; }
 :host([land]) .top .t2 { display: flex; align-items: center; justify-content: center; gap: 8px; }
 :host([land]) .top .t2::before { content: ""; flex: none; width: 13px; height: 16px; background: #1ed760;
@@ -11096,6 +11414,10 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 /* panels and lyrics on the right half, between the top bar and the bottom row */
 :host([land][view="queue"]) .np, :host([land][view="queue"]) .mid, :host([land][view="connect"]) .np, :host([land][view="connect"]) .mid,
 :host([land][view="lyrics"]) .np, :host([land][view="lyrics"]) .mid { visibility: hidden; }
+/* v11.118: the controls box covers the right half above the lyrics card, so it caught taps on the card's full-screen
+   button. With lyrics open only its bottom row takes taps; the rest lets them through to the card. */
+:host([land][view="lyrics"]) .ctl, :host([land][view="lyrics"]) .ctl.show { pointer-events: none; }
+:host([land][view="lyrics"]) .ctl .ext, :host([land][view="lyrics"]) .ctl .npx { pointer-events: auto; } /* v11.119: .npx too (the microphone that closes lyrics) */
 :host([land]) .qp { top: var(--c3d-top-h, 56px); bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px)); left: 51%; right: calc(22px + var(--c3d-padr, 0px)); width: auto; }
 /* Queue and Connect use the whole right side (their own ✕ closes them) */
 :host([land][view="queue"]) .ctl, :host([land][view="connect"]) .ctl { visibility: hidden; }
@@ -11187,8 +11509,34 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
   display: grid; place-items: center; position: absolute; z-index: 2; top: -6px; right: 18px; width: 40px; height: 40px; padding: 0;
   border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-:host([land]) .lyv .lyx { top: 4px; right: 0; }
-:host([land]) .lyv .sc { padding-right: 48px; }
+/* v11.108: sideways lyrics are a Spotify card like the phone's: the cover's colour, "Lyrics" and the full-screen
+   button on one 36 px row (16 px in from the card's edges), lines below fading out only at the bottom */
+:host([land]) .lyv { border-radius: 14px; overflow: hidden; background: var(--c3d-lyf-bg, rgb(122, 60, 200)); }
+:host([land]) .lyv-card-title { display: block; position: absolute; top: 12px; left: 16px; margin: 0; color: #fff; font: 700 17px/36px var(--t); }
+.lyv .lyc { display: none; }
+/* v11.120: sideways the lyrics card is the size of the Queue sheet (the whole right half under the top bar) and has a
+   ✕ that closes it instead of the full-screen button; the controls are hidden while it is open, as with the queue */
+:host([land]) .lyv { top: var(--c3d-top-h, 56px); bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px)); }
+:host([land][view="lyrics"]) .ctl { visibility: hidden; }
+:host([land]) .lyv .lyx { display: none; }
+:host([land]) .lyv .lyc { display: grid; place-items: center; position: absolute; z-index: 2; top: 12px; right: 12px; width: 36px; height: 36px; padding: 0;
+  border: 0; border-radius: 50%; background: #0003; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:host([land]) .lyv .lyc svg { width: 20px; height: 20px; fill: currentColor; }
+:host([land]) .lyv .lyc:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* v11.121: both right-hand sheets line up with the cassette / cover / CD on the left: same top and bottom as its band,
+   and the same gap from the right edge as it has from the left (set in _landFrame) */
+:host([land]) .qp, :host([land]) .lyv {
+  top: var(--c3d-land-t, var(--c3d-top-h, 56px)); bottom: var(--c3d-land-b, 12px);
+  right: calc(var(--c3d-land-in, 22px) + var(--c3d-padr, 0px));
+}
+:host([land]) .lyv.synced::before { content: none; }
+:host([land]) .lyv .sc {
+  display: block; inset: 60px 0 0; padding: 0 16px 40px; background: transparent;
+  --fade: linear-gradient(#000 calc(100% - 36px), transparent); -webkit-mask-image: var(--fade); mask-image: var(--fade);
+}
+:host([land]) .lyv .ln { margin: 0 0 .55em; color: var(--c3d-lyf-up, rgba(0, 0, 0, .8)); font: 700 22px/1.25 var(--t); letter-spacing: -.01em; text-shadow: none; }
+:host([land]) .lyv .ln.past { color: rgba(255, 255, 255, .8); }
+:host([land]) .lyv .ln.cur, :host([land]) .lyv.plain .ln { color: #fff; }
 .lyv .lyx svg { width: 20px; height: 20px; fill: currentColor; }
 .lyv .lyx:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 :host([phone]) .lyv.synced::before { top: 8px; right: 70px; }
@@ -11524,7 +11872,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .pgl { background: var(--c3d-lyf-bg, rgb(122, 60, 200)) !important; cursor: pointer; outline: none; transition: background-color .6s ease; }
 .pglx { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .2); color: #fff; }
 .pglx svg { width: 18px; height: 18px; fill: currentColor; }
-.pglb { height: 236px; overflow: hidden; --fade: linear-gradient(#000 78%, transparent); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+.pglb { position: relative; height: 236px; overflow: hidden; --fade: linear-gradient(#000 78%, transparent); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
 .pgll { padding-bottom: 200px; }
 .pgll .ln { margin: 0 0 .5em; color: var(--c3d-lyf-up, rgba(0, 0, 0, .8)); font: 700 24px/1.25 var(--t); letter-spacing: -.01em; transition: color .3s ease; }
 .pgll .ln.past { color: rgba(255, 255, 255, .8); }
@@ -11754,6 +12102,9 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host([home][phone]) .hmrefresh svg { display: block; width: 18px; height: 18px; }
 :host([home][phone]) .hmrefresh span { display: none; }
 .hmfilterbar button { background: rgba(68, 63, 72, .62); }
+/* v11.122: the phone home screen's search box and refresh button use the same see-through grey as the filter pills
+   above them (they were a solid purple-grey, #343038) */
+:host([home][phone]) .hmsearch-area .hmrefresh, :host([home][phone]) .hmsearch-wrap .hmsearch { background: rgba(68, 63, 72, .62); }
 .hmfilterbar button[aria-pressed="true"] { background: rgba(30, 215, 96, .86); color: #111; }
 :host([home]:not([phone])) .hmfilterbar button[aria-pressed="true"] { background: #fff; color: #000; } /* v11.70 */
 :is(.hmtools, .hmsearch-area) button:disabled { opacity: .55; cursor: wait; }
@@ -11991,6 +12342,19 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .has-image > .hm-tape-art { display: none; }
 .hmpin-art .hm-tape-art { font-size: 10px; }
 .hmbcover .hm-tape-art, .hmc .hm-tape-art { font-size: clamp(16px, 3cqw, 28px); }
+/* v11.131: every theme but the cassettes (Default, Turntable, CD Player) shows plain square covers like Spotify's
+   instead of little cassettes: 46 pt, 4 pt corners in the phone Queue sheet; a song, tile, album or playlist without a
+   cover is a plain grey square (the search box's grey, no initials or music note) */
+:host([phone]:is([art-theme], [tn], [cd-player])) .ql .row .art, :host([phone]:is([art-theme], [tn], [cd-player])) .npc .art {
+  width: calc(var(--u, 1) * 46px); height: calc(var(--u, 1) * 46px); border: 0; border-radius: calc(var(--u, 1) * 4px); background: rgba(68, 63, 72, .62);
+}
+:host([phone]:is([art-theme], [tn], [cd-player])) .qu .npc .art { width: calc(var(--u, 1) * 56px); height: calc(var(--u, 1) * 56px); border-radius: calc(var(--u, 1) * 4px); }
+:host([phone]:is([art-theme], [tn], [cd-player])) .ql .row .art img, :host([phone]:is([art-theme], [tn], [cd-player])) .npc .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+:host([phone]:is([art-theme], [tn], [cd-player])) .ql .row .art::before, :host([phone]:is([art-theme], [tn], [cd-player])) .ql .row .art::after, :host([phone]:is([art-theme], [tn], [cd-player])) .npc .art::before, :host([phone]:is([art-theme], [tn], [cd-player])) .npc .art::after { content: none; }
+:host(:is([art-theme], [tn], [cd-player])) .ql .row .art, :host(:is([art-theme], [tn], [cd-player])) .qmini .art { background: rgba(68, 63, 72, .62); background-image: none; }
+:host(:is([art-theme], [tn], [cd-player])) .hm-tape-art { background: rgba(68, 63, 72, .62); color: transparent; }
+:host(:is([art-theme], [tn], [cd-player])) .hm-tape-art::before { content: none; }
+:host(:is([art-theme], [tn], [cd-player])) .hmpin-art { background: rgba(68, 63, 72, .62); }
 .hmstatus.pending::before {
   content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px;
   border: 2px solid #aaa; border-top-color: #fff; border-radius: 50%;
@@ -12013,8 +12377,13 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
   padding-bottom: 80px; scroll-padding-bottom: 68px;
 }
 :host([home][phone]) .hmain:has(.hmmini.on) .hmstatus:not(:empty) { margin-bottom: 60px; }
-:host([home][phone][view="queue"]) .home { bottom: 0; }
-:host([home][phone]:not([view="queue"])) .ctl::before {
+/* v11.116: on the home screen the black bottom menu stays visible under the Queue and Connect sheets: they sit
+   10 pt above it, the dim stops at it, and its buttons keep working */
+:host([home][phone]:is([view="queue"], [view="connect"])) .ctl .ext { visibility: visible; pointer-events: auto; }
+:host([home][phone]:is([view="queue"], [view="connect"])) .qdim { bottom: var(--c3d-nav-h, 0px); }
+:host([home][phone]) .qp.qu, :host([home][phone]) .qp.cp { bottom: calc(var(--c3d-nav-h, 0px) + calc(var(--u, 1) * 10px)); }
+:host([home][phone]) .qp.cp { height: min(68%, calc(100% - var(--c3d-nav-h, 0px) - calc(var(--u, 1) * 10px) - 40px)); }
+:host([home][phone]) .ctl::before {
   content: ''; position: absolute; inset: auto 0 0; z-index: -1;
   height: var(--c3d-nav-h, 0px); background: #000; pointer-events: none;
 }
@@ -13154,14 +13523,15 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
   display: flex; align-items: center; gap: calc(var(--u, 1) * 6px); position: absolute; left: 0; right: 0; bottom: 0; top: var(--c3d-safe-top, 0px);
   padding: 0 calc(var(--u, 1) * 10px) 2px calc(var(--u, 1) * 16px); pointer-events: auto;
 }
-.tm-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0; border: 0; background: none; color: #fff; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.tm-l1 { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 500 calc(var(--u, 1) * 15px)/1.25 var(--t); }
-.tm-ti { font-weight: 600; }
-.tm-ar { color: rgba(255, 255, 255, .7); }
-.tm-ar::before { content: " • "; }
+.tm-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u, 1) * 3px); padding: 0; border: 0; background: none; color: #fff; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* v11.106: Spotify's two lines: the title in white, the artists in grey under it (no speaker line) */
+.tm-l1 { display: flex; flex-direction: column; gap: calc(var(--u, 1) * 3px); max-width: 100%; }
+.tm-ti, .tm-ar { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-ti { color: #fff; font: 500 calc(var(--u, 1) * 16px)/1.25 var(--t); }
+.tm-ar { color: rgba(255, 255, 255, .7); font: 500 calc(var(--u, 1) * 14px)/1.25 var(--t); }
 .tm-ar[hidden] { display: none; }
 .tm-l2 { display: flex; align-items: center; gap: 5px; max-width: 100%; color: #1ed760; font: 500 calc(var(--u, 1) * 12px)/1.2 var(--t); white-space: nowrap; overflow: hidden; }
-.tm-l2[hidden] { display: none; }
+.tm-l2, .tm-l2[hidden] { display: none; }
 .tm-l2 svg { flex: none; width: calc(var(--u, 1) * 15px); height: calc(var(--u, 1) * 15px); fill: currentColor; }
 .tm-src { overflow: hidden; text-overflow: ellipsis; }
 .tm-lk, .tm-pp { flex: none; display: grid; place-items: center; width: calc(var(--u, 1) * 44px); height: calc(var(--u, 1) * 44px); padding: 0; border: 0; background: none; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -13500,7 +13870,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
           <div class="hmbtools"><input class="hmbsearch" type="search" placeholder="Search this shelf" aria-label="Search this shelf"><select class="hmbsort" aria-label="Sort this shelf"><option value="recent">Recently played</option><option value="name">A–Z</option></select></div>
           <p class="hmbstatus" role="status"></p><div class="hmcats" hidden></div><div class="hmbgrid"></div><button type="button" class="hmbmore" hidden>Load more</button>
         </section><div class="hmstatus" role="status" aria-atomic="true"></div><div class="hmmini" role="button" tabindex="0" aria-label="Open the player"><div class="hmmini-cover"><img alt="" hidden><span class="quality-sticker" hidden></span></div><div class="hmmt"><b></b><div class="hmmt-detail">${svgIcon('speaker')}<span></span></div></div><span class="hmmini-progress" aria-hidden="true" hidden></span><button class="hmmdev" type="button" aria-label="Connect to a device">${svgIcon('speakerBox')}</button><button class="hmmlk" type="button" aria-label="Save to your favourites" hidden></button><button class="hmmpp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button></div></div></section>
-      <section class="lyv" aria-label="Lyrics"><h3 class="lyv-card-title">Lyrics</h3><div class="sc"><div class="lines"></div></div><div class="one" role="button" tabindex="0" aria-label="Open full-screen lyrics" aria-live="off"></div><button class="lyx" type="button" aria-label="Full-screen lyrics">${svgIcon('expand')}</button></section>
+      <section class="lyv" aria-label="Lyrics"><h3 class="lyv-card-title">Lyrics</h3><div class="sc"><div class="lines"></div></div><div class="one" role="button" tabindex="0" aria-label="Open full-screen lyrics" aria-live="off"></div><button class="lyx" type="button" aria-label="Full-screen lyrics">${svgIcon('expand')}</button><button class="lyc" type="button" aria-label="Close lyrics">${svgIcon('close')}</button></section>
       <div class="qdim"></div>
       <aside class="libsheet" aria-label="Your Library"></aside>
       <aside class="qp cp" aria-label="Connect to a device">
@@ -13521,7 +13891,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
             <button class="tab" type="button" role="tab" data-tab="recent" aria-selected="false">Recently played</button>
           </div>
           <button class="qx" type="button" aria-label="Close queue">${svgIcon('close')}</button>
-          <div class="qtop"><div class="qtt"><span class="qt1">Queue</span></div><button class="qclr" type="button" hidden>Clear all</button></div>
+          <div class="qtop"><div class="qtt"><span class="qt1">Queue</span><span class="qt2" hidden></span><span class="qt3" hidden></span></div><button class="qclr" type="button" hidden>Clear all</button></div>
         </div>
         <div class="ql"></div>
         <div class="qmini"><div class="art"><img alt="" hidden><span class="quality-sticker" hidden></span></div><div class="tx"><div class="ti"></div></div>
