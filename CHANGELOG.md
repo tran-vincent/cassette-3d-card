@@ -10,7 +10,6 @@
 - New Jukebox theme (theme: jukebox). On an upright phone it is a full jukebox cabinet with a spinning record, title card, swaying VU needles, lit keypad, progress needle and working buttons. Sideways on a phone it is a wide cabinet with the song on the top banner, a selection wall showing the song and the next seven in the queue, the cover in the side card, and the same working parts. Jukebox is for phones only; on a computer it isn't offered and the card uses Default instead.
 - Home screen: "Your week in music" shows the time listened in the last 7 days and your top artists and songs, from Home Assistant's history of the Music Assistant players (listening_stats: false hides it).
 - Ambient lights: set ambient_lights to some lights and turn on ⋯ → Ambient lights; they take the cover's colour with each song and go back to how they were when you turn it off.
-- Karaoke fill: the current lyric line fills with white until the next line starts (Lyrics card, full-screen lyrics).
 - CD Player: the track number counts up after the disc is read. Turntable: a little dust on the record.
 - From December 24 to 26, soft snow drifts over the Now Playing screen. Set seasonal: false to turn it off.
 - Turntable on a phone (upright or sideways): swipe the record left for the next song or right for the previous one, like the CD Player's disc.

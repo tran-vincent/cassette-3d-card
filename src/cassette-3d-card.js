@@ -876,6 +876,8 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.189) ................. Karaoke fill removed: _kfill only clears .kf, so the current lyric line is plain bright white again.
+ *   (v11.188) ................. Tube Amp: the title and the artist line scroll back and forth when too long (_fitAmpTitle).
  *   (v11.187) ................. Tube Amp: all buttons look pushed in while pressed (:active / .down from pointer events);
  *                               upright button boxes re-fitted to their drawn faces.
  *   (v11.186) ................. Tube Amp: the card's lyric line (.lyr) is hidden, so on computers (and full screen) only the
@@ -9576,21 +9578,9 @@
       box.scrollTop = 0;
     }
 
-    // v11.154: the current synced line fills with white from left to right over the time until the next line starts
-    // (.kf, --kd duration, --ks negative delay when the line is already part sung).
-    _kfill(lines, i) {
-      const L = this._lyr, p = this._lyrPos;
+    // v11.154: was the karaoke fill (.kf); v11.189: removed at the user's request, kept only to clear the class.
+    _kfill(lines) { // v11.189: the karaoke fill is turned off; the current line is plain bright white again (only clears .kf)
       [...lines].forEach((el) => el.classList.remove('kf'));
-      const el = lines[i];
-      if (!el || !L || L.status !== 'synced' || !p) return;
-      const t0 = L.lines[i]?.t, t1 = L.lines[i + 1]?.t;
-      if (!(t0 >= 0)) return;
-      const dur = Math.max(0.6, Math.min(12, (t1 > t0 ? t1 : t0 + 4) - t0));
-      const pos = p.pos + (p.playing ? (performance.now() - p.at) / 1000 : 0);
-      el.style.setProperty('--kd', dur.toFixed(2) + 's');
-      el.style.setProperty('--ks', (-Math.max(0, Math.min(dur, pos - t0))).toFixed(2) + 's');
-      void el.offsetWidth; // restart the animation
-      el.classList.add('kf');
     }
 
     // v11.147: marks the sung / current lines and keeps the line before the current one at the top, like _tickPgLyr.
@@ -10016,6 +10006,7 @@
       x.style.width = Math.round(width) + 'px';
       x.style.left = Math.round((w - width) / 2) + 'px';
       x.style.top = Math.round(top) + 'px';
+      this._fitAmpTitle(x); // v11.188: the size changed
     }
 
     // The amp's live parts (_syncPlayer): playing (tubes glow, needles swing, play light), the song where the brand was,
@@ -10029,8 +10020,12 @@
       const has = !!src?.hasTrack, playing = has && this._canPause(src);
       x.classList.toggle('playing', playing);
       const set = (sel, t) => { const el = x.querySelector(sel); if (el.textContent !== t) el.textContent = t; };
-      set('.amp-title b', has ? src.title || '' : 'Not playing');
-      set('.amp-title span', has ? [plainArtist(src.artist || ''), src.album || ''].filter(Boolean).join(' \u00B7 ') : '');
+      const t1 = has ? src.title || '' : 'Not playing', t2 = has ? [plainArtist(src.artist || ''), src.album || ''].filter(Boolean).join(' \u00B7 ') : '';
+      if (x.querySelector('.amp-title b i').textContent !== t1 || x.querySelector('.amp-title span i').textContent !== t2) {
+        set('.amp-title b i', t1);
+        set('.amp-title span i', t2);
+        this._fitAmpTitle(x); // v11.188: scroll back and forth when too long
+      }
       const M = this._modes(src);
       x.querySelector('.amp-b.sh').classList.toggle('on', !!M.shuffle);
       x.querySelector('.amp-b.rp').classList.toggle('on', !!M.repeat && M.repeat !== 'off');
@@ -10133,6 +10128,18 @@
       this._fitAmpVfd(v);
     }
 
+    // v11.188: the amp's title and artist line scroll back and forth when wider than their space (both amps).
+    _fitAmpTitle(x) {
+      requestAnimationFrame(() => x.querySelectorAll('.amp-title b, .amp-title span').forEach((box) => {
+        const t = box.querySelector('i');
+        box.classList.remove('mq');
+        const d = t.scrollWidth - box.clientWidth;
+        box.classList.toggle('mq', d > 2);
+        box.style.setProperty('--d', Math.max(0, d) + 'px');
+        box.style.setProperty('--mt', Math.max(6, Math.min(16, d / 22 + 4)).toFixed(1) + 's');
+      }));
+    }
+
     // v11.178: scrolls the speaker's name back and forth when it is wider than its space.
     _fitAmpVfd(v) {
       const box = v.querySelector('.vd'), t = box.querySelector('i');
@@ -10201,6 +10208,7 @@
       x.style.left = Math.round(bx + (bw - width) / 2) + 'px';
       x.style.top = Math.round(by + (bh - height) / 2) + 'px';
       wrap.style.background = '';
+      this._fitAmpTitle(x); // v11.188: the size changed
     }
 
     // Wires the amp: the five buttons and Power act on the player itself; the selector opens the queue, Speakers open
@@ -12067,7 +12075,10 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
   -webkit-mask: var(--gm) 0 0 / 100% 100% no-repeat; mask: var(--gm) 0 0 / 100% 100% no-repeat; transition: opacity .8s ease; }
 .amp.playing .amp-glow { opacity: .55; }
 .amp-title { left: 12%; width: 76%; top: 28.6%; height: 5.9%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .9cqw; text-align: center; pointer-events: none; }
-.amp-title b, .amp-title span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.amp-title b, .amp-title span { max-width: 100%; white-space: nowrap; overflow: hidden; }
+.amp-title :is(b, span) i { display: inline-block; font-style: normal; } /* v11.188: too long scrolls back and forth (.mq, --d) */
+.amp-title :is(b, span).mq { align-self: stretch; text-align: left; }
+.amp-title :is(b, span).mq i { animation: ampvfdmq var(--mt, 9s) ease-in-out infinite alternate; }
 .amp-title b { font: 700 5.2cqw/1.1 var(--t, sans-serif); color: var(--gt); letter-spacing: .01em; text-shadow: 0 0 1.6cqw rgba(16, 194, 59, .5); }
 .amp-title span { font: 500 2.3cqw/1.1 var(--t, sans-serif); color: var(--g); letter-spacing: .08em; text-transform: uppercase; opacity: .9; }
 .amp-m { top: 37.9%; width: 31.2%; height: 9.4%; overflow: hidden; pointer-events: none; }
@@ -15107,7 +15118,7 @@ ha-card:not(:has(.ctl .pp.on)) .ln.cur.kf { animation-play-state: paused; }
   const AMPL_HTML = `
       <div class="ampl-wrap"><section class="amp ampl" aria-label="Tube amplifier"><img class="amp-bg" src="${BASE}themes/tube-amp/amp-wide2.webp" alt="" decoding="async">
         <div class="amp-glow" style="--gi: url('${BASE}themes/tube-amp/amp-wide2.webp'); --gm: url('${BASE}themes/tube-amp/amp-glow-wide.webp')"></div>
-        <div class="amp-title"><b></b><span></span></div><div class="amp-lyr" aria-hidden="true"></div>
+        <div class="amp-title"><b><i></i></b><span><i></i></span></div><div class="amp-lyr" aria-hidden="true"></div>
         <div class="amp-m l">${amplMeterSvg('LEFT')}</div><div class="amp-m r">${amplMeterSvg('RIGHT')}</div>
         <div class="amp-prog"><span class="t0">-:--</span><i><b></b></i><span class="t1">-:--</span></div>
         <button class="amp-sel" type="button" aria-label="Queue"></button>
@@ -15129,7 +15140,7 @@ ha-card:not(:has(.ctl .pp.on)) .ln.cur.kf { animation-play-state: paused; }
   const AMP_HTML = `
       <section class="amp" aria-label="Tube amplifier"><img class="amp-bg" src="${BASE}themes/tube-amp/amp-portrait.webp" alt="" decoding="async">
         <div class="amp-glow" style="--gi: url('${BASE}themes/tube-amp/amp-portrait.webp'); --gm: url('${BASE}themes/tube-amp/amp-glow.webp')"></div>
-        <div class="amp-title"><b></b><span></span></div><div class="amp-lyr" aria-hidden="true"></div>
+        <div class="amp-title"><b><i></i></b><span><i></i></span></div><div class="amp-lyr" aria-hidden="true"></div>
         <div class="amp-m l">${ampMeterSvg('LEFT')}</div><div class="amp-m r">${ampMeterSvg('RIGHT')}</div>
         <div class="amp-prog"><span class="t0">-:--</span><i><b></b></i><span class="t1">-:--</span></div>
         <button class="amp-sel" type="button" aria-label="Queue"></button>
