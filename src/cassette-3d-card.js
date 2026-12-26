@@ -806,6 +806,9 @@
  *   connect_exclude: []      # v9: media player entity ids to leave out of Connect
  *   connect_include: []      # v9: entity ids to show even if the rules would hide them
  *   page_fullscreen: true    # v10: iPhone full screen may hide Home Assistant's header
+ *   ambient_lights: []       # v11.154: light ids; adds ⋯ → Ambient lights (the lights take the cover's colour)
+ *   listening_stats: true    # v11.155: false hides "Your week in music" on the home screen
+ *   seasonal: true           # v11.153: false = no snow on the Now Playing screen from Dec 24 to 26
  *   phone_layout: true       # v11: Spotify-style layout on a phone held upright
  *   home: true               # v11.9: phone home screen when nothing plays (needs Music Assistant)
  *   theme: default           # v11.33: default = a big cover, Spotify style (see DEFAULT THEME); cassette = the 3D cassette
@@ -873,6 +876,93 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.179) ................. Tube Amp (both): tap the title for one-line synced lyrics (.amp-lyr, host .amp.lyr), cross-faded
+ *                               per line; remembered (localStorage c3d-amp-lyrics); no synced lyrics: a note, then the title
+ *                               for that song. _ampLyrActive, _paintAmpLyrMode, _toggleAmpLyr, _tickAmpLyr (from _lyricTick),
+ *                               _ampLyrShow, _ampLyrMiss.
+ *   (v11.178) ................. Upright Tube Amp display (.amp-vfd, Tiny5, under the knobs): speaker + volume (MUTE), source
+ *                               and file type (_trackSourceName / _trackFormat); big VOLUME readout while the knob turns
+ *                               (_ampVfdVolume); tap = Connect. _paintAmpVfd, _fitAmpVfd; also painted from _paintDevice.
+ *   (v11.177) ................. Theme pictures moved into folders next to the card: themes/jukebox/ (jukebox-*.webp),
+ *                               themes/tube-amp/ (amp-*.webp), themes/cd-player/ (cd-*.webp, Home Assistant copy only).
+ *   (v11.176) ................. Upright Jukebox: the four buttons' pushed-in shading is an SVG traced from each face (.prs,
+ *                               clip-path jbxp-*), so prev / next follow their hollow inner ends; sideways keeps round shading.
+ *   (v11.175) ................. Upright Jukebox: the four buttons' boxes (pushed-in shading) set exactly on their cream faces.
+ *   (v11.174) ................. Sideways Jukebox: play / pause and the four buttons re-centred on their drawn bezels.
+ *   (v11.173) ................. Jukebox: the five buttons sized to their drawn faces and look pushed in when on / pressed (no
+ *                               green lights); play / pause only swaps the drawn icon (a patch of the face, theme colours);
+ *                               bulbs (.jbx-bulb) flicker while playing; stronger glow; sideways tick scale and bigger cover.
+ *                               Picture themes keep the progress clock running with the controls hidden (_pictureProg,
+ *                               _paintPictureProg; _paintJbxOne / _paintAmpOne call _progOn), so the times no longer freeze.
+ *   (v11.172) ................. Picture themes (Jukebox, Tube Amp): the picture stays behind the queue and Connect sheets
+ *                               (upright and sideways, full size, no taps) so it shows through the see-through sheets;
+ *                               _placeJbl / _placeAmpl only move it left for the lyrics.
+ *   (v11.171) ................. Tube Amp sideways: AMPL_HTML (.ampl-wrap > .amp.ampl, amp-landscape.webp,
+ *                               amp-glow-landscape.webp, amp-knob-landscape.webp), amplMeterSvg, _placeAmpl; _paintAmp /
+ *                               _paintAmpVol / _paintAmpProg paint every .amp (_paintAmpOne, _paintAmpVolOne); Tube Amp is
+ *                               offered on phones held either way.
+ *   (v11.170) ................. Tube Amp theme (theme: tube_amp, upright phones only): AMP_HTML (amp-portrait.webp,
+ *                               amp-glow.webp, amp-knob.webp), ampMeterSvg, _placeAmp, _paintAmp, _paintAmpVol (from
+ *                               _paintVolume), _paintAmpProg, _bindAmp; host attribute amp. Song in green, power meters,
+ *                               glowing tubes, volume knob (drag), Mute, Power = play / pause, Speakers = Connect,
+ *                               selector = queue, Phones = lyrics. (v11.171: sideways too.)
+ *   (v11.169) ................. Jukebox is phones only (upright and sideways): hidden from the desktop ⋯ menu, and _themeName
+ *                               gives Default on a computer when Jukebox was picked; the drawn CSS jukebox (JB_HTML, _placeJb,
+ *                               _paintJb, _bindJb and its CSS) is removed.
+ *   (v11.168) ................. Picture jukeboxes: detailed VU faces (jbxVuSvg: scale, red zone, VU, L / R, pivot cap) with an SVG
+ *                               needle (.nd, keyframes jbxvu2) in place of the drawn arcs and <i> needle.
+ *   (v11.167) ................. Picture jukeboxes: the glow follows the coloured tubes (blurred copy of the picture masked by
+ *                               jukebox-glow-portrait.webp / jukebox-glow-landscape.webp), softer and slower (opacity .3-.62, 2.6 s).
+ *   (v11.166) ................. Picture jukeboxes: the five buttons call _control / _toggleShuffle / _cycleRepeat directly and
+ *                               the shuffle / repeat lights read _modes (the card's own buttons can be stale while its
+ *                               controls are hidden, which made play after pause send pause again).
+ *   (v11.165) ................. Sideways phone Jukebox: the drawn jukebox (.jb) never shows sideways; with the queue, Connect
+ *                               or lyrics open, the picture jukebox fits the artwork frame on the left (_placeJbl gets f;
+ *                               .jbl-wrap z-index 1, transparent, under the sheets).
+ *   (v11.164) ................. Sideways phone Jukebox: same as the upright one: no bottom row; the keypad (.jbx-kq) opens the
+ *                               queue and the coin slot opens Connect.
+ *   (v11.163) ................. Upright phone Jukebox: the bottom row (lyrics, queue, Connect, full screen) is gone; the A-E / 1-5
+ *                               keypad (.jbx-kq) opens the queue and the coin slot opens Connect (sideways keeps the row and
+ *                               coin = queue). _bindJbx's on() and _paintJbxOne skip parts a jukebox doesn't have.
+ *   (v11.162) ................. Sideways phone Jukebox: JBL_HTML (.jbl-wrap > .jbx.jbl, jukebox-landscape.webp,
+ *                               jukebox-land-arm.webp), _placeJbl, _paintJbxOne (was _paintJbx's body; _paintJbx now paints
+ *                               every .jbx), _paintJblWall (selection wall), _paintJbxProg paints every .jbx; _bindJbx marks
+ *                               each jukebox with data-bound. Shown on sideways Now Playing only (view cassette).
+ *   (v11.161) ................. Phone Jukebox: record resized/re-centred to the felt mat (mat ellipse centre 726,1056 px; rx 328, ry 105.5).
+ *   (v11.160) ................. Phone Jukebox: each A-E / 1-5 key label is placed on its own key face (measured from the picture).
+ *   (v11.159) ................. Phone Jukebox fit: page background blends with the picture's top/bottom edge colours,
+ *                               soft fade on the picture edges, smaller NOW PLAYING banner text.
+ *   (v11.158) ................. Phone (upright) Jukebox: a picture cabinet (jukebox-portrait.webp, jukebox-arm.webp) with
+ *                              live parts (JBX_HTML, _placeJbx, _paintJbx, _paintJbxProg, _bindJbx); its buttons press
+ *                              the card's own; record swipe skips; the CSS jukebox stays for other layouts
+ *   (v11.157) ................. [removed in v11.169] Jukebox theme (theme: jukebox, ⋯ → Theme → Jukebox): JB_HTML, _placeJb, _paintJb, _bindJb;
+ *                              cabinet trim in the cover's colour, bubble tubes, spinning record with the cover label,
+ *                              title strips (song + next three), glowing grille; swipe the window to skip
+ *   (v11.156) ................. "Your week in music" heading lines up with the other shelf titles (no extra side margin)
+ *   (v11.155) ................. Home screen "Your week in music" (_statsSection / _loadStats / _fillStats): 7 days of the
+ *                              Music Assistant players' history (cached 10 min): time listened, top artists, top songs
+ *   (v11.154) ................. Ambient lights (ambient_lights option, ⋯ menu; scene.c3d_ambient_restore puts them back),
+ *                              karaoke fill on the current lyric line (_kfill, .kf), CD track number counts up after
+ *                              reading a disc, dust specks on the turntable's record
+ *   (v11.153) ................. Dec 24-26: soft snow over the Now Playing screen (.snow, host attribute snow set in
+ *                              _syncPlayer; seasonal: false turns it off; none with reduced motion)
+ *   (v11.152) ................. Turntable on a phone: swipe the record left / right for the next / previous song, like the
+ *                              CD's disc (_bindTnSwipe); a tap on it toggles the controls there instead of play / pause
+ *   (v11.151) ................. Full-screen lyrics: the same 46 px gap under the artwork in every theme (the drawn
+ *                              turntable / cover, the cassette's own size inside its frame); the box grows to fill below
+ *   (v11.150) ................. Full-screen lyrics start under the artwork (the CD player / turntable / cover / cassette
+ *                              frame; _placeFsLyrics sets --c3d-fsl-top), so the first line no longer overlaps it
+ *   (v11.149) ................. Full-screen song / artist header follows the song (_paintFsTitle on every player sync)
+ *   (v11.148) ................. Upright full screen: while the lyrics are up the song and artist show in the top bar's
+ *                              place (.fsti, filled in _paintPhone)
+ *   (v11.147) ................. Upright full screen lyrics: the Lyrics card's lines (.fsl, _renderFsLyr / _tickFsLyr) with
+ *                              no background over the bottom of the screen once the controls fade (the v11.146 single
+ *                              line sat at the top and is gone)
+ *   (v11.146) ................. Upright full screen: the controls fade again after a tap (a finger's pointerenter on .ctl
+ *                              no longer holds them up); the sung lyric line (.lyr) shows big while they are hidden
+ *   (v11.145) ................. Upright phone full screen: the controls and top row fade after 4 s in every theme (the
+ *                              Default theme too, _phoneFixed), a tap on the background brings them back; the small cover
+ *                              stays next to the song
  *   (v11.144) ................. Turning the phone with the queue / Connect sheet open redraws it at once (_setPhone /
  *                              _setLand), so the old layout's covers no longer flash; .npc only on the upright phone
  *   (v11.143) ................. The theme covers in the sideways Queue sheet too (cassettes / sleeves / jewel cases; the
@@ -3507,6 +3597,11 @@
       this._paintControls(src);
       this._paintDesktopArtistBio(src);
       this._syncLyrics(src);
+      if (this._fs && this.hasAttribute('phone')) this._paintFsTitle(src); // v11.149
+      this._paintAmbient(); // v11.154 (playback starting picks the colour up)
+      // v11.153: a little snow on the Now Playing screen from Dec 24 to 26 (seasonal: false turns it off)
+      const day = new Date(), snow = this._config.seasonal !== false && day.getMonth() === 11 && day.getDate() >= 24 && day.getDate() <= 26;
+      if (snow !== this.hasAttribute('snow')) this.toggleAttribute('snow', snow);
       this._paintHomeNav(src);
       if (this._view === 'queue') this._renderQueue();
       if (this._view === 'connect') this._renderConnect();
@@ -3518,6 +3613,8 @@
           (theme === 'default') !== this.hasAttribute('art-theme')) this._arrange();
       if (this.hasAttribute('tn')) this._paintTn(src); // v11.16
       if (this.hasAttribute('cd-player')) this._paintCd(src);
+      if (this.hasAttribute('jukebox')) this._paintJbx(src); // v11.158 (v11.169: the drawn desktop jukebox is gone)
+      if (this.hasAttribute('amp')) this._paintAmp(src); // v11.170
       if (this.hasAttribute('art-theme')) this._paintArt(src); // v11.33
       if (this.hasAttribute('dpage')) this._paintArtistBio(src); // v11.58: the desktop page's About the artist
       if (this._pgOn()) { this._renderPgLyr(); this._paintPg(src); } // v11.7: the cards under the player
@@ -3784,6 +3881,7 @@
         this._renderLyrics();
         this._renderLyf();
         this._renderPgLyr();
+        this._renderFsLyr(); // v11.147
         return;
       }
       this._lyrPos = { pos: src.pos, at: performance.now(), playing: src.playing };
@@ -3797,6 +3895,7 @@
       this._renderLyrics();
       this._renderLyf();
       this._renderPgLyr();
+      this._renderFsLyr(); // v11.147
       this._lyricTick();
     }
 
@@ -3817,10 +3916,12 @@
         const pos = p.pos + (p.playing ? (performance.now() - p.at) / 1000 : 0);
         i = C.lyricIndex(L, pos);
       }
+      if (this.hasAttribute('amp')) this._tickAmpLyr(i); // v11.179: the Tube Amp's one-line lyrics
       if (this._view === 'lyrics') this._tickLyricsView(i);
       if (this._view === 'lyrics' && this.hasAttribute('phone') && !this._fs) this._paintOne(i);
       if (this.hasAttribute('lyf')) this._tickLyf(i);
       if (this.hasAttribute('pgdown')) this._tickPgLyr(i); // v11.7
+      if (this._fs && this.hasAttribute('phone')) this._tickFsLyr(i); // v11.147
       // v11.99: computers keep the one line while Queue / Connect is open (it sits under the cover beside the panel)
       const side = (this._view === 'queue' || this._view === 'connect') && !['phone', 'land', 'narrow', 'deck', 'home'].some((a) => this.hasAttribute(a));
       if ((this._view !== 'cassette' && !side) || !L || !p || !C) { this._setLyric(''); return; }
@@ -3915,8 +4016,11 @@
         });
       });
       // keep them up while the pointer or keyboard focus is on them
-      this._els.ctl.addEventListener('pointerenter', () => clearTimeout(this._hideTimer));
+      // v11.146: only a mouse resting on them holds them up. A finger's pointerenter held them up for good: the phone
+      // full-screen drag captures the pointer, so the matching pointerleave never came and they stopped fading.
+      this._els.ctl.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') clearTimeout(this._hideTimer); });
       this._els.ctl.addEventListener('pointerleave', () => this._armHide());
+      for (const ev of ['pointerup', 'lostpointercapture']) this._els.ctl.addEventListener(ev, (e) => { if (e.pointerType !== 'mouse') this._armHide(); });
       this._els.ctl.addEventListener('focusin', () => clearTimeout(this._hideTimer));
     }
 
@@ -4537,7 +4641,7 @@
       const home = this._phoneHome() && E.hmM.classList.contains('on') && !E.hmBar.hidden;
       const deck = this.hasAttribute('deck') && this._sceneVisible();
       const on = this._isVisibleOnScreen() && this._pos?.playing &&
-        (this._controlsProgress() || home || deck || this.hasAttribute('lyf'));
+        (this._controlsProgress() || home || deck || this.hasAttribute('lyf') || this._pictureProg()); // v11.173: + picture themes
       if (on && !this._progTimer) {
         this._progTimer = setInterval(() => {
           if (this._cue || this._dragSeek != null) return;
@@ -4546,10 +4650,24 @@
             if (this.hasAttribute('lyf')) this._paintLyfProg();
             if (this.hasAttribute('deck') && this._sceneVisible()) this._paintDeckTime();
             if (this._phoneHome() && E.hmM.classList.contains('on')) this._paintHomeMiniProgress(this._posNow());
+            if (this._pictureProg()) this._paintPictureProg(); // v11.173: the jukebox / amp times kept running with the controls hidden
           }
         }, PROGRESS_MS);
       }
       if (!on && this._progTimer) { clearInterval(this._progTimer); this._progTimer = null; }
+    }
+
+    // v11.173: a picture theme (Jukebox, Tube Amp) shows its own times, so the progress clock must run even with the
+    // card's controls hidden (they froze before).
+    _pictureProg() {
+      return (this.hasAttribute('jukebox') || this.hasAttribute('amp')) && (this.hasAttribute('phone') || this.hasAttribute('land')) && !this.hasAttribute('home');
+    }
+
+    // v11.173: paints just the picture theme's times (the clock's tick while the controls are hidden).
+    _paintPictureProg() {
+      const P = this._posNow(), has = !!(P && P.dur > 0), pos = has ? P.pos : 0;
+      if (this.hasAttribute('jukebox')) this._paintJbxProg(P, pos);
+      if (this.hasAttribute('amp')) this._paintAmpProg(P, pos);
     }
 
     // Draws the progress bar and the two times (dimmed when the song has no known length, e.g. radio).
@@ -4558,6 +4676,8 @@
       E.prog.classList.toggle('off', !has);
       const pos = this._dragSeek != null ? this._dragSeek : has ? P.pos : 0;
       E.bar.style.setProperty('--f', has ? Math.max(0, Math.min(1, pos / P.dur)).toFixed(4) : 0);
+      if (this.hasAttribute('jukebox') && (this.hasAttribute('phone') || this.hasAttribute('land'))) this._paintJbxProg(P, pos); // v11.158 / v11.162
+      if (this.hasAttribute('amp')) this._paintAmpProg(P, pos); // v11.170 / v11.171
       const cur = has ? fmtTime(pos) : '-:--', tot = has ? fmtTime(P.dur) : '-:--';
       // v11.52: phones show the time left ("-3:47"), as Spotify does; computers keep the song's length
       const left = has && (this.hasAttribute('phone') || this.hasAttribute('land')) ? '-' + fmtTime(Math.max(0, P.dur - pos)) : tot;
@@ -4665,6 +4785,7 @@
     _paintVolume(src, level) {
       if (src === undefined) src = this._src();
       const E = this._els, V = this._volInfo(src);
+      if (this.hasAttribute('amp')) this._paintAmpVol(V, level); // v11.170: the Tube Amp's knob
       // v11.95: computers always show the volume bar, as on Spotify: greyed out (.off, last level) while the player
       // cannot change it (switched off for Jump back in, or a speaker without volume control); phones still hide it
       const desk = !this.hasAttribute('phone') && !this.hasAttribute('land') && !this.hasAttribute('deck');
@@ -4812,6 +4933,7 @@
       const E = this._els;
       const mi = E.menu && E.menu.querySelector('[data-act="fs"]');
       if (mi) mi.textContent = this._fs ? 'Exit full screen' : 'Full screen';
+      this._paintAmbientMenu(); // v11.154
       if (this.hasAttribute('phone')) { if (this._fs) this._armHide(); else this._showControls(this._input); }
       E.fs.hidden = !(this._fsApi() || this._fs || (this._panel && this._pageFsOk()));
       if (mi) mi.hidden = E.fs.hidden;
@@ -4965,6 +5087,14 @@
       const cdChanged = this.hasAttribute('cd-player') !== cd;
       this.toggleAttribute('cd-player', cd);
       if (cd) this._placeCd(f, w, h);
+      const jb = theme === 'jukebox'; // v11.157: the Jukebox theme (same frame)
+      this.toggleAttribute('jukebox', jb);
+      if (jb && phone) this._placeJbx(w, h); // v11.158: the upright phone's picture jukebox
+      if (jb && land) this._placeJbl(w, h, f); // v11.162: the sideways phone's picture jukebox (v11.165: left of an open sheet)
+      const amp = theme === 'tube_amp'; // v11.170: the Tube Amp theme (phones only, see _themeName)
+      this.toggleAttribute('amp', amp);
+      if (amp && phone) this._placeAmp(w, h);
+      if (amp && land) this._placeAmpl(w, h, f); // v11.171: sideways
       const art = theme === 'default'; // v11.33: the Default theme: a big cover in the cassette's frame
       const artChanged = this.hasAttribute('art-theme') !== art;
       this.toggleAttribute('art-theme', art);
@@ -4984,7 +5114,7 @@
       const scrolledOut = !!(phone && f && f.y + f.h <= 0);
       const scrollChanged = this._artScrolledOut !== scrolledOut;
       this._artScrolledOut = scrolledOut;
-      this._tapeVisible = show && !tn && !cd && !art;
+      this._tapeVisible = show && !tn && !cd && !art && !jb && !amp; // v11.157: !jb; v11.170: !amp
       this._els.canvas.classList.toggle('no-tape', !this._tapeVisible || scrolledOut);
       if (this._tape && this._tapeVisible && !scrolledOut) {
         this._tape.setFrame(f, !this._laidOut || !this._tapeRunning);
@@ -4997,6 +5127,25 @@
       if (cdChanged || tnChanged || artChanged || scrollChanged || (phoneChanged && this._view === 'queue')) this._run();
       else if (this._tapeRunning || this._tapeVisible) this._runTape();
       requestAnimationFrame(() => this._placeSheets()); // v11.85
+      if (phone && this._fs) requestAnimationFrame(() => this._placeFsLyrics(f, w, h)); // v11.150
+    }
+
+    // v11.150: upright full screen: the lyrics start just under the artwork (the cassette's frame, or the drawn turntable,
+    // CD player or cover when it reaches lower), so the first line never sits over it (--c3d-fsl-top).
+    _placeFsLyrics(f, w, h) {
+      const E = this._els, C = E.card.getBoundingClientRect();
+      // v11.151: the cassette is drawn inside its frame, which reaches much lower than the cassette itself: use where it
+      // really ends (centred in the frame, about a third of the frame's width below its centre)
+      let b = f ? Math.min((f.y + f.h) * h, (f.y + f.h / 2) * h + 0.33 * f.w * w) : 0;
+      const sels = this.hasAttribute('cd-player') ? ['.cd-player .cd-box', '.cd-player'] : this.hasAttribute('tn') ? ['.tn .tn-box', '.tn']
+        : this.hasAttribute('art-theme') ? ['.art-box'] : []; // only the current theme's artwork
+      for (const sel of sels) {
+        const el = E.card.querySelector(sel);
+        if (!el || !el.offsetParent) continue;
+        const r = el.getBoundingClientRect();
+        if (r.height) { b = r.bottom - C.top; break; } // v11.151: the drawn artwork's own bottom, not the frame's
+      }
+      this.style.setProperty('--c3d-fsl-top', Math.round(b + 46) + 'px'); // v11.151: the CD Player's gap (46 px) for every theme
     }
 
     // Phone queue sheet: full height (on) or partly open (off).
@@ -5379,7 +5528,8 @@
 
     // Whether the phone layout keeps its controls up (it does, except in full screen, where they fade as elsewhere).
     // v11.38: the Default (cover art) theme keeps them up in upright full screen too
-    _phoneFixed() { return (this.hasAttribute('land') || (this.hasAttribute('phone') && (!this._fs || this.hasAttribute('art-theme')))) && this._ctlMode() !== 'off'; }
+    // v11.145: upright full screen fades the controls in every theme (the Default theme kept them up since v11.38)
+    _phoneFixed() { return (this.hasAttribute('land') || (this.hasAttribute('phone') && !this._fs)) && this._ctlMode() !== 'off'; }
 
     // v11.68: The home search box: in the greeting's row on computers, in the search row (after Refresh) on the phone.
     _placeHomeSearch(phone) {
@@ -5568,6 +5718,7 @@
       if (this.hasAttribute('land')) { this._paintTop(src); E.shr.hidden = !(navigator.share && src && src.hasTrack); return; }
       if (!this.hasAttribute('phone')) return;
       this._paintTop(src);
+
       if (E.mArt.dataset.src !== art) { E.mArt.dataset.src = art; if (art) E.mArt.src = art; else E.mArt.removeAttribute('src'); }
       E.mArt.hidden = !art;
       // v11.15: title and artist on one line ("Title • Artist") that scrolls when it is too long
@@ -5617,6 +5768,7 @@
         if (!act) return;
         this._closeMenu();
         if (act.dataset.act === 'fs') this._toggleFs();
+        if (act.dataset.act === 'ambient') this._setAmbient(!this._ambientOn()); // v11.154
         if (act.dataset.act === 'home' && this._desktopHomeAvailable()) {
           this._homeManual = true;
           this._setView('cassette');
@@ -5712,7 +5864,7 @@
       if (th === 'tape_recorder' && !small) th = 'cassette';
       E.menu.querySelectorAll('[data-act="theme"]').forEach((b) => {
         b.setAttribute('aria-checked', String(b.dataset.v === th));
-        b.hidden = b.dataset.v === 'tape_recorder' && !small;
+        b.hidden = ((b.dataset.v === 'tape_recorder' || b.dataset.v === 'jukebox') && !small) || (b.dataset.v === 'tube_amp' && !small); // v11.169 / v11.171
       });
       for (const [value, title, finish, next] of [
         ['turntable', 'Turntable', this._tnFinish(), this._nextTnFinish()],
@@ -6087,6 +6239,7 @@
     // The Connect button turns green while music plays on a speaker, and the now-playing row says where (desktop) or,
     // v11.31, on a phone (upright or sideways) only where the song comes from, next to the source icon.
     _paintDevice(src) {
+      if (this.hasAttribute('amp')) this._paintAmpVfd(src); // v11.178: the Tube Amp's display (speaker, source, file type)
       const S = this._connectSource(src), cur = safe(() => S.device(this, src));
       const away = !!(cur && cur.kind !== 'browser');
       this._els.cbtn.classList.toggle('away', away);
@@ -6199,6 +6352,58 @@
       this.style.setProperty('--c3d-lyf-bg', this._lyfBg);
       this.style.setProperty('--c3d-lyf-up', `rgb(${up.join(',')})`);
       if (this.hasAttribute('lyf') && this._fs === 'page') this._themeColor(true);
+      this._paintAmbient(); // v11.154: the lights follow the cover's colour
+    }
+
+    // ---------- v11.154: ambient lights (config ambient_lights: [light ids]) ----------
+
+    // The lights ambient mode colours (the card's ambient_lights option), or [].
+    _ambientLights() {
+      const l = this._config.ambient_lights;
+      return (Array.isArray(l) ? l : l ? [l] : []).filter((id) => typeof id === 'string' && id.startsWith('light.'));
+    }
+
+    // Whether ambient mode is on in this browser (localStorage c3d-ambient).
+    _ambientOn() {
+      try { return this._ambientLights().length > 0 && localStorage.getItem('c3d-ambient') === '1'; } catch (e) { return false; }
+    }
+
+    // Turns ambient mode on (saves how the lights are now in scene.c3d_ambient_restore, then colours them) or off (puts
+    // them back from that scene).
+    async _setAmbient(on) {
+      const ids = this._ambientLights(), hass = this._hass;
+      if (!ids.length || !hass) return;
+      try { if (on) localStorage.setItem('c3d-ambient', '1'); else localStorage.removeItem('c3d-ambient'); } catch (e) { /* private mode */ }
+      this._ambKey = null;
+      try {
+        if (on) { await hass.callService('scene', 'create', { scene_id: 'c3d_ambient_restore', snapshot_entities: ids }); this._paintAmbient(); }
+        else await hass.callService('scene', 'turn_on', { entity_id: 'scene.c3d_ambient_restore', transition: 2 });
+      } catch (e) { console.warn('[cassette-3d-card] ambient lights:', e); this._toast(on ? 'Couldn’t start ambient lights.' : 'Couldn’t put the lights back.'); }
+      this._paintAmbientMenu();
+    }
+
+    // Sends the cover's colour to the lights while ambient mode is on and music plays (only when the colour changes).
+    _paintAmbient() {
+      if (!this._ambientOn() || !this._hass || !this._lyfBg) return;
+      const src = this._src();
+      if (!src || !src.playing) return;
+      const rgb = (this._lyfBg.match(/\d+/g) || []).slice(0, 3).map(Number);
+      if (rgb.length !== 3) return;
+      const key = rgb.join(',');
+      if (key === this._ambKey) return;
+      this._ambKey = key;
+      this._hass.callService('light', 'turn_on', { entity_id: this._ambientLights(), rgb_color: rgb, transition: 3 })
+        .catch((e) => console.warn('[cassette-3d-card] ambient lights:', e));
+    }
+
+    // Shows the ⋯ menu's Ambient lights item (only with ambient_lights set) and whether it is on.
+    _paintAmbientMenu() {
+      const mi = this._els && this._els.menu && this._els.menu.querySelector('[data-act="ambient"]');
+      if (!mi) return;
+      mi.hidden = !this._ambientLights().length;
+      const on = this._ambientOn();
+      mi.setAttribute('aria-checked', String(on));
+      mi.textContent = on ? 'Ambient lights: on' : 'Ambient lights: off';
     }
 
     // Wires the full-screen lyrics sheet: close, play / pause, share, the progress bar, scrolling and line taps.
@@ -6270,6 +6475,7 @@
       this._lyfIdx = i;
       const lines = this._els.lfl.querySelectorAll('.ln[data-t]');
       lines.forEach((el, k) => { el.classList.toggle('cur', k === i); el.classList.toggle('past', k < i); });
+      this._kfill(lines, i); // v11.154
       if (i < 0 || performance.now() - (this._lyfUser || 0) < LYRIC_USER_MS) return;
       const el = lines[i], sc = this._els.lfsc;
       if (!el) return;
@@ -7699,7 +7905,7 @@
       const recentGrid = B.querySelector('.hmrecent');
       if (redrawShelves) {
         for (const shelf of B.querySelectorAll('.hmrow[data-shelf]')) shelfState.set(shelf.dataset.shelf, shelf.scrollLeft);
-        for (const child of B.querySelectorAll(':scope > :is(.hmshelfhead, .hmrow)')) child.remove();
+        for (const child of B.querySelectorAll(':scope > :is(.hmshelfhead, .hmrow, .hmstats)')) child.remove(); // v11.155: .hmstats
       }
       B.querySelector(':scope > .hmsg')?.remove();
       const recentTiles = document.createDocumentFragment();
@@ -7875,6 +8081,7 @@
           row('Podcasts', H.podcasts, 'podcast');
           row('Radio', H.radio, 'radio');
         }
+        if (H && filter === 'all' && !query && this._config.listening_stats !== false) B.appendChild(this._statsSection()); // v11.155
         this._homeShelfItems = items.slice(shelfStart);
         this._homeShelfSig = shelfSig;
       } else {
@@ -9245,12 +9452,156 @@
       E.pglb.scrollTop = 0;
     }
 
+    // v11.148 / v11.149: the song and artist shown in the top bar's place while the full-screen lyrics are up. Filled on
+    // every player sync (_paintControls skips its work while the controls are hidden, so it could not keep this current).
+    _paintFsTitle(src) {
+      const fsti = this._els && this._els.card && this._els.card.querySelector('.fsti');
+      if (!fsti) return;
+      const has = !!(src && src.hasTrack), title = has ? src.title || '' : '', artist = has ? src.artist || '' : '';
+      const b = fsti.querySelector('b'), sp = fsti.querySelector('span');
+      if (b.textContent !== title) b.textContent = title;
+      if (sp.textContent !== artist) sp.textContent = artist;
+    }
+
+    // ---------- v11.155: listening stats (home screen, "Your week in music") ----------
+
+    // The home screen's stats panel: filled from Home Assistant's history of the Music Assistant players (_loadStats).
+    _statsSection() {
+      const sec = document.createElement('section'); sec.className = 'hmstats';
+      sec.innerHTML = '<div class="hmshelfhead"><h3>Your week in music</h3></div><div class="hmst-body"><p class="hmsg">Counting your week…</p></div>';
+      this._loadStats().then((st) => this._fillStats(sec.querySelector('.hmst-body'), st));
+      return sec;
+    }
+
+    // Reads the last 7 days of every Music Assistant player's history (cached 10 minutes) and adds up, per song and per
+    // artist, the time spent playing and how many times a song started. Long gaps (> 20 min) count as 20 min.
+    _loadStats() {
+      const now = Date.now();
+      if (this._stats && now - this._stats.at < 600000) return this._stats.p;
+      const H = this._hass, ids = Object.keys(H?.states || {}).filter((id) => id.startsWith('media_player.') && H.states[id].attributes?.active_queue !== undefined);
+      const start = new Date(now - 7 * 864e5).toISOString(), end = new Date(now).toISOString();
+      const p = (!ids.length ? Promise.resolve([]) : H.callApi('GET', `history/period/${start}?end_time=${encodeURIComponent(end)}&filter_entity_id=${ids.join(',')}&significant_changes_only=0`))
+        .then((hist) => {
+          const songs = new Map(), artists = new Map();
+          let total = 0;
+          for (const list of hist || []) {
+            for (let k = 0; k < list.length; k++) {
+              const s = list[k], a = s.attributes || {};
+              if (s.state !== 'playing' || !a.media_title) continue;
+              const t0 = Date.parse(s.last_updated || s.last_changed), t1 = k + 1 < list.length ? Date.parse(list[k + 1].last_updated || list[k + 1].last_changed) : now; // each row's own time (attribute updates keep last_changed)
+              const sec = Math.max(0, Math.min(1200, (t1 - t0) / 1000));
+              const artist = String(a.media_artist || '').trim(), key = a.media_title + '\u0000' + artist;
+              const prev = list[k - 1], prevA = prev?.attributes || {};
+              const started = !(prev && prev.state === 'playing' && prevA.media_title === a.media_title && prevA.media_artist === a.media_artist);
+              const e = songs.get(key) || { title: a.media_title, artist, sec: 0, plays: 0 };
+              e.sec += sec; if (started) e.plays += 1; songs.set(key, e);
+              total += sec;
+              for (const name of artist.split(/\s*(?:\/|;|,|&|\bfeat\.?|\bft\.?)\s*/i).map((x) => x.trim()).filter(Boolean)) artists.set(name, (artists.get(name) || 0) + sec);
+            }
+          }
+          return {
+            total,
+            songs: [...songs.values()].sort((x, y) => y.plays - x.plays || y.sec - x.sec).slice(0, 5),
+            artists: [...artists.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5),
+          };
+        })
+        .catch((e) => { console.warn('[cassette-3d-card] listening stats:', e); return null; });
+      this._stats = { at: now, p };
+      return p;
+    }
+
+    // Draws the stats: total time listened, top 5 artists (bars by time) and top 5 songs (plays).
+    _fillStats(body, st) {
+      body.textContent = '';
+      if (!st || !st.total) { const m = document.createElement('p'); m.className = 'hmsg'; m.textContent = st ? 'Play some music this week to see your stats.' : 'Couldn’t read your listening history.'; body.appendChild(m); return; }
+      const h = Math.floor(st.total / 3600), m = Math.round((st.total % 3600) / 60);
+      const tot = document.createElement('div'); tot.className = 'hmst-total';
+      tot.innerHTML = '<b></b><span>listened in the last 7 days</span>';
+      tot.querySelector('b').textContent = h ? `${h} h ${m} min` : `${m} min`;
+      body.appendChild(tot);
+      const list = (title, rows) => {
+        const box = document.createElement('div'); box.className = 'hmst-list';
+        const hd = document.createElement('h4'); hd.textContent = title; box.appendChild(hd);
+        rows.forEach((row) => box.appendChild(row));
+        body.appendChild(box);
+      };
+      const top = st.artists[0]?.[1] || 1;
+      list('Top artists', st.artists.map(([name, sec], i) => {
+        const row = document.createElement('div'); row.className = 'hmst-row';
+        row.innerHTML = '<i></i><span class="hmst-name"></span><span class="hmst-bar"><b></b></span><small></small>';
+        row.querySelector('i').textContent = i + 1;
+        row.querySelector('.hmst-name').textContent = name;
+        row.querySelector('.hmst-bar b').style.width = Math.max(4, sec / top * 100).toFixed(1) + '%';
+        row.querySelector('small').textContent = sec >= 3600 ? `${(sec / 3600).toFixed(1)} h` : `${Math.max(1, Math.round(sec / 60))} min`;
+        return row;
+      }));
+      list('Top songs', st.songs.map((e, i) => {
+        const row = document.createElement('div'); row.className = 'hmst-row hmst-song';
+        row.innerHTML = '<i></i><span class="hmst-name"><b></b><span></span></span><small></small>';
+        row.querySelector('i').textContent = i + 1;
+        row.querySelector('.hmst-name b').textContent = e.title;
+        row.querySelector('.hmst-name span').textContent = e.artist;
+        row.querySelector('small').textContent = `${e.plays} ${e.plays === 1 ? 'play' : 'plays'}`;
+        return row;
+      }));
+    }
+
+    // v11.147: upright full screen: the same lines as the Lyrics card (.fsl), shown over the bottom of the screen with no
+    // background once the controls fade; hidden when the song has no lyrics.
+    _renderFsLyr() {
+      const E = this._els, box = E.card && E.card.querySelector('.fsl'), list = box && box.querySelector('.fsll');
+      if (!list) return;
+      const L = this._lyr, key = `${this._lyrKey || ''}|${L ? L.status : 'loading'}`;
+      if (key === this._fsLyrKey) return;
+      this._fsLyrKey = key; this._fsLyrIdx = -2;
+      const ok = !!(L && (L.status === 'synced' || L.status === 'plain') && L.lines.length);
+      box.classList.toggle('has', ok);
+      list.textContent = '';
+      if (!ok) return;
+      list.classList.toggle('plain', L.status === 'plain');
+      L.lines.forEach((ln) => { const d = document.createElement('div'); d.className = 'ln'; d.textContent = String(ln.text || '').trim() || '♪'; list.appendChild(d); });
+      box.scrollTop = 0;
+    }
+
+    // v11.154: the current synced line fills with white from left to right over the time until the next line starts
+    // (.kf, --kd duration, --ks negative delay when the line is already part sung).
+    _kfill(lines, i) {
+      const L = this._lyr, p = this._lyrPos;
+      [...lines].forEach((el) => el.classList.remove('kf'));
+      const el = lines[i];
+      if (!el || !L || L.status !== 'synced' || !p) return;
+      const t0 = L.lines[i]?.t, t1 = L.lines[i + 1]?.t;
+      if (!(t0 >= 0)) return;
+      const dur = Math.max(0.6, Math.min(12, (t1 > t0 ? t1 : t0 + 4) - t0));
+      const pos = p.pos + (p.playing ? (performance.now() - p.at) / 1000 : 0);
+      el.style.setProperty('--kd', dur.toFixed(2) + 's');
+      el.style.setProperty('--ks', (-Math.max(0, Math.min(dur, pos - t0))).toFixed(2) + 's');
+      void el.offsetWidth; // restart the animation
+      el.classList.add('kf');
+    }
+
+    // v11.147: marks the sung / current lines and keeps the line before the current one at the top, like _tickPgLyr.
+    _tickFsLyr(i) {
+      if (i === this._fsLyrIdx || !this._lyr || this._lyr.status !== 'synced') return;
+      const box = this._els.card.querySelector('.fsl'), list = box && box.querySelector('.fsll');
+      if (!list) return;
+      this._fsLyrIdx = i;
+      const lines = list.children;
+      [...lines].forEach((el, k) => { el.classList.toggle('cur', k === i); el.classList.toggle('past', k < i); });
+      this._kfill(lines, i); // v11.154
+      const el = lines[Math.max(0, i - 1)];
+      if (!el) return;
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      box.scrollTo({ top: i > 0 ? el.offsetTop : 0, behavior: smooth ? 'smooth' : 'auto' });
+    }
+
     // Lyrics card: sung lines white, the current one bright, the next ones dark; one sung line stays above the current one (Spotify), both whole.
     _tickPgLyr(i) {
       if (i === this._pgLyrIdx || !this._lyr || this._lyr.status !== 'synced') return;
       this._pgLyrIdx = i;
       const lines = this._els.pgll.children;
       [...lines].forEach((el, k) => { el.classList.toggle('cur', k === i); el.classList.toggle('past', k < i); });
+      this._kfill(lines, i); // v11.154
       // v11.105: the line before the current one sits flush at the top of the box, so no line is ever cut in half
       // (offsetTop is measured from .pglb, which is position: relative).
       const el = lines[Math.max(0, i - 1)], box = this._els.pglb;
@@ -9538,6 +9889,54 @@
         e.preventDefault(); e.stopPropagation();
         this._seekTo(null, true, d);
       });
+      this._bindTnSwipe();
+    }
+
+    // v11.152: on a phone (upright or sideways) the record swipes like the CD Player's disc: drag it left for the next
+    // song, right for the previous one (ART_SWIPE_PX, or a quick flick); it slides out that way and the turntable's own
+    // record swap brings the new one in. A tap on the record shows / hides the controls instead of play / pause there.
+    _bindTnSwipe() {
+      const E = this._els, hit = E.tnHit, rec = E.tnRec;
+      const phoneish = () => this.hasAttribute('phone') || this.hasAttribute('land');
+      let s = null, swiped = false;
+      hit.addEventListener('pointerdown', (e) => {
+        if (!phoneish() || !e.isPrimary || e.button !== 0) return;
+        s = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, on: false };
+        swiped = false;
+        try { hit.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+      });
+      hit.addEventListener('pointermove', (e) => {
+        if (!s || s.id !== e.pointerId) return;
+        const dx = e.clientX - s.x, dy = e.clientY - s.y;
+        if (!s.on && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) s.on = true;
+        if (!s.on) return;
+        s.dx = dx;
+        rec.style.translate = `${dx}px 0`;
+      });
+      const end = (e) => {
+        if (!s || s.id !== e.pointerId) return;
+        const d = s; s = null;
+        if (!d.on) { rec.style.translate = ''; return; }
+        swiped = true;
+        const dir = d.dx < 0 ? -1 : 1, src = this._src();
+        const far = Math.abs(d.dx) >= ART_SWIPE_PX || (Math.abs(d.dx) > 30 && performance.now() - d.t < 250);
+        const can = e.type === 'pointerup' && far && src && src.caps?.[dir < 0 ? 'next' : 'prev'] !== false;
+        const w = rec.getBoundingClientRect().width || 200;
+        const done = () => { rec.style.translate = ''; };
+        if (this._motion.matches || !rec.animate) { if (can) this._control(dir < 0 ? 'next' : 'prev'); done(); return; }
+        const to = can ? `${dir * w * 1.2}px 0` : '0px 0';
+        const a = rec.animate([{ translate: `${d.dx}px 0` }, { translate: to }], { duration: can ? 160 : 220, easing: can ? 'cubic-bezier(.4, 0, 1, 1)' : 'cubic-bezier(.2, .8, .2, 1)', fill: 'forwards' });
+        a.finished.catch(() => {}).finally(() => { if (can) this._control(dir < 0 ? 'next' : 'prev'); done(); a.cancel(); });
+      };
+      hit.addEventListener('pointerup', end);
+      hit.addEventListener('pointercancel', end);
+      // on a phone the record's click is not play / pause (capture on the turntable runs before the record's own handler)
+      E.tn.addEventListener('click', (e) => {
+        if (!phoneish() || !e.composedPath().includes(hit)) return;
+        e.stopPropagation();
+        if (swiped) { swiped = false; return; }
+        this._toggleControls();
+      }, true);
     }
 
     // The CD player's finish for this browser (menu choice, else cd_finish, else clear); next = the one after it.
@@ -9587,6 +9986,403 @@
       cd.classList.toggle('off', outOfFrame);
       cd.inert = outOfFrame || !this.hasAttribute('view') || (this._view !== 'cassette' && !this._cdSidePanel()) ||
         this.hasAttribute('home') || this.hasAttribute('fs-lyrics-expanded');
+    }
+
+    // ---------- v11.170: Tube Amp theme (upright phone) ----------
+
+    // Sizes the tube amp picture to the card (whole picture visible, centred; its dark top under the bar), like _placeJbx.
+    _placeAmp(w, h) {
+      const E = this._els, x = E.card.querySelector('.amp');
+      if (!x) return;
+      if (!this._ampFont) { this._ampFont = true; loadDeckFont().then(() => this._paintAmpVfd(this._src())); } // v11.178: Tiny5 for the display
+      if (!x.dataset.bound) this._bindAmp(x);
+      const ratio = 2576 / 1449, width = Math.min(w, h / ratio), height = width * ratio;
+      const tb = E.top.getBoundingClientRect(), C = E.card.getBoundingClientRect();
+      const barB = tb.height ? tb.bottom - C.top : 0;
+      const top = Math.max(0, Math.min(h - height, Math.max((h - height) / 2, barB - height * 0.04)));
+      x.style.width = Math.round(width) + 'px';
+      x.style.left = Math.round((w - width) / 2) + 'px';
+      x.style.top = Math.round(top) + 'px';
+    }
+
+    // The amp's live parts (_syncPlayer): playing (tubes glow, needles swing, play light), the song where the brand was,
+    // the shuffle / repeat, power and speakers lights, and the volume knob.
+    _paintAmp(src) {
+      if (!this.hasAttribute('phone') && !this.hasAttribute('land')) return;
+      this._els.card.querySelectorAll('.amp').forEach((x) => this._paintAmpOne(x, src)); // v11.171: upright and sideways
+    }
+
+    // v11.171: paints one amp (x: the upright .amp or the sideways .amp.ampl).
+    _paintAmpOne(x, src) {
+      const has = !!src?.hasTrack, playing = has && this._canPause(src);
+      x.classList.toggle('playing', playing);
+      const set = (sel, t) => { const el = x.querySelector(sel); if (el.textContent !== t) el.textContent = t; };
+      set('.amp-title b', has ? src.title || '' : 'Not playing');
+      set('.amp-title span', has ? [plainArtist(src.artist || ''), src.album || ''].filter(Boolean).join(' \u00B7 ') : '');
+      const M = this._modes(src);
+      x.querySelector('.amp-b.sh').classList.toggle('on', !!M.shuffle);
+      x.querySelector('.amp-b.rp').classList.toggle('on', !!M.repeat && M.repeat !== 'off');
+      x.querySelector('.amp-b.pp').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+      x.querySelector('.amp-pow').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+      x.querySelector('.amp-led.pow').classList.toggle('on', playing);
+      x.querySelector('.amp-led.spa').classList.toggle('on', !!src);
+      this._paintAmpVol(this._volInfo(src), undefined, x);
+      if (!x.classList.contains('ampl')) this._paintAmpVfd(src); // v11.178: the display
+      x.classList.toggle('lyr', this._ampLyrActive()); // v11.179: lyrics or title
+      this._progOn(); // v11.173: keep the times ticking
+    }
+
+    // v11.179: one-line lyrics in the amp's title area (both amps). On while picked (kept in this browser), except for a
+    // song without synced lyrics: that shows a short note, then the title until the next song.
+    _ampLyrActive() {
+      return !!this._ampLyr && this._ampLyrMissKey !== this._lyrKey;
+    }
+
+    // v11.179: shows the lyrics or the title on every amp (host class lyr on each .amp); clears the lines when off.
+    _paintAmpLyrMode() {
+      const on = this._ampLyrActive();
+      this._els.card.querySelectorAll('.amp').forEach((x) => {
+        x.classList.toggle('lyr', on);
+        if (!on && !this._ampLyrMissT) x.querySelector('.amp-lyr')?.replaceChildren();
+      });
+      if (!on) this._ampLyrText = null;
+    }
+
+    // v11.179: a tap on the title: lyrics on / off (remembered), then shows the current line straight away.
+    _toggleAmpLyr() {
+      this._ampLyr = !this._ampLyrActive();
+      try { localStorage.setItem('c3d-amp-lyrics', this._ampLyr ? '1' : '0'); } catch (e) { /* private mode */ }
+      clearTimeout(this._ampLyrMissT);
+      this._ampLyrMissT = null;
+      this._ampLyrMissKey = null;
+      this._ampLyrText = null;
+      this._els.card.querySelectorAll('.amp-lyr').forEach((b) => b.replaceChildren());
+      this._paintAmpLyrMode();
+      this._lyricTick();
+    }
+
+    // v11.179: the current line (from _lyricTick): cross-fades to it when it changes; ♪ while loading, before the first
+    // line and in gaps; no synced lyrics (or lyrics turned off) goes to _ampLyrMiss.
+    _tickAmpLyr(i) {
+      if (!this.hasAttribute('amp') || !this._ampLyrActive()) return;
+      const L = this._lyr;
+      let t;
+      if (this._config.lyrics === false || (L && L.status !== 'synced' && L.status !== 'instrumental')) { this._ampLyrMiss(); return; }
+      if (!L) t = '\u266A';
+      else if (L.status === 'instrumental') t = '\u266A Instrumental';
+      else t = i >= 0 ? String(L.lines[i]?.text || '').trim() || '\u266A' : '\u266A';
+      if (t === this._ampLyrText) return;
+      this._ampLyrText = t;
+      this._ampLyrShow(t, false);
+    }
+
+    // v11.179: puts one line in every amp's lyrics box: the new line fades in as the old one fades out.
+    _ampLyrShow(t, note) {
+      for (const box of this._els.card.querySelectorAll('.amp-lyr')) {
+        const old = [...box.children];
+        const el = document.createElement('p');
+        el.textContent = t;
+        el.classList.toggle('long', t.length > 34);
+        el.classList.toggle('note', !!note);
+        box.appendChild(el);
+        requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+        old.forEach((o) => { o.classList.remove('on'); setTimeout(() => o.remove(), 600); });
+      }
+    }
+
+    // v11.179: this song has no synced lyrics: "No synced lyrics" for 2.5 s, then the title until the next song.
+    _ampLyrMiss() {
+      if (this._ampLyrMissT || this._ampLyrMissKey === this._lyrKey) return;
+      const key = this._lyrKey;
+      this._ampLyrText = null;
+      this._ampLyrShow('No synced lyrics', true);
+      this._ampLyrMissT = setTimeout(() => {
+        this._ampLyrMissT = null;
+        this._ampLyrMissKey = key;
+        this._paintAmpLyrMode();
+      }, 2500);
+    }
+
+    // v11.178: the amp's display (upright): the speaker it plays on and the volume on top, where the music comes from
+    // (and the file type) below. Repainted on every sync and when Music Assistant reports the file type (_paintDevice).
+    _paintAmpVfd(src) {
+      const v = this._els.card.querySelector('.amp:not(.ampl) .amp-vfd');
+      if (!v || !this.hasAttribute('amp')) return;
+      const set = (sel, t) => { const el = v.querySelector(sel); if (el.textContent !== t) el.textContent = t; };
+      const cur = src ? safe(() => this._connectSource(src).device(this, src)) : null;
+      const name = cur?.name || (src && this._hass?.states[src.entity]?.attributes?.friendly_name) || '';
+      set('.vd i', name || (src ? 'Player' : 'Standby'));
+      const V = this._volInfo(src);
+      set('.vv', !V.can ? '' : V.level <= 0 ? 'Mute' : Math.round(V.level * 100) + '%');
+      const has = !!src?.hasTrack;
+      const where = has ? this._trackSourceName(src) : '';
+      const fmt = has ? this._trackFormat(src, fileOf(src), urlOf(src)) : '';
+      set('.v2', has ? [where, fmt].filter(Boolean).join(' \u00B7 ') || 'Network' : src ? 'Ready' : 'No player');
+      this._fitAmpVfd(v);
+    }
+
+    // v11.178: scrolls the speaker's name back and forth when it is wider than its space.
+    _fitAmpVfd(v) {
+      const box = v.querySelector('.vd'), t = box.querySelector('i');
+      requestAnimationFrame(() => {
+        const d = t.scrollWidth - box.clientWidth;
+        box.classList.toggle('mq', d > 2);
+        box.style.setProperty('--d', Math.max(0, d) + 'px');
+      });
+    }
+
+    // v11.178: the big VOLUME readout while the knob turns (or MUTE), back to the normal display 1.2 s after the last change.
+    _ampVfdVolume(level) {
+      const v = this._els.card.querySelector('.amp:not(.ampl) .amp-vfd');
+      if (!v) return;
+      const f = Math.max(0, Math.min(1, level)), t = f <= 0 ? 'Mute' : 'Volume ' + Math.round(f * 100) + '%';
+      const b = v.querySelector('.vbig');
+      if (b.textContent !== t) b.textContent = t;
+      v.classList.add('big');
+      clearTimeout(this._ampVfdT);
+      this._ampVfdT = setTimeout(() => v.classList.remove('big'), 1200);
+    }
+
+    // The volume knob's angle (-135 to 135 degrees; a muted speaker keeps its level on the knob) and the mute light.
+    _paintAmpVol(V, level, only) {
+      for (const x of only ? [only] : this._els.card.querySelectorAll('.amp')) this._paintAmpVolOne(x, V, level); // v11.171: every amp
+    }
+
+    // v11.171: one amp's volume knob and mute light.
+    _paintAmpVolOne(x, V, level) {
+      const k = x.querySelector('.amp-vol');
+      const v = level != null ? level : this._volDrag != null ? this._volDrag : !V.can ? 0 : V.level > 0 ? V.level : V.back || 0;
+      k.style.setProperty('--a', (-135 + 270 * Math.max(0, Math.min(1, v))).toFixed(1) + 'deg');
+      k.setAttribute('aria-valuenow', String(Math.round(v * 100)));
+      k.classList.toggle('off', !V.can);
+      x.querySelector('.amp-led.mute').classList.toggle('on', !!V.can && V.level <= 0);
+      const vv = x.querySelector('.amp-vfd .vv'); // v11.178: the display's volume follows the knob at once
+      if (vv) {
+        const lv = level != null ? level : V.level, t = !V.can ? '' : lv <= 0 ? 'Mute' : Math.round(lv * 100) + '%';
+        if (vv.textContent !== t) vv.textContent = t;
+        if (level != null) this._ampVfdVolume(level);
+      }
+    }
+
+    // The amp's progress line and times (_paintProgress).
+    _paintAmpProg(P, pos) {
+      const has = !!(P && P.dur > 0), f = has ? Math.max(0, Math.min(1, pos / P.dur)) : 0;
+      const t0 = has ? fmtTime(pos) : '-:--', t1 = has ? fmtTime(P.dur) : '-:--';
+      for (const x of this._els.card.querySelectorAll('.amp')) { // v11.171: upright and sideways
+        x.querySelector('.amp-prog').style.setProperty('--f', f.toFixed(4));
+        const a = x.querySelector('.amp-prog .t0'), b = x.querySelector('.amp-prog .t1');
+        if (a.textContent !== t0) a.textContent = t0;
+        if (b.textContent !== t1) b.textContent = t1;
+      }
+    }
+
+    // v11.171: sizes the sideways amp: the whole picture centred in the card, or in the artwork frame (f) on the left
+    // while the queue, Connect or lyrics are open (like _placeJbl).
+    _placeAmpl(w, h, f) {
+      const wrap = this._els.card.querySelector('.ampl-wrap'), x = wrap && wrap.querySelector('.ampl');
+      if (!x) return;
+      if (!x.dataset.bound) this._bindAmp(x);
+      const full = ['cassette', 'queue', 'connect'].includes(this._view) || !f; // v11.172: full size behind the queue / Connect sheets
+      const bx = full ? 0 : f.x * w, by = full ? 0 : f.y * h, bw = full ? w : f.w * w, bh = full ? h : f.h * h;
+      const ratio = 756 / 1344, width = Math.min(bw, bh / ratio), height = width * ratio;
+      x.style.width = Math.round(width) + 'px';
+      x.style.left = Math.round(bx + (bw - width) / 2) + 'px';
+      x.style.top = Math.round(by + (bh - height) / 2) + 'px';
+      wrap.style.background = '';
+    }
+
+    // Wires the amp: the five buttons and Power act on the player itself; the selector opens the queue, Speakers open
+    // Connect, Phones the lyrics; Mute mutes; Mono and Tape Monitor just light up; the volume knob turns with a drag
+    // (up or right is louder) or the arrow keys; other taps show / hide the controls.
+    _bindAmp(x) {
+      x.dataset.bound = '1';
+      const E = this._els;
+      const on = (sel, fn) => x.querySelectorAll(sel).forEach((el) => el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }));
+      on('.amp-b.sh', () => this._toggleShuffle()); on('.amp-b.pv', () => this._control('prev')); on('.amp-b.pp, .amp-pow', () => this._control('play'));
+      on('.amp-b.nx', () => this._control('next')); on('.amp-b.rp', () => this._cycleRepeat());
+      if (this._ampLyr == null) { try { this._ampLyr = localStorage.getItem('c3d-amp-lyrics') === '1'; } catch (e) { this._ampLyr = false; } } // v11.179
+      on('.amp-title', () => this._toggleAmpLyr()); // v11.179: tap the title for one-line lyrics
+      on('.amp-sel', () => E.npxQ.click()); on('.amp-spk, .amp-vfd', () => E.npxC.click()); // v11.178: the display opens Connect too
+      on('.amp-ph', () => { const b = E.ctl.querySelector('.phone-lyrics'); if (b && !b.disabled) b.click(); });
+      on('.amp-mute', () => this._toggleMute());
+      on('.amp-mono', () => x.querySelector('.amp-led.mono').classList.toggle('on'));
+      on('.amp-tape', () => x.querySelector('.amp-led.tape').classList.toggle('on'));
+      const k = x.querySelector('.amp-vol');
+      let d = null;
+      const at = (e) => Math.max(0, Math.min(1, d.v + ((e.clientX - d.x) - (e.clientY - d.y)) / 180));
+      k.addEventListener('pointerdown', (e) => {
+        const V = this._volInfo(this._src());
+        if (!V.can || !e.isPrimary) return;
+        e.stopPropagation();
+        e.preventDefault();
+        d = { id: e.pointerId, x: e.clientX, y: e.clientY, v: V.level > 0 ? V.level : 0, f: null };
+        k.classList.add('drag');
+        try { k.setPointerCapture(e.pointerId); } catch (err) { /* gone */ }
+      });
+      k.addEventListener('pointermove', (e) => {
+        if (!d || d.id !== e.pointerId) return;
+        d.f = at(e);
+        this._setVolume(d.f, false);
+      });
+      const end = (e) => {
+        if (!d || d.id !== e.pointerId) return;
+        const f = e.type === 'pointerup' ? at(e) : d.f;
+        d = null;
+        k.classList.remove('drag');
+        if (f != null) this._setVolume(f, true);
+      };
+      k.addEventListener('pointerup', end);
+      k.addEventListener('pointercancel', end);
+      k.addEventListener('click', (e) => e.stopPropagation());
+      k.addEventListener('keydown', (e) => {
+        const s = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -1 : 0;
+        if (s) { e.preventDefault(); this._setVolume(0, true, s); }
+      });
+      x.addEventListener('click', (e) => { if (!e.target.closest('button, .amp-vol')) this._toggleControls(); });
+      setTimeout(() => this._paintAmp(this._src()), 0);
+    }
+
+    // ---------- v11.157: Jukebox theme ----------
+
+    // v11.158: sizes the phone's picture jukebox to the card (whole picture visible, centred; its dark top under the bar).
+    _placeJbx(w, h) {
+      const E = this._els, x = E.card.querySelector('.jbx');
+      if (!x) return;
+      if (!x.dataset.bound) this._bindJbx(x);
+      const ratio = 2576 / 1449, width = Math.min(w, h / ratio), height = width * ratio;
+      const tb = E.top.getBoundingClientRect(), C = E.card.getBoundingClientRect();
+      const barB = tb.height ? tb.bottom - C.top : 0;
+      const top = Math.max(0, Math.min(h - height, Math.max((h - height) / 2, barB - height * 0.04)));
+      x.style.width = Math.round(width) + 'px';
+      x.style.left = Math.round((w - width) / 2) + 'px';
+      x.style.top = Math.round(top) + 'px';
+    }
+
+    // v11.158: the picture jukebox's live parts (_syncPlayer): playing, the cover on the record, the title card, track
+    // number and lit key, shuffle / repeat lights, the lyrics button and the device on the Connect button.
+    _paintJbx(src) {
+      if (!this.hasAttribute('phone') && !this.hasAttribute('land')) return;
+      this._els.card.querySelectorAll('.jbx').forEach((x) => this._paintJbxOne(x, src));
+    }
+
+    // v11.162: paints one picture jukebox (x: the upright .jbx or the sideways .jbx.jbl).
+    _paintJbxOne(x, src) {
+      const E = this._els, land = x.classList.contains('jbl');
+      const has = !!src?.hasTrack;
+      x.classList.toggle('playing', has && !!src.playing);
+      const art = has ? this._artFor(src) || '' : '';
+      if (x.dataset.art !== art) { x.dataset.art = art; x.style.setProperty('--art', art ? `url("${art.replace(/"/g, '%22')}")` : 'none'); }
+      x.style.setProperty('--jc', this._lyfBg || '#b8442c');
+      const info = this._qualityTrack?.trackInfo, n = Number(info?.trackNumber) || 0;
+      const keys = x.querySelectorAll('.jbx-keys i'), ki = n > 0 ? (n - 1) % 10 : -1;
+      const li = n > 0 ? Math.floor((n - 1) / 10) % 7 : -1, code = n > 0 ? 'ABCDEFG'[li] + '1234567890'[ki] : ''; // v11.162: sideways track code (letter + number)
+      keys.forEach((k, i) => k.classList.toggle('on', land ? n > 0 && (i === li || i === 7 + ki) : i === ki));
+      const label = !land && ki >= 0 ? keys[ki].textContent + (Math.floor((n - 1) / 10) + 1) + ' · ' : '';
+      const set = (sel, t) => { const el = x.querySelector(sel); if (el.textContent !== t) el.textContent = t; };
+      set('.jbx-card b', has ? label + (src.title || '') : 'Not playing');
+      set('.jbx-card span', has ? plainArtist(src.artist || '') + (land && src.album ? ' · ' + src.album : '') : '');
+      set('.jbx-card small', has ? src.album || '' : '');
+      set('.jbx-num', land ? code || '--' : n > 0 ? String(n).padStart(2, '0') : '--');
+      x.querySelector('.jbx-b.pp').setAttribute('aria-label', has && src.playing ? 'Pause' : 'Play');
+      const M = this._modes(src); // v11.166: from the player, not the card's (maybe stale) buttons
+      x.querySelector('.jbx-b.sh').classList.toggle('on', !!M.shuffle);
+      x.querySelector('.jbx-b.rp').classList.toggle('on', !!M.repeat && M.repeat !== 'off');
+      const pl = E.ctl.querySelector('.phone-lyrics'), jm = x.querySelector('.jm'), jc = x.querySelector('.jc'); // v11.163: the upright one has neither
+      if (jm) { jm.classList.toggle('on', !!pl && pl.classList.contains('on')); jm.disabled = !pl || pl.disabled; }
+      if (jc) { set('.jc span', E.npxT.textContent || 'Connect'); jc.classList.toggle('live', E.npxC.classList.contains('live')); }
+      if (land) this._paintJblWall(x, src, code);
+      this._progOn(); // v11.173: keep the times ticking
+    }
+
+    // v11.162: the sideways jukebox's selection wall: the song now (lit, with its code) and the next seven from the queue.
+    _paintJblWall(x, src, code) {
+      const has = !!src?.hasTrack, data = has ? safe(() => this._queueData(src)) : null;
+      const rows = has ? [{ title: src.title, artist: src.artist }, ...((data && data.next) || []).slice(0, 7)] : [];
+      x.querySelectorAll('.jbl-sel > i').forEach((el, i) => {
+        const it = rows[i], put = (s, t) => { const c = el.querySelector(s); if (c.textContent !== t) c.textContent = t; };
+        put('em', it ? (i === 0 ? code || '\u25B6' : String(i + 1)) : '');
+        put('b', it ? it.title || '' : '');
+        put('span', it ? plainArtist(it.artist || '') : '');
+        el.classList.toggle('none', !it);
+        el.classList.toggle('on', i === 0 && !!it);
+      });
+    }
+
+    // v11.162: sizes the sideways phone's picture jukebox: the whole picture, centred in the card; the space beside it
+    // (or above / below on a taller card) takes the picture's edge colours. v11.165: with the queue, Connect or lyrics
+    // open it fits the artwork frame (f) on the left instead, so the drawn jukebox never shows sideways.
+    _placeJbl(w, h, f) {
+      const wrap = this._els.card.querySelector('.jbl-wrap'), x = wrap && wrap.querySelector('.jbl');
+      if (!x) return;
+      if (!x.dataset.bound) this._bindJbx(x);
+      const full = ['cassette', 'queue', 'connect'].includes(this._view) || !f; // v11.172: full size behind the queue / Connect sheets
+      const bx = full ? 0 : f.x * w, by = full ? 0 : f.y * h, bw = full ? w : f.w * w, bh = full ? h : f.h * h;
+      const ratio = 1449 / 2576, width = Math.min(bw, bh / ratio), height = width * ratio;
+      x.style.width = Math.round(width) + 'px';
+      x.style.left = Math.round(bx + (bw - width) / 2) + 'px';
+      x.style.top = Math.round(by + (bh - height) / 2) + 'px';
+      wrap.style.background = !full ? '' : width < w - 1 ? '#0d0400' : 'linear-gradient(#120902 0 50%, #381d10 50% 100%)';
+    }
+
+    // v11.158: the picture jukebox's progress needle and times (_paintProgress).
+    _paintJbxProg(P, pos) {
+      const has = !!(P && P.dur > 0), f = has ? Math.max(0, Math.min(1, pos / P.dur)) : 0;
+      const t0 = has ? fmtTime(pos) : '-:--', t1 = has ? fmtTime(P.dur) : '-:--';
+      for (const x of this._els.card.querySelectorAll('.jbx')) { // v11.162: upright and sideways
+        x.querySelector('.jbx-scale').style.setProperty('--f', f.toFixed(4));
+        const a = x.querySelector('.jbx-scale .t0'), b = x.querySelector('.jbx-scale .t1');
+        if (a.textContent !== t0) a.textContent = t0;
+        if (b.textContent !== t1) b.textContent = t1;
+      }
+    }
+
+    // v11.158: wires the picture jukebox: its buttons press the card's own (so everything else stays in step), the coin
+    // slot opens the queue, the record swipes left / right for the next / previous song, other taps show / hide the controls.
+    _bindJbx(x) {
+      x.dataset.bound = '1'; // v11.162: per jukebox (upright and sideways)
+      const E = this._els;
+      const on = (sel, fn) => { const el = x.querySelector(sel); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); }; // v11.163: parts may be absent
+      // v11.166: act on the player itself, not through the card's own buttons: those are only repainted while the controls
+      // show (_paintControls), so a stale "on" made the second play / pause press send pause again
+      on('.jbx-b.sh', () => this._toggleShuffle()); on('.jbx-b.pv', () => this._control('prev')); on('.jbx-b.pp', () => this._control('play'));
+      on('.jbx-b.nx', () => this._control('next')); on('.jbx-b.rp', () => this._cycleRepeat());
+      on('.jbx-coin', () => E.npxC.click()); // v11.163 / v11.164: the coin slot opens Connect
+      on('.jbx-kq', () => E.npxQ.click()); // v11.163 / v11.164: the keypad opens the queue on('.jq', () => E.npxQ.click()); on('.jc', () => E.npxC.click());
+      on('.jm', () => { const b = E.ctl.querySelector('.phone-lyrics'); if (b && !b.disabled) b.click(); });
+      on('.jf', () => this._toggleFs());
+      setTimeout(() => this._paintJbx(this._src()), 0);
+      const rec = x.querySelector('.jbx-rec'), disc = x.querySelector('.jbx-disc');
+      let s = null;
+      x.addEventListener('pointerdown', (e) => {
+        if (!e.isPrimary || e.button !== 0 || e.target.closest('button')) return;
+        s = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, on: false, rec: rec.contains(e.target) };
+      });
+      x.addEventListener('pointermove', (e) => {
+        if (!s || s.id !== e.pointerId || !s.rec) return;
+        const dx = e.clientX - s.x, dy = e.clientY - s.y;
+        if (!s.on && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) { s.on = true; try { x.setPointerCapture(e.pointerId); } catch (err) { /* gone */ } }
+        if (s.on) { s.dx = dx; disc.style.translate = `${dx}px 0`; }
+      });
+      const end = (e) => {
+        if (!s || s.id !== e.pointerId) return;
+        const d = s; s = null;
+        if (!d.on) {
+          if (e.type === 'pointerup' && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) this._toggleControls();
+          return;
+        }
+        const dir = d.dx < 0 ? -1 : 1, src = this._src();
+        const far = Math.abs(d.dx) >= ART_SWIPE_PX || (Math.abs(d.dx) > 30 && performance.now() - d.t < 250);
+        const can = e.type === 'pointerup' && far && src && src.caps?.[dir < 0 ? 'next' : 'prev'] !== false;
+        const w = rec.getBoundingClientRect().width || 200;
+        if (this._motion.matches || !disc.animate) { if (can) this._control(dir < 0 ? 'next' : 'prev'); disc.style.translate = ''; return; }
+        const a = disc.animate([{ translate: `${d.dx}px 0` }, { translate: can ? `${dir * w}px 0` : '0px 0', opacity: can ? 0 : 1 }], { duration: can ? 170 : 220, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' });
+        a.finished.catch(() => {}).finally(() => {
+          if (can) { this._control(dir < 0 ? 'next' : 'prev'); disc.animate([{ translate: `${-dir * w * .6}px 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.2, .8, .2, 1)' }); }
+          disc.style.translate = ''; a.cancel();
+        });
+      };
+      x.addEventListener('pointerup', end);
+      x.addEventListener('pointercancel', end);
     }
 
     // Brings the CD player up to date: finish, title, artist, playing, the cover shown at the start of each song, track number.
@@ -9709,7 +10505,24 @@
 
     // Sets what the CD display should show (text and its spoken name).
     _setCdReadout(text, name) {
+      const was = this._els.cdNumber && this._els.cdNumber.dataset.number;
       this._cdReadout = [text, name];
+      // v11.154: after reading a disc (** or --), a track number counts up to itself on the display, like a real player
+      clearTimeout(this._cdCountT);
+      const n = /^\d+$/.test(text) ? parseInt(text, 10) : 0;
+      if (n > 1 && (was === '**' || was === '--' || was == null) && !this._motion.matches && !this._cdVolumeTimer) {
+        const steps = Math.min(n, 10), len = text.length;
+        let k = 0;
+        const tick = () => {
+          k += 1;
+          const v = k >= steps ? n : Math.max(1, Math.round(n * k / steps));
+          if (k >= steps || this._cdReadout?.[0] !== text) { this._cdCountT = null; this._refreshCdReadout(); return; }
+          this._renderCdDisplay(String(v).padStart(len, '0'), name);
+          this._cdCountT = setTimeout(tick, 70);
+        };
+        this._cdCountT = setTimeout(tick, 0);
+        return;
+      }
       this._refreshCdReadout();
     }
 
@@ -10267,8 +11080,9 @@
     _themeName() {
       let t = null;
       try { t = localStorage.getItem(THEME_KEY); } catch (e) { t = this._themeNow; }
-      const ok = (v) => ['default', 'cassette', 'tape_recorder', 'turntable', 'cd_player'].includes(v); // v11.33: cassette
-      return ok(t) ? t : ok(this._config.theme) ? this._config.theme : 'default';
+      const ok = (v) => ['default', 'cassette', 'tape_recorder', 'turntable', 'cd_player', 'jukebox', 'tube_amp'].includes(v); // v11.170: tube_amp; v11.157: jukebox; // v11.33: cassette
+      const small = this.hasAttribute('phone') || this.hasAttribute('land'), fit = (v) => ok(v) && (small || v !== 'jukebox') && (small || v !== 'tube_amp'); // v11.169 / v11.171: Jukebox and Tube Amp are phones only
+      return fit(t) ? t : fit(this._config.theme) ? this._config.theme : 'default';
     }
 
     // Picks a theme from the ⋯ menu (kept for this browser) and redraws; null forgets the pick so the card's theme option applies.
@@ -11004,6 +11818,418 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .menu button { padding: 12px 14px; border: 0; border-radius: 8px; background: none; color: #fff; font: 500 16px/1.2 var(--t); text-align: left; cursor: pointer; }
 .menu button:hover, .menu button:focus-visible { background: rgba(255, 255, 255, .1); outline: none; }
 :host([phone]) .lyr { display: none; }
+/* v11.147: upright full screen: the Lyrics card's lines with no background over the bottom of the screen (where the
+   controls were), shown once the controls fade and hidden when a tap brings them back */
+.fsl { display: none; }
+:host([phone][fs][view="cassette"]:not([deck])) .fsl.has {
+  display: block; position: absolute; z-index: 4; left: calc(var(--u, 1) * 24px); right: calc(var(--u, 1) * 24px); bottom: calc(calc(var(--u, 1) * 40px) + env(safe-area-inset-bottom, 0px));
+  height: auto; top: var(--c3d-fsl-top, calc(100% - var(--u, 1) * 276px - env(safe-area-inset-bottom, 0px))); /* v11.150 / v11.151: 46 px under the artwork */
+  overflow: hidden; pointer-events: none; opacity: 0; visibility: hidden;
+  transition: opacity .35s ease, visibility 0s linear .35s;
+  --fade: linear-gradient(#000 78%, transparent); -webkit-mask-image: var(--fade); mask-image: var(--fade);
+}
+:host([phone][fs][view="cassette"]:not([deck]):not([ctl])) .fsl.has { opacity: 1; visibility: visible; transition: opacity .35s ease .15s, visibility 0s; }
+.fsll { position: relative; padding-bottom: calc(var(--u, 1) * 200px); }
+.fsll .ln { margin: 0 0 .5em; color: rgba(255, 255, 255, .45); font: 700 calc(var(--u, 1) * 24px)/1.25 var(--t); letter-spacing: -.01em; text-shadow: 0 1px 8px rgba(0, 0, 0, .35); transition: color .3s ease; }
+.fsll .ln.past { color: rgba(255, 255, 255, .75); }
+.fsll .ln.cur, .fsll.plain .ln { color: #fff; }
+/* ---------- v11.158: the phone's picture Jukebox (upright; .jbx placed by _placeJbx). Shown on Now Playing only; the
+   normal player under it (.pg) is hidden. Jukebox is phones only (v11.169). ---------- */
+.jbx { display: none; }
+:host([jukebox][phone]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .jbx { display: block; z-index: 2; } /* v11.172: also behind the queue and Connect sheets */
+:host([jukebox][phone]:is([view="queue"], [view="connect"])) .jbx { pointer-events: none; }
+:host([jukebox][phone]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .pg, :host([jukebox][phone]) :is(.fsl, .fsti) { display: none !important; }
+:host([jukebox][phone]:not([home])) ha-card { background: linear-gradient(#170501 0 46%, #2a1509 54% 100%) !important; }
+.jbx { position: absolute; container-type: inline-size; aspect-ratio: 1449 / 2576; pointer-events: auto; -webkit-tap-highlight-color: transparent; user-select: none; }
+.jbx > * { position: absolute; box-sizing: border-box; }
+.jbx-bg { inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; -webkit-mask-image: linear-gradient(transparent, #000 2%, #000 98%, transparent); mask-image: linear-gradient(transparent, #000 2%, #000 98%, transparent); }
+.jbx-rec { left: 27.88%; top: 28.49%; width: 44.44%; height: 25%; transform: scaleY(.3214); touch-action: pan-y; }
+.jbx-disc { position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, #0b0b0b 0 2.2%, transparent 2.6%), radial-gradient(circle, transparent 0 31%, #0a0a0a 31.5% 33%, transparent 33.5%),
+    repeating-radial-gradient(circle, #1e1e1e 0 .45cqw, #0c0c0c .45cqw .9cqw);
+  box-shadow: 0 3cqw 4cqw rgba(0, 0, 0, .55), inset 0 0 0 .4cqw #000; }
+.jbx-disc::before { content: ""; position: absolute; inset: 33%; border-radius: 50%; background: var(--art, none) center / cover no-repeat, var(--jc, #b8442c); box-shadow: inset 0 0 0 .5cqw rgba(0,0,0,.35); }
+.jbx-disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent 0 40deg, rgba(255,255,255,.1) 55deg, transparent 70deg 200deg, rgba(255,255,255,.08) 215deg, transparent 230deg); }
+.jbx-arm { left: 55.21%; top: 34.55%; width: 20.01%; height: 9.32%; pointer-events: none; transform-origin: 98% 6%; transition: transform .6s ease; }
+.jbx-arm img { width: 100%; height: 100%; display: block; }
+.jbx:not(.playing) .jbx-arm { transform: rotate(-3deg) translateY(-1.2%); }
+.jbx-ban { left: 28.64%; top: 14.95%; width: 42.79%; height: 5.05%; display: grid; place-items: center; color: #7a2418; font: 800 3.1cqw/1 var(--t, sans-serif); letter-spacing: .08em; white-space: nowrap; text-shadow: 0 .2cqw 0 rgba(255,255,255,.5); }
+.jbx-card { left: 33.6%; top: 49.6%; width: 32.9%; height: 6.0%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3cqw; text-align: center; color: #2b1d12; padding: 0 1.2cqw; }
+.jbx-card b, .jbx-card span, .jbx-card small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jbx-card b { font: 800 3.4cqw/1.15 var(--t, sans-serif); color: #8a1f14; text-transform: uppercase; letter-spacing: .02em; }
+.jbx-card span { font: 700 3.1cqw/1.15 var(--t, sans-serif); text-transform: uppercase; }
+.jbx-card small { font: 500 2.5cqw/1.15 var(--t, sans-serif); color: #5a4532; }
+.jbx-vu { top: 52.1%; width: 10.2%; height: 3.3%; overflow: hidden; }
+.jbx-vu.l { left: 17.95%; } .jbx-vu.r { left: 71.9%; }
+.jbx-vu::before { content: ""; position: absolute; left: 8%; right: 8%; top: 22%; height: 22%; border-top: .3cqw solid rgba(60,30,10,.55); border-radius: 50% 50% 0 0; }
+.jbx-vu::after { content: ""; position: absolute; right: 12%; top: 18%; width: 18%; height: 8%; border-top: .5cqw solid #b3261e; border-radius: 50% 50% 0 0; transform: rotate(18deg); }
+.jbx-vu i { position: absolute; left: 50%; bottom: -10%; width: .45cqw; height: 92%; margin-left: -.22cqw; background: #2a1408; border-radius: .3cqw; transform-origin: 50% 100%; transform: rotate(-38deg); }
+.jbx-keys { inset: 0; pointer-events: none; }
+.jbx-keys i { position: absolute; border-radius: 1cqw; display: grid; place-items: center; color: #4a3620; font: 800 3.6cqw/1 var(--t, sans-serif); font-style: normal; }
+.jbx-keys i:nth-child(1) { left: 32.23%; top: 64.36%; width: 5.66%; height: 2.25%; }
+.jbx-keys i:nth-child(2) { left: 39.75%; top: 64.36%; width: 5.52%; height: 2.25%; }
+.jbx-keys i:nth-child(3) { left: 47.27%; top: 64.32%; width: 5.46%; height: 2.29%; }
+.jbx-keys i:nth-child(4) { left: 54.66%; top: 64.36%; width: 5.59%; height: 2.25%; }
+.jbx-keys i:nth-child(5) { left: 62.11%; top: 64.32%; width: 5.73%; height: 2.29%; }
+.jbx-keys i:nth-child(6) { left: 31.61%; top: 67.82%; width: 5.86%; height: 2.44%; }
+.jbx-keys i:nth-child(7) { left: 39.41%; top: 67.82%; width: 5.72%; height: 2.41%; }
+.jbx-keys i:nth-child(8) { left: 47.14%; top: 67.82%; width: 5.72%; height: 2.44%; }
+.jbx-keys i:nth-child(9) { left: 54.8%; top: 67.82%; width: 5.79%; height: 2.41%; }
+.jbx-keys i:nth-child(10) { left: 62.46%; top: 67.82%; width: 6.0%; height: 2.41%; }
+.jbx-keys i.on { background: radial-gradient(circle, rgba(255,120,60,.85), rgba(230,60,30,.55) 70%); color: #fff; box-shadow: 0 0 3cqw rgba(255,90,40,.8); }
+.jbx-num { left: 15.6%; top: 67.6%; width: 10.0%; height: 2.4%; display: grid; place-items: center; color: #ff6a2a; font: 700 4.4cqw/1 ui-monospace, Menlo, monospace; letter-spacing: .1em; text-shadow: 0 0 1.4cqw rgba(255,90,30,.9); }
+.jbx-coin { left: 74.4%; top: 64.6%; width: 10.2%; height: 6.6%; border: 0; background: none; cursor: pointer; }
+.jbx-kq { left: 30.8%; top: 63.6%; width: 38.4%; height: 7.4%; border: 0; background: none; padding: 0; cursor: pointer; border-radius: 1.4cqw; } /* v11.163: the keypad opens the queue */
+.jbx-scale { left: 13.8%; top: 75.1%; width: 72.3%; height: 4.1%; }
+.jbx-scale i { position: absolute; top: 12%; bottom: 12%; left: calc(14.1% + var(--f, 0) * 71.9%); width: .7cqw; margin-left: -.35cqw; background: #c4231a; border-radius: .4cqw; box-shadow: 0 0 1.2cqw rgba(196,35,26,.7); transition: left .9s linear; }
+.jbx-scale span { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; width: 13%; color: #5a3a1e; font: 700 3.2cqw/1 var(--t, sans-serif); font-variant-numeric: tabular-nums; }
+.jbx-scale .t0 { left: 0; } .jbx-scale .t1 { right: 0; }
+.jbx-b { border: 0; background: none; padding: 0; cursor: pointer; border-radius: 99cqw; transition: box-shadow .12s ease, background-color .12s ease; } /* v11.173: each box is the face of its drawn button */
+.jbx-b.sh { left: 13.18%; top: 84.67%; width: 10.08%; height: 3.65%; } /* v11.175: exactly the cream face */
+.jbx-b.pv { left: 28.57%; top: 84.67%; width: 11.18%; height: 3.69%; }
+.jbx-b.pp { left: 43.89%; top: 83.07%; width: 12.15%; height: 6.83%; border-radius: 50%; display: grid; place-items: center; }
+.jbx-b.nx { left: 60.32%; top: 84.63%; width: 11.04%; height: 3.69%; }
+.jbx-b.rp { left: 76.67%; top: 84.67%; width: 10.21%; height: 3.61%; }
+.jbx-b.pp::before { content: ""; position: absolute; inset: 17%; border-radius: 50%; background: radial-gradient(closest-side, #fff3d3 0, #fdebbf 86%, rgba(252, 233, 186, 0) 100%); } /* v11.173: a patch of the drawn face over its own icon, so only the icon changes */
+.jbx-b.pp svg { position: relative; width: 38%; height: 38%; fill: #6e3b1b; filter: drop-shadow(0 .15cqw 0 rgba(255, 248, 225, .7)); }
+.jbx-b.pp .ic-pause, .jbx.playing .jbx-b.pp .ic-play { display: none; }
+.jbx.playing .jbx-b.pp .ic-pause { display: block; }
+.jbx-b.pp:active, .jbl .jbx-b.on, .jbl .jbx-b:active { background: rgba(60, 30, 8, .2); box-shadow: inset 0 .7cqw 1.2cqw rgba(30, 14, 2, .62), inset 0 -.25cqw .5cqw rgba(255, 240, 210, .25); }
+.jbx-b .prs { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity .12s ease; } /* v11.176: upright: the pushed-in shading traced from each drawn face (prev / next have a hollow end) */
+.jbx-b.on .prs, .jbx-b:active .prs { opacity: 1; } /* v11.173: pushed in (shuffle / repeat on, or while pressed) */
+.jbx-b.pp:active::before { filter: brightness(.9); }
+.jbx-row { left: 6%; right: 6%; top: 92.2%; height: 5.2%; display: flex; align-items: center; justify-content: space-between; gap: 2cqw; }
+.jbx-row button { position: static; display: inline-flex; align-items: center; justify-content: center; gap: 1.6cqw; height: 100%; min-width: 11cqw; padding: 0 3cqw; border: .35cqw solid #c9c2b4; border-radius: 99cqw; background: linear-gradient(#5a3a24, #3a2416); color: #f1e3c4; font: 700 3.4cqw/1 var(--t, sans-serif); box-shadow: inset 0 .3cqw 0 rgba(255,255,255,.18), 0 .6cqw 1.4cqw rgba(0,0,0,.5); cursor: pointer; }
+.jbx-row button svg { width: 5cqw; height: 5cqw; fill: currentColor; }
+.jbx-row .jc { flex: 1; min-width: 0; color: #2ee66b; }
+.jbx-row .jc span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.jbx-row button.on { color: #2ee66b; }
+.jbx-glow { left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; opacity: 0; will-change: opacity; /* v11.167: a blurred, brightened copy of the picture, masked to the coloured tubes (--gi / --gm set in the markup) */
+  background: var(--gi) 0 0 / 100% 100% no-repeat; filter: blur(1.2cqw) brightness(1.9) saturate(1.5);
+  -webkit-mask: var(--gm) 0 0 / 100% 100% no-repeat; mask: var(--gm) 0 0 / 100% 100% no-repeat; }
+@media (prefers-reduced-motion: no-preference) {
+  .jbx-disc { animation: jbxspin 1.8s linear infinite paused; }
+  .jbx.playing .jbx-disc { animation-play-state: running; }
+  .jbx-vu i { animation: jbxvu .45s ease-in-out infinite alternate paused; }
+  .jbx-vu.r i { animation-duration: .38s; animation-delay: -.2s; }
+  .jbx.playing .jbx-vu i { animation-play-state: running; }
+  .jbx.playing .jbx-glow { animation: jbxglow 2.6s ease-in-out infinite alternate; }
+}
+@keyframes jbxspin { to { transform: rotate(1turn); } }
+@keyframes jbxvu { 0% { transform: rotate(-30deg); } 35% { transform: rotate(8deg); } 60% { transform: rotate(-12deg); } 100% { transform: rotate(22deg); } }
+@keyframes jbxglow { from { opacity: .5; } to { opacity: .9; } } /* v11.173: stronger */
+/* v11.173: the lit bulbs flicker while playing */
+.jbx-bulb { width: 13.8cqw; height: 13.8cqw; translate: -50% -50%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; opacity: 0; transition: opacity .6s ease;
+  background: radial-gradient(closest-side, rgba(255, 244, 214, .95) 0, rgba(255, 205, 130, .55) 28%, rgba(255, 160, 70, .18) 62%, rgba(255, 140, 50, 0) 100%); }
+.jbx-bulb.b1 { left: 23.88%; top: 34.55%; }
+.jbl .jbx-bulb { width: 4.4cqw; height: 4.4cqw; }
+.jbl .jbx-bulb.b1 { left: 24.57%; top: 22.5%; } .jbl .jbx-bulb.b2 { left: 39.83%; top: 22.5%; }
+.jbl .jbx-bulb.b3 { left: 14.48%; top: 39.41%; width: 5.6cqw; height: 5.6cqw; } .jbl .jbx-bulb.b4 { left: 46.86%; top: 39.34%; width: 5.6cqw; height: 5.6cqw; }
+.jbx.playing .jbx-bulb { opacity: .85; }
+@media (prefers-reduced-motion: no-preference) {
+  .jbx.playing .jbx-bulb { animation: jbxflicker 2.3s steps(1, end) infinite; }
+  .jbx.playing .jbx-bulb.b2 { animation-duration: 3.1s; animation-delay: -.7s; }
+  .jbx.playing .jbx-bulb.b3 { animation-duration: 2.7s; animation-delay: -1.3s; }
+  .jbx.playing .jbx-bulb.b4 { animation-duration: 3.4s; animation-delay: -2s; }
+}
+@keyframes jbxflicker { 0% { opacity: .9; } 7% { opacity: .55; } 9% { opacity: .95; } 22% { opacity: .78; } 24% { opacity: 1; } 46% { opacity: .82; } 49% { opacity: .5; } 51% { opacity: .92; } 68% { opacity: .86; } 83% { opacity: .68; } 86% { opacity: .96; } }
+.jbx-vu::before, .jbx-vu::after { content: none; } /* v11.168: detailed faces (jbxVuSvg) replace the drawn arcs */
+.jbx-vu svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.jbx-vu .nd { transform-origin: 50px 54px; transform: rotate(-46deg); transition: transform .6s ease; }
+@media (prefers-reduced-motion: no-preference) {
+  .jbx-vu .nd { animation: jbxvu2 .45s ease-in-out infinite alternate paused; }
+  .jbx-vu.r .nd { animation-duration: .38s; animation-delay: -.2s; }
+  .jbx.playing .jbx-vu .nd { animation-play-state: running; }
+}
+@keyframes jbxvu2 { 0% { transform: rotate(-34deg); } 35% { transform: rotate(6deg); } 60% { transform: rotate(-14deg); } 100% { transform: rotate(22deg); } }
+
+
+.jbx-row button.jc.live { color: #2ee66b; }
+.jbx-row button:disabled { opacity: .45; }
+
+/* ---------- v11.162: the sideways phone's picture Jukebox (.jbl-wrap > .jbx.jbl; placed by _placeJbl). Shares the
+   portrait's .jbx-* parts and wiring; .jbl rules move them onto jukebox-landscape.webp (positions in % of 2576x1449). ---------- */
+.jbl-wrap { display: none; }
+:host([jukebox][land]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .jbl-wrap { display: block; position: absolute; inset: 0; z-index: 4; background: #0d0400; overflow: hidden; }
+:host([jukebox][land]:not([home])) .jbl-wrap .jbl { display: block; }
+/* v11.165: with a sheet open (queue, Connect, lyrics) the picture sits in the artwork frame on the left, under the sheets */
+:host([jukebox][land]:not([home]):not([view="cassette"]):not([view="queue"]):not([view="connect"])) .jbl-wrap { display: block; position: absolute; inset: 0; z-index: 1; background: none !important; pointer-events: none; }
+:host([jukebox][land]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .top { z-index: 5; }
+:host(:is([jukebox], [amp])[land]:is([view="queue"], [view="connect"])) :is(.jbl, .ampl) { pointer-events: none; } /* v11.172: full size behind the sheets */
+:host(:is([jukebox], [amp])[land]) .qp { background: rgba(24, 22, 26, .58); }
+:host([jukebox][land]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .top .tt { visibility: hidden; }
+.jbl { aspect-ratio: 2576 / 1449; }
+.jbl .jbx-bg { -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.2%, #000 98.8%, transparent); mask-image: linear-gradient(90deg, transparent, #000 1.2%, #000 98.8%, transparent); }
+.jbl .jbx-glow { filter: blur(.7cqw) brightness(1.9) saturate(1.5); }
+.jbl .jbx-rec { left: 19.47%; top: 31.75%; width: 20.81%; height: 36.99%; transform: scaleY(.4216); }
+.jbl .jbx-disc { background: radial-gradient(circle, #0b0b0b 0 2.2%, transparent 2.6%), radial-gradient(circle, transparent 0 31%, #0a0a0a 31.5% 33%, transparent 33.5%),
+    repeating-radial-gradient(circle, #1e1e1e 0 .25cqw, #0c0c0c .25cqw .5cqw); box-shadow: 0 1.6cqw 2.2cqw rgba(0,0,0,.55), inset 0 0 0 .22cqw #000; }
+.jbl .jbx-disc::before { box-shadow: inset 0 0 0 .28cqw rgba(0,0,0,.35); }
+.jbl .jbx-arm, .jbl:not(.playing) .jbx-arm { left: 33%; top: 40.72%; width: 10.09%; height: 14.49%; transform: none; transition: none; }
+.jbl .jbx-card { left: 32.4%; top: 6.5%; width: 35.2%; height: 7.1%; gap: .25cqw; padding: 0 1.4cqw; }
+.jbl .jbx-card b { font-size: 2.1cqw; letter-spacing: .03em; }
+.jbl .jbx-card span { font-size: 1.35cqw; }
+.jbl .jbx-card small { display: none; }
+.jbl .jbx-vu { top: 65.6%; width: 5.4%; height: 4.9%; }
+.jbl .jbx-vu.l { left: 13.78%; } .jbl .jbx-vu.r { left: 21.08%; }
+.jbl .jbx-vu::before { border-top-width: .17cqw; }
+.jbl .jbx-vu::after { border-top-width: .28cqw; }
+.jbl .jbx-vu i { width: .25cqw; margin-left: -.12cqw; border-radius: .2cqw; }
+.jbl .jbx-num { left: 32.3%; top: 66.3%; width: 7.4%; height: 3.3%; font-size: 2.3cqw; text-shadow: 0 0 .8cqw rgba(255,90,30,.9); }
+.jbl .jbx-coin { left: 41.77%; top: 64.39%; width: 3.61%; height: 7.38%; }
+.jbl .jbx-kq { left: 52.2%; top: 64.6%; width: 25.4%; height: 12.2%; border-radius: .8cqw; } /* v11.164: the keypad opens the queue */
+.jbl .jbx-scale { left: 15.95%; top: 76.54%; width: 26.44%; height: 3.45%; }
+.jbl .jbx-scale i { width: .35cqw; margin-left: -.17cqw; border-radius: .2cqw; box-shadow: 0 0 .7cqw rgba(196,35,26,.7); }
+.jbl .jbx-scale span { font-size: 1.35cqw; }
+.jbl .jbx-scale::before { content: ""; position: absolute; left: 14.1%; right: 13.9%; top: 24%; bottom: 24%; pointer-events: none; /* v11.173: a tick scale like the upright one */
+  background: linear-gradient(rgba(90, 58, 30, .8), rgba(90, 58, 30, .8)) 0 50% / 100% .1cqw no-repeat,
+    linear-gradient(rgba(90, 58, 30, .85), rgba(90, 58, 30, .85)) 100% 0 / .14cqw 100% no-repeat,
+    repeating-linear-gradient(90deg, rgba(90, 58, 30, .85) 0 .14cqw, transparent .14cqw 10%) 0 0 / 100% 100% no-repeat,
+    repeating-linear-gradient(90deg, rgba(90, 58, 30, .6) 0 .09cqw, transparent .09cqw 2%) 0 50% / 100% 46% no-repeat; }
+.jbl .jbx-keys i { font-size: 1.15cqw; border-radius: .45cqw; }
+.jbl .jbx-keys i.on { box-shadow: 0 0 1.6cqw rgba(255,90,40,.8); }
+.jbl .jbx-keys i:nth-child(1) { left: 56.91%; top: 66.32%; width: 1.71%; height: 3.59%; }
+.jbl .jbx-keys i:nth-child(2) { left: 59.28%; top: 66.39%; width: 1.71%; height: 3.52%; }
+.jbl .jbx-keys i:nth-child(3) { left: 61.65%; top: 66.39%; width: 1.67%; height: 3.52%; }
+.jbl .jbx-keys i:nth-child(4) { left: 63.98%; top: 66.39%; width: 1.71%; height: 3.59%; }
+.jbl .jbx-keys i:nth-child(5) { left: 66.34%; top: 66.39%; width: 1.75%; height: 3.59%; }
+.jbl .jbx-keys i:nth-child(6) { left: 68.67%; top: 66.39%; width: 1.75%; height: 3.59%; }
+.jbl .jbx-keys i:nth-child(7) { left: 71.04%; top: 66.39%; width: 1.79%; height: 3.52%; }
+.jbl .jbx-keys i:nth-child(8) { left: 53.30%; top: 71.84%; width: 1.79%; height: 3.66%; }
+.jbl .jbx-keys i:nth-child(9) { left: 55.71%; top: 71.84%; width: 1.71%; height: 3.73%; }
+.jbl .jbx-keys i:nth-child(10) { left: 58.07%; top: 71.91%; width: 1.71%; height: 3.59%; }
+.jbl .jbx-keys i:nth-child(11) { left: 60.48%; top: 71.91%; width: 1.71%; height: 3.59%; }
+.jbl .jbx-keys i:nth-child(12) { left: 62.81%; top: 71.91%; width: 1.71%; height: 3.59%; }
+.jbl .jbx-keys i:nth-child(13) { left: 65.18%; top: 71.84%; width: 1.71%; height: 3.66%; }
+.jbl .jbx-keys i:nth-child(14) { left: 67.55%; top: 71.91%; width: 1.75%; height: 3.59%; }
+.jbl .jbx-keys i:nth-child(15) { left: 69.91%; top: 71.91%; width: 1.75%; height: 3.59%; }
+.jbl .jbx-keys i:nth-child(16) { left: 72.28%; top: 71.91%; width: 1.79%; height: 3.59%; }
+.jbl .jbx-keys i:nth-child(17) { left: 74.61%; top: 71.91%; width: 1.90%; height: 3.66%; }
+.jbl-sel { position: absolute; inset: 0; pointer-events: none; }
+.jbl-sel > i { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: .3cqw; padding: 0 1cqw 0 3.1cqw; font-style: normal; color: #2b1d12; overflow: hidden; }
+.jbl-sel > i:nth-child(-n+4) { left: 53.26%; width: 14.13%; } .jbl-sel > i:nth-child(n+5) { left: 69.84%; width: 14.05%; }
+.jbl-sel > i:nth-child(4n+1) { top: 25.74%; height: 6.97%; } .jbl-sel > i:nth-child(4n+2) { top: 34.37%; height: 7.11%; }
+.jbl-sel > i:nth-child(4n+3) { top: 43.27%; height: 7.04%; } .jbl-sel > i:nth-child(4n+4) { top: 52.10%; height: 6.97%; }
+.jbl-sel em { position: absolute; left: .7cqw; top: 50%; translate: 0 -50%; min-width: 1.8cqw; text-align: center; font: 800 1.05cqw/1 var(--t, sans-serif); font-style: normal; color: #8a1f14; }
+.jbl-sel b, .jbl-sel span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jbl-sel b { font: 800 1.35cqw/1.1 var(--t, sans-serif); color: #8a1f14; text-transform: uppercase; letter-spacing: .02em; }
+.jbl-sel span { font: 600 1.1cqw/1.1 var(--t, sans-serif); text-transform: uppercase; color: #4a3620; }
+.jbl-sel > i:empty, .jbl-sel > i.none { visibility: hidden; }
+.jbl-sel > i.on { box-shadow: inset 0 0 0 .22cqw #c4231a, 0 0 1.6cqw rgba(255,110,50,.55); border-radius: .3cqw; background: rgba(255,214,150,.35); }
+.jbl-sel > i.on em { color: #fff; background: #c4231a; border-radius: .3cqw; padding: .25cqw .2cqw; }
+.jbl-cover { left: 80.2%; top: 66.94%; width: 7.69%; height: 11.04%; border-radius: .2cqw; background: var(--art, none) center / cover no-repeat; box-shadow: inset 0 0 0 .1cqw rgba(0,0,0,.25), inset 0 .3cqw .6cqw rgba(0,0,0,.25); pointer-events: none; } /* v11.173: fills the cream card */
+.jbl .jbx-b.sh { left: 39.48%; top: 91.44%; width: 2.95%; height: 5.24%; border-radius: 50%; }
+.jbl .jbx-b.pv { left: 43.56%; top: 91.44%; width: 2.95%; height: 5.24%; border-radius: 50%; }
+.jbl .jbx-b.pp { left: 48.10%; top: 90.61%; width: 3.73%; height: 6.63%; } /* v11.174: centred on the button's bezel (it reads lower than the bright face) */
+.jbl .jbx-b.nx { left: 53.38%; top: 91.44%; width: 2.95%; height: 5.24%; border-radius: 50%; }
+.jbl .jbx-b.rp { left: 57.57%; top: 91.44%; width: 2.95%; height: 5.24%; border-radius: 50%; }
+.jbl .jbx-b.pp::before { inset: 10%; background: radial-gradient(closest-side, #cbbdab 0, #c0b2a0 85%, rgba(190, 176, 160, 0) 100%); }
+.jbl .jbx-b.pp svg { width: 46%; height: 46%; fill: #3a2a1e; filter: drop-shadow(0 .08cqw 0 rgba(255, 250, 240, .5)); }
+.jbl .jbx-b.on, .jbl .jbx-b:active { box-shadow: inset 0 .35cqw .7cqw rgba(20, 10, 2, .62), inset 0 -.12cqw .25cqw rgba(255, 240, 210, .25); }
+.jbl .jbx-row { top: 91.4%; height: 5.4%; gap: 1cqw; }
+.jbl .jbx-row.jl { left: 11%; right: auto; width: 26.5%; justify-content: flex-end; }
+.jbl .jbx-row.jr { left: 62.5%; right: auto; width: 26.5%; justify-content: flex-start; }
+.jbl .jbx-row button { gap: .8cqw; min-width: 5.4cqw; padding: 0 1.5cqw; border-width: .18cqw; font-size: 1.45cqw; box-shadow: inset 0 .16cqw 0 rgba(255,255,255,.18), 0 .3cqw .8cqw rgba(0,0,0,.5); }
+.jbl .jbx-row button svg { width: 2.4cqw; height: 2.4cqw; }
+.jbl .jbx-row .jc { flex: 1; max-width: 17cqw; }
+
+/* ---------- v11.170: Tube Amp theme (upright phone): amp-portrait.webp (positions in % of 1449x2576) with live parts:
+   the song in green where the brand was, blue power meters with swinging needles, a progress line, the tubes glowing
+   with the music, a volume knob that turns the real volume, and working buttons. ---------- */
+.amp { display: none; }
+:host([amp][phone]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .amp { display: block; z-index: 2; } /* v11.172: also behind the queue and Connect sheets */
+:host([amp][phone]:is([view="queue"], [view="connect"])) .amp { pointer-events: none; }
+:host([amp][phone]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .pg, :host([amp][phone]) :is(.fsl, .fsti) { display: none !important; }
+:host([amp][phone]:not([home])) ha-card { background: #000 !important; background-image: none !important; }
+.amp { position: absolute; container-type: inline-size; aspect-ratio: 1449 / 2576; pointer-events: auto; -webkit-tap-highlight-color: transparent; user-select: none; --g: #86c98f; --gb: #a8f0b2; }
+.amp > * { position: absolute; box-sizing: border-box; }
+.amp-bg { inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.amp-glow { inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; opacity: 0; will-change: opacity;
+  background: var(--gi) 0 0 / 100% 100% no-repeat; filter: blur(1.4cqw) brightness(1.7) saturate(1.5);
+  -webkit-mask: var(--gm) 0 0 / 100% 100% no-repeat; mask: var(--gm) 0 0 / 100% 100% no-repeat; transition: opacity .8s ease; }
+.amp.playing .amp-glow { opacity: .55; }
+.amp-title { left: 12%; width: 76%; top: 28.6%; height: 5.9%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .9cqw; text-align: center; pointer-events: none; }
+.amp-title b, .amp-title span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.amp-title b { font: 700 5.2cqw/1.1 var(--t, sans-serif); color: var(--g); letter-spacing: .01em; text-shadow: 0 0 1.6cqw rgba(120, 230, 140, .45); }
+.amp-title span { font: 500 2.3cqw/1.1 var(--t, sans-serif); color: var(--g); letter-spacing: .08em; text-transform: uppercase; opacity: .9; }
+.amp-m { top: 37.9%; width: 31.2%; height: 9.4%; overflow: hidden; pointer-events: none; }
+.amp-m.l { left: 14.15%; } .amp-m.r { left: 54.73%; }
+.amp-m svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.amp-m .nd { transform-origin: 50px 74px; transform: rotate(-40deg); transition: transform .6s ease; }
+.amp-prog { left: 14.15%; width: 71.7%; top: 49.6%; height: 2.6%; display: flex; align-items: center; gap: 2.4cqw; color: var(--g); font: 600 2.5cqw/1 var(--t, sans-serif); font-variant-numeric: tabular-nums; pointer-events: none; }
+.amp-prog i { position: relative; flex: 1; height: .32cqw; border-radius: 1cqw; background: rgba(134, 201, 143, .22); }
+.amp-prog i b { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--f, 0) * 100%); border-radius: inherit; background: var(--g); box-shadow: 0 0 1cqw rgba(120, 230, 140, .6); transition: width .9s linear; }
+.amp-prog i b::after { content: ""; position: absolute; right: -.8cqw; top: 50%; width: 1.6cqw; height: 1.6cqw; margin-top: -.8cqw; border-radius: 50%; background: var(--gb); box-shadow: 0 0 1.4cqw rgba(140, 240, 160, .9); }
+.amp button { border: 0; background: none; padding: 0; cursor: pointer; }
+.amp-sel { left: 12.9%; top: 58.9%; width: 11.4%; height: 6.6%; border-radius: 50%; }
+.amp-vol { left: 76.26%; top: 59.36%; width: 10.35%; height: 5.82%; touch-action: none; cursor: grab; border-radius: 50%; outline: none; }
+.amp-vol i { position: absolute; inset: 0; background: var(--knob) center / 100% 100% no-repeat; transform: rotate(var(--a, 0deg)); transition: transform .25s ease; }
+.amp-vol.drag i { transition: none; }
+.amp-vol.off { cursor: default; }
+.amp-pow { left: 15.9%; top: 74.4%; width: 6.0%; height: 3.4%; border-radius: 50%; }
+.amp-spk.a { left: 27.9%; top: 74.9%; width: 5.1%; height: 2.6%; } .amp-spk.b { left: 35.6%; top: 74.9%; width: 5.1%; height: 2.6%; }
+.amp-mono { left: 47.3%; top: 74.9%; width: 5.1%; height: 2.6%; } .amp-mute { left: 62.8%; top: 74.9%; width: 5.1%; height: 2.6%; } .amp-tape { left: 78.4%; top: 74.9%; width: 5.1%; height: 2.6%; }
+.amp-led { width: 1.1cqw; height: 1.1cqw; margin: -.55cqw 0 0 -.55cqw; top: 73.84%; border-radius: 50%; pointer-events: none; opacity: 0; background: radial-gradient(circle, #d8ffe0, #3ee06a 55%, #1a8a3a); box-shadow: 0 0 1.4cqw #3ee06a, 0 0 .5cqw #3ee06a; transition: opacity .2s; }
+.amp-led.on { opacity: 1; }
+.amp-led.pow { left: 18.91%; } .amp-led.spa { left: 30.64%; } .amp-led.spb { left: 38.23%; } .amp-led.mono { left: 49.97%; } .amp-led.mute { left: 65.29%; } .amp-led.tape { left: 80.88%; }
+.amp-led.mute { background: radial-gradient(circle, #ffe0d8, #ff5a3a 55%, #9a2a1a); box-shadow: 0 0 1.4cqw #ff5a3a, 0 0 .5cqw #ff5a3a; }
+.amp-ph { left: 13.1%; top: 84.4%; width: 6.0%; height: 3.4%; border-radius: 50%; }
+.amp-b { top: 84.5%; height: 2.7%; border-radius: 2cqw; }
+.amp-b.sh { left: 26.4%; width: 8.0%; } .amp-b.pv { left: 35.9%; width: 8.4%; } .amp-b.nx { left: 55.6%; width: 8.6%; } .amp-b.rp { left: 65.7%; width: 8.4%; }
+.amp-b.pp { left: 45.27%; width: 9.39%; top: 83.22%; height: 5.28%; border-radius: 50%; }
+.amp-b.on::after { content: ""; position: absolute; left: 50%; top: 6%; width: .9cqw; height: .9cqw; margin-left: -.45cqw; border-radius: 50%; background: #3ee06a; box-shadow: 0 0 1cqw #3ee06a; }
+.amp-ppled { left: 49.97%; top: 84.0%; width: 1.3cqw; height: 1.3cqw; margin: -.65cqw 0 0 -.65cqw; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #6d7a6f, #3a423b); box-shadow: inset 0 .1cqw .2cqw rgba(0,0,0,.6); transition: opacity .2s; }
+.amp.playing .amp-ppled { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .amp-m .nd { animation: ampneedle .52s ease-in-out infinite alternate paused; }
+  .amp-m.r .nd { animation-duration: .44s; animation-delay: -.25s; }
+  .amp.playing .amp-m .nd { animation-play-state: running; }
+  .amp.playing .amp-glow { animation: ampglow 2.8s ease-in-out infinite alternate; }
+}
+@keyframes ampneedle { 0% { transform: rotate(-30deg); } 30% { transform: rotate(4deg); } 55% { transform: rotate(-12deg); } 80% { transform: rotate(14deg); } 100% { transform: rotate(-4deg); } }
+@keyframes ampglow { from { opacity: .38; } to { opacity: .7; } }
+
+/* v11.178: the amp's display (upright), styled like a real amp's dot-matrix screen: smoked glass, faint unlit dots,
+   pale cyan Tiny5 text with a glow. Top: the speaker (scrolls when long) and the volume; below: the music's source. */
+.amp .amp-vfd { left: 23%; width: 54%; top: 66.46%; height: 4.58%; padding: 0 2.4cqw; border-radius: 1.1cqw; display: flex; flex-direction: column; justify-content: center; gap: .9cqw; overflow: hidden; cursor: pointer;
+  color: #8fe6f2; font-family: Tiny5, ui-monospace, Menlo, monospace; text-transform: uppercase; text-shadow: 0 0 .7cqw rgba(110, 220, 240, .8), 0 0 .2cqw rgba(160, 240, 250, .6);
+  background: radial-gradient(circle, rgba(127, 227, 240, .08) .16cqw, transparent .2cqw) 0 0 / .62cqw .62cqw, linear-gradient(#040607, #0a1012 55%, #06090a);
+  box-shadow: inset 0 0 0 .22cqw #15191b, inset 0 .5cqw 1.3cqw rgba(0, 0, 0, .85), 0 .15cqw 0 rgba(255, 255, 255, .06); }
+.amp .amp-vfd::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(160deg, rgba(255, 255, 255, .07), transparent 38%); }
+.amp-vfd .v1 { display: flex; align-items: baseline; gap: 2cqw; font-size: 3.1cqw; line-height: 1; }
+.amp-vfd .vd { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-align: left; font-weight: 400; }
+.amp-vfd .vd i { display: inline-block; font-style: normal; }
+.amp-vfd .vd.mq i { animation: ampvfdmq 9s ease-in-out infinite alternate; }
+.amp-vfd .vv { flex: none; font-weight: 400; }
+.amp-vfd .v2 { display: block; text-align: center; font-size: 3.1cqw; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.amp-vfd .vbig { position: absolute; inset: 0; display: none; place-items: center; font-size: 4.4cqw; letter-spacing: .06em; }
+.amp-vfd.big .v1, .amp-vfd.big .v2 { visibility: hidden; }
+.amp-vfd.big .vbig { display: grid; }
+@keyframes ampvfdmq { 0%, 15% { transform: translateX(0); } 85%, 100% { transform: translateX(calc(-1 * var(--d, 0px))); } }
+
+/* v11.179: tap the title for one-line lyrics (both amps): the title fades out and the current line fades in, in the
+   same green; each new line cross-fades over the last; long lines get smaller and wrap to two lines. */
+.amp .amp-title { pointer-events: auto; cursor: pointer; transition: opacity .4s ease; }
+.amp.lyr .amp-title { opacity: 0; }
+.amp .amp-lyr { left: 8%; width: 84%; top: 28.6%; height: 5.9%; pointer-events: none; opacity: 0; transition: opacity .4s ease; }
+.amp.lyr .amp-lyr { opacity: 1; }
+.amp-lyr p { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; margin: 0; text-align: center; color: var(--g); font: 700 4.4cqw/1.15 var(--t, sans-serif);
+  text-shadow: 0 0 1.6cqw rgba(120, 230, 140, .45); opacity: 0; transition: opacity .55s ease;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.amp-lyr p.long { font-size: 3.6cqw; }
+.amp-lyr p.note { font-size: 2.6cqw; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; }
+.amp-lyr p.on { opacity: 1; }
+.ampl .amp-lyr { left: 33%; width: 34%; top: 48.6%; height: 8.4%; }
+.ampl .amp-lyr p { font-size: 1.9cqw; text-shadow: 0 0 .9cqw rgba(120, 230, 140, .45); }
+.ampl .amp-lyr p.long { font-size: 1.6cqw; }
+.ampl .amp-lyr p.note { font-size: 1.2cqw; }
+
+/* v11.171: the Tube Amp sideways (.ampl-wrap > .amp.ampl; placed by _placeAmpl): amp-landscape.webp (positions in % of
+   1344x756) with the upright amp's parts moved by .ampl rules. With a sheet open it sits in the artwork frame on the left. */
+.ampl-wrap { display: none; }
+:host([amp][land]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .ampl-wrap { display: block; position: absolute; inset: 0; z-index: 4; background: #0b0907; overflow: hidden; }
+:host([amp][land]:not([home]):not([view="cassette"]):not([view="queue"]):not([view="connect"])) .ampl-wrap { display: block; position: absolute; inset: 0; z-index: 1; background: none !important; pointer-events: none; }
+:host([amp][land]:not([home])) .ampl-wrap .ampl { display: block; }
+:host([amp][land]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .top { z-index: 5; }
+:host([amp][land]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .top .tt { visibility: hidden; }
+.ampl { aspect-ratio: 1344 / 756; }
+.ampl .amp-bg { -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.2%, #000 98.8%, transparent); mask-image: linear-gradient(90deg, transparent, #000 1.2%, #000 98.8%, transparent); }
+.ampl .amp-glow { filter: blur(.8cqw) brightness(1.7) saturate(1.5); }
+.ampl .amp-title { left: 33.9%; width: 32.2%; top: 49.0%; height: 7.6%; gap: .45cqw; }
+.ampl .amp-title b { font-size: 2.6cqw; text-shadow: 0 0 .9cqw rgba(120, 230, 140, .45); }
+.ampl .amp-title span { font-size: 1.15cqw; }
+.ampl .amp-m { top: 48.81%; width: 14.29%; height: 11.11%; }
+.ampl .amp-m.l { left: 18.6%; } .ampl .amp-m.r { left: 67.11%; }
+.ampl .amp-m .nd { transform-origin: 62px 74px; }
+.ampl .amp-prog { left: 35.7%; width: 28.6%; top: 58.0%; height: 3.6%; gap: 1.2cqw; font-size: 1.15cqw; }
+.ampl .amp-prog i { height: .18cqw; }
+.ampl .amp-prog i b { box-shadow: 0 0 .6cqw rgba(120, 230, 140, .6); }
+.ampl .amp-prog i b::after { right: -.45cqw; width: .9cqw; height: .9cqw; margin-top: -.45cqw; box-shadow: 0 0 .8cqw rgba(140, 240, 160, .9); }
+.ampl .amp-sel { left: 22.8%; top: 66.8%; width: 5.4%; height: 9.6%; }
+.ampl .amp-vol { left: 71.95%; top: 67.86%; width: 4.91%; height: 8.73%; }
+.ampl .amp-pow { left: 29.4%; top: 79.4%; width: 3.0%; height: 4.2%; border-radius: .4cqw; }
+.ampl .amp-spk.a { left: 33.8%; top: 79.4%; width: 3.0%; height: 4.2%; border-radius: .4cqw; } .ampl .amp-spk.b, .ampl .amp-mono, .ampl .amp-led.spb, .ampl .amp-led.mono { display: none; }
+.ampl .amp-mute { left: 63.1%; top: 79.4%; width: 3.0%; height: 4.2%; border-radius: .4cqw; } .ampl .amp-tape { left: 67.5%; top: 79.4%; width: 3.0%; height: 4.2%; border-radius: .4cqw; }
+.ampl .amp-led { width: .55cqw; height: .55cqw; margin: -.27cqw 0 0 -.27cqw; top: 80.5%; box-shadow: 0 0 .8cqw #3ee06a, 0 0 .3cqw #3ee06a; }
+.ampl .amp-led.mute { box-shadow: 0 0 .8cqw #ff5a3a, 0 0 .3cqw #ff5a3a; }
+.ampl .amp-led.pow { left: 30.9%; } .ampl .amp-led.spa { left: 35.3%; } .ampl .amp-led.mute { left: 64.6%; } .ampl .amp-led.tape { left: 69.0%; }
+.ampl .amp-ph { left: 17.4%; top: 79.0%; width: 2.6%; height: 4.6%; }
+.ampl .amp-b { top: 79.6%; height: 3.4%; border-radius: .5cqw; }
+.ampl .amp-b.sh { left: 38.9%; width: 3.3%; } .ampl .amp-b.pv { left: 43.65%; width: 3.3%; } .ampl .amp-b.nx { left: 52.9%; width: 3.3%; } .ampl .amp-b.rp { left: 57.65%; width: 3.3%; }
+.ampl .amp-b.pp { left: 48.3%; width: 3.2%; top: 79.1%; height: 4.8%; }
+.ampl .amp-b.on::after { top: -16%; width: .45cqw; height: .45cqw; margin-left: -.22cqw; box-shadow: 0 0 .6cqw #3ee06a; }
+.ampl .amp-ppled { left: 50.0%; top: 77.65%; width: .7cqw; height: .7cqw; margin: -.35cqw 0 0 -.35cqw; }
+
+/* v11.155: home screen "Your week in music" */
+.hmstats { margin: 8px 0 24px; } /* v11.156: the heading uses the shelves' own side margin, like Radio */
+:host([home][phone]) .hmst-body { margin-inline: 16px; }
+.hmst-body { display: flex; flex-direction: column; gap: 18px; padding: 16px; border-radius: 12px; background: rgba(255, 255, 255, .06); }
+.hmst-total b { display: block; color: #fff; font: 700 28px/1.15 var(--t); letter-spacing: -.01em; }
+.hmst-total span { color: rgba(255, 255, 255, .6); font: 500 13px/1.4 var(--t); }
+.hmst-list h4 { margin: 0 0 8px; color: #fff; font: 700 15px/1.3 var(--t); }
+.hmst-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) 34% auto; align-items: center; gap: 10px; padding: 6px 0; }
+.hmst-song { grid-template-columns: 18px minmax(0, 1fr) auto; }
+.hmst-row i { color: rgba(255, 255, 255, .5); font: 700 13px/1 var(--t); font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.hmst-name { min-width: 0; color: #fff; font: 500 14px/1.3 var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hmst-name b, .hmst-name span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.hmst-name b { font-weight: 500; }
+.hmst-name span { color: rgba(255, 255, 255, .6); font-size: 12.5px; }
+.hmst-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.hmst-bar b { display: block; height: 100%; border-radius: 3px; background: #1ed760; }
+.hmst-row small { color: rgba(255, 255, 255, .6); font: 500 12.5px/1 var(--t); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* v11.154: karaoke fill: the current line fills with white from left to right until the next line (_kfill) */
+.fsll { --kup: rgba(255, 255, 255, .45); }
+.pgll, .lfl { --kup: var(--c3d-lyf-up, rgba(0, 0, 0, .8)); }
+.ln.cur.kf {
+  color: transparent; -webkit-text-fill-color: transparent; text-shadow: none;
+  background-image: linear-gradient(90deg, #fff 50%, var(--kup, rgba(255, 255, 255, .45)) 50%); background-size: 200% 100%; background-position: 100% 0;
+  -webkit-background-clip: text; background-clip: text;
+  animation: c3d-kfill var(--kd, 3s) linear var(--ks, 0s) both;
+}
+ha-card:not(:has(.ctl .pp.on)) .ln.cur.kf { animation-play-state: paused; }
+@keyframes c3d-kfill { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .ln.cur.kf { animation: none; background-position: 0 0; } }
+/* v11.154: Turntable: a few specks of dust on the record that turn with it */
+.tn-rec::after {
+  content: ""; position: absolute; inset: 8%; border-radius: 50%; pointer-events: none; opacity: .55;
+  background:
+    radial-gradient(1.4px 1.4px at 22% 30%, rgba(255, 255, 255, .7) 50%, transparent 52%),
+    radial-gradient(1px 1px at 71% 18%, rgba(255, 255, 255, .6) 50%, transparent 52%),
+    radial-gradient(1.8px 1.2px at 80% 64%, rgba(255, 255, 255, .55) 50%, transparent 52%),
+    radial-gradient(1px 1px at 35% 78%, rgba(255, 255, 255, .6) 50%, transparent 52%),
+    radial-gradient(1.2px 1.2px at 12% 58%, rgba(255, 255, 255, .5) 50%, transparent 52%),
+    radial-gradient(1px 1.6px at 58% 88%, rgba(255, 255, 255, .45) 50%, transparent 52%);
+}
+/* v11.148: upright full screen with the lyrics up (controls hidden): the song and artist where the top bar was */
+.fsti { display: none; }
+:host([phone][fs][view="cassette"]:not([deck])) .fsti {
+  display: flex; flex-direction: column; align-items: center; gap: calc(var(--u, 1) * 2px); position: absolute; z-index: 4;
+  top: calc(8px + var(--c3d-safe-top, 0px)); left: calc(var(--u, 1) * 64px); right: calc(var(--u, 1) * 64px); min-height: 48px; justify-content: center;
+  text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s linear .35s;
+}
+:host([phone][fs][view="cassette"]:not([deck]):not([ctl])) ha-card:has(.fsl.has) .fsti { opacity: 1; visibility: visible; transition: opacity .35s ease .15s, visibility 0s; }
+/* v11.153: Dec 24-26: soft snow drifting over the Now Playing screen (two layers at different speeds; never on the
+   home screen, never with reduced motion; taps go through) */
+.snow { display: none; }
+:host([snow][view="cassette"]:not([home]):not([deck])) .snow {
+  display: block; position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: .55;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 90px 120px, #fff 50%, transparent 51%),
+    radial-gradient(2.5px 2.5px at 160px 60px, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 230px 170px, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 60px 200px, #fff 50%, transparent 51%), radial-gradient(3px 3px at 140px 240px, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 40px 110px, #fff 50%, transparent 51%), radial-gradient(2px 2px at 200px 20px, #fff 50%, transparent 51%);
+  background-size: 260px 260px, 260px 260px, 260px 260px, 260px 260px, 340px 340px, 340px 340px, 340px 340px, 340px 340px;
+  animation: c3d-snow 18s linear infinite;
+  -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent);
+}
+@keyframes c3d-snow {
+  from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+  to { background-position: 30px 260px, 30px 260px, 30px 260px, 30px 260px, -40px 680px, -40px 680px, -40px 680px, -40px 680px; }
+}
+@media (prefers-reduced-motion: reduce) { :host([snow]) .snow { display: none !important; } }
+.fsti b, .fsti span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fsti b { color: #fff; font: 700 calc(var(--u, 1) * 16px)/1.25 var(--t); }
+.fsti span { color: rgba(255, 255, 255, .7); font: 500 calc(var(--u, 1) * 14px)/1.25 var(--t); }
 /* the controls: a column at the bottom (song row, progress, buttons, bottom row), no gradient */
 :host([phone]) .ctl {
   display: flex; flex-direction: column; align-items: stretch; gap: 0; background: none; transform: none;
@@ -11049,7 +12275,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host([phone][fs]) .ext { display: none; }
 :host([phone][fs]) .ctl { padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px) + var(--c3d-bot, 0px)); }
 :host([phone][fs]:not([deck])) .ctl { touch-action: none; translate: 0 var(--phone-fs-drag, 0px); }
-:host([phone][fs]) .np-cover { display: none; }
+/* v11.145: the small cover stays next to the song in upright full screen (the Default theme hides it everywhere) */
 :host([phone][fs]) .np .ti { font-size: 30px; }
 :host([phone][fs]) .np .ar { font-size: 22px; margin-top: 4px; }
 :host([phone][fs]) .np .dev { width: max-content; max-width: 100%; margin-top: 10px; padding: 5px 10px; border-radius: 8px; background: rgba(30, 215, 96, .13); }
@@ -12372,16 +13598,16 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 /* v11.131: every theme but the cassettes (Default, Turntable, CD Player) shows plain square covers like Spotify's
    instead of little cassettes: 46 pt, 4 pt corners in the phone Queue sheet; a song, tile, album or playlist without a
    cover is a plain grey square (the search box's grey, no initials or music note) */
-:host([phone]:is([art-theme], [tn], [cd-player])) .ql .row .art, :host([phone]:is([art-theme], [tn], [cd-player])) .npc .art {
+:host([phone]:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .ql .row .art, :host([phone]:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .npc .art {
   width: calc(var(--u, 1) * 46px); height: calc(var(--u, 1) * 46px); border: 0; border-radius: calc(var(--u, 1) * 4px); background: rgba(68, 63, 72, .62);
 }
-:host([phone]:is([art-theme], [tn], [cd-player])) .qu .npc .art { width: calc(var(--u, 1) * 56px); height: calc(var(--u, 1) * 56px); border-radius: calc(var(--u, 1) * 4px); }
-:host([phone]:is([art-theme], [tn], [cd-player])) .ql .row .art img, :host([phone]:is([art-theme], [tn], [cd-player])) .npc .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
-:host([phone]:is([art-theme], [tn], [cd-player])) .ql .row .art::before, :host([phone]:is([art-theme], [tn], [cd-player])) .ql .row .art::after, :host([phone]:is([art-theme], [tn], [cd-player])) .npc .art::before, :host([phone]:is([art-theme], [tn], [cd-player])) .npc .art::after { content: none; }
-:host(:is([art-theme], [tn], [cd-player])) .ql .row .art, :host(:is([art-theme], [tn], [cd-player])) .qmini .art { background: rgba(68, 63, 72, .62); background-image: none; }
-:host(:is([art-theme], [tn], [cd-player])) .hm-tape-art { background: rgba(68, 63, 72, .62); color: transparent; }
-:host(:is([art-theme], [tn], [cd-player])) .hm-tape-art::before { content: none; }
-:host(:is([art-theme], [tn], [cd-player])) .hmpin-art { background: rgba(68, 63, 72, .62); }
+:host([phone]:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .qu .npc .art { width: calc(var(--u, 1) * 56px); height: calc(var(--u, 1) * 56px); border-radius: calc(var(--u, 1) * 4px); }
+:host([phone]:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .ql .row .art img, :host([phone]:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .npc .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+:host([phone]:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .ql .row .art::before, :host([phone]:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .ql .row .art::after, :host([phone]:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .npc .art::before, :host([phone]:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .npc .art::after { content: none; }
+:host(:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .ql .row .art, :host(:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .qmini .art { background: rgba(68, 63, 72, .62); background-image: none; }
+:host(:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .hm-tape-art { background: rgba(68, 63, 72, .62); color: transparent; }
+:host(:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .hm-tape-art::before { content: none; }
+:host(:is([art-theme], [tn], [cd-player], [jukebox], [amp])) .hmpin-art { background: rgba(68, 63, 72, .62); }
 /* v11.142: theme covers in the phone Queue sheet. Turntable: the cover is a record sleeve with the black record peeking
    out on the right (its label in the cover's colour); in the Now playing card the record is further out and spins while
    music plays. CD Player: the cover sits in a clear jewel case (hinge strip on the left); in the Now playing card a silver
@@ -12432,18 +13658,18 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
    little cassettes; Turntable: sleeves with the record peeking out; CD Player: jewel cases, the playing song's with its
    printed disc out; the playing song's reels / record / disc turn while music plays (ha-card:has(.ctl .pp.on)).
    Default keeps plain square covers. */
-:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row .art {
+:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([jukebox]):not([amp]):not([deck])) .qu .ql .row .art {
   position: relative; width: 66px; height: 42px; border-radius: 5px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .28);
   background: linear-gradient(#e9e1c9, #e9e1c9) 50% 14.706% / 86% 32% no-repeat, linear-gradient(160deg, #3b3b3b, #121212);
 }
-:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row .art img { position: absolute; left: 7%; top: 10%; width: 86%; height: 32%; object-fit: cover; border-radius: 2px; }
-:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row .art::before, :host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row .art::after {
+:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([jukebox]):not([amp]):not([deck])) .qu .ql .row .art img { position: absolute; left: 7%; top: 10%; width: 86%; height: 32%; object-fit: cover; border-radius: 2px; }
+:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([jukebox]):not([amp]):not([deck])) .qu .ql .row .art::before, :host([land]:not([art-theme]):not([tn]):not([cd-player]):not([jukebox]):not([amp]):not([deck])) .qu .ql .row .art::after {
   content: ""; position: absolute; top: 48%; width: 26%; aspect-ratio: 1; border-radius: 50%;
   background: radial-gradient(circle closest-side, #211d1e 0 50%, transparent 52% 71%, #f7f7f7 74% 90%, #211d1e 93%),
     repeating-conic-gradient(from -8deg, #f7f7f7 0deg 16deg, #211d1e 16deg 60deg);
 }
-:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row .art::before { left: 14%; }
-:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row .art::after { right: 14%; }
+:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([jukebox]):not([amp]):not([deck])) .qu .ql .row .art::before { left: 14%; }
+:host([land]:not([art-theme]):not([tn]):not([cd-player]):not([jukebox]):not([amp]):not([deck])) .qu .ql .row .art::after { right: 14%; }
 :host([land][tn]) .qu .ql .row .art, :host([land][cd-player]) .qu .ql .row .art { position: relative; overflow: visible; border: 0; border-radius: 0; background: none; }
 :host([land][tn]) .qu .ql .row .art { width: 64px; height: 48px; }
 :host([land][tn]) .qu .ql .row .art img { position: absolute; inset: auto; left: 0; top: 0; width: 48px; height: 48px; z-index: 2; border-radius: 2px; object-fit: cover; }
@@ -12467,8 +13693,8 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
   box-shadow: 0 1px 3px rgba(0, 0, 0, .45);
 }
 @media (prefers-reduced-motion: no-preference) {
-  :host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row.cur .art::before, :host([land]:not([art-theme]):not([tn]):not([cd-player]):not([deck])) .qu .ql .row.cur .art::after, :host([land]:is([tn], [cd-player])) .qu .ql .row.cur .art::before { animation: c3d-queue-reel 1.8s linear infinite paused; }
-  :host([land]) ha-card:has(.ctl .pp.on) .qu .ql .row.cur .art::before, :host([land]:not([tn]):not([cd-player])) ha-card:has(.ctl .pp.on) .qu .ql .row.cur .art::after { animation-play-state: running; }
+  :host([land]:not([art-theme]):not([tn]):not([cd-player]):not([jukebox]):not([amp]):not([deck])) .qu .ql .row.cur .art::before, :host([land]:not([art-theme]):not([tn]):not([cd-player]):not([jukebox]):not([amp]):not([deck])) .qu .ql .row.cur .art::after, :host([land]:is([tn], [cd-player])) .qu .ql .row.cur .art::before { animation: c3d-queue-reel 1.8s linear infinite paused; }
+  :host([land]) ha-card:has(.ctl .pp.on) .qu .ql .row.cur .art::before, :host([land]:not([tn]):not([cd-player]):not([jukebox]):not([amp])) ha-card:has(.ctl .pp.on) .qu .ql .row.cur .art::after { animation-play-state: running; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -13480,6 +14706,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .tn-plat svg, .tn-rec svg, .tn-arm svg, .tn-arms svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .tn-rec svg { pointer-events: none; }
 :host(:not([phone]):not([land])) .tn-hit { pointer-events: all; cursor: pointer; }
+:host(:is([phone], [land])) .tn-hit { pointer-events: all; touch-action: pan-y; } /* v11.152: swipe the record (_bindTnSwipe) */
 .tn-sheen { left: 8.1818%; top: 8.75%; width: 60%; height: 82.5%; border-radius: 50%; pointer-events: none;
   background: conic-gradient(from 25deg, rgba(255, 255, 255, 0) 0deg, rgba(255, 255, 255, .16) 16deg, rgba(255, 255, 255, 0) 40deg, rgba(255, 255, 255, 0) 180deg, rgba(255, 255, 255, .1) 198deg, rgba(255, 255, 255, 0) 222deg);
   -webkit-mask: radial-gradient(circle closest-side, transparent 39.5%, #000 41.5%, #000 99%, transparent 100%); mask: radial-gradient(circle closest-side, transparent 39.5%, #000 41.5%, #000 99%, transparent 100%); }
@@ -13604,7 +14831,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 /* v11.139: the 3D cassette is drawn on the canvas UNDER the page (.pg), so the page's solid gradient hid it on the
    upright phone. With the cassette theme the first screen of the page is see-through (ha-card's own gradient, the same
    colours, shows behind the cassette) and only the fade to #121212 below it stays. */
-:host([spx]:not([art-theme]):not([cd-player]):not([tn])) .pg {
+:host([spx]:not([art-theme]):not([cd-player]):not([tn]):not([jukebox]):not([amp])) .pg {
   background: linear-gradient(180deg, transparent 0, transparent var(--c3d-pg-h, 100vh),
     #121212 calc(var(--c3d-pg-h, 100vh) + var(--u, 1) * 200px)) transparent;
   background-attachment: local;
@@ -13841,6 +15068,96 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
         </div>
       </section>`;
 
+  // v11.170: the Tube Amp's power meter faces (blue backlit): a watts scale over a dB scale, WATTS and the side; the
+  // needle (.nd) swings while playing.
+  const ampMeterSvg = (side) => `<svg viewBox="0 0 100 54" preserveAspectRatio="none" aria-hidden="true"><g fill="#06233d" font-family="Helvetica, Arial, sans-serif" font-size="4.4" font-weight="700" text-anchor="middle"><path d="M12.7 29.6A58 58 0 0 1 87.3 29.6" fill="none" stroke="#06233d" stroke-width=".7"/><line x1="14.3" y1="28.3" x2="11.8" y2="25.1" stroke="#06233d" stroke-width=".8"/><text x="9.2" y="23.4">.2</text><line x1="16.6" y1="26.6" x2="15.4" y2="25.0" stroke="#06233d" stroke-width=".45"/><line x1="18.9" y1="25.0" x2="17.9" y2="23.3" stroke="#06233d" stroke-width=".45"/><line x1="21.4" y1="23.5" x2="19.4" y2="20.1" stroke="#06233d" stroke-width=".8"/><text x="17.3" y="18.0">.5</text><line x1="23.9" y1="22.2" x2="23.0" y2="20.4" stroke="#06233d" stroke-width=".45"/><line x1="26.5" y1="21.0" x2="25.7" y2="19.2" stroke="#06233d" stroke-width=".45"/><line x1="29.1" y1="19.9" x2="27.7" y2="16.2" stroke="#06233d" stroke-width=".8"/><text x="26.2" y="13.8">1</text><line x1="31.8" y1="18.9" x2="31.2" y2="17.0" stroke="#06233d" stroke-width=".45"/><line x1="34.5" y1="18.1" x2="34.0" y2="16.2" stroke="#06233d" stroke-width=".45"/><line x1="37.3" y1="17.4" x2="36.4" y2="13.5" stroke="#06233d" stroke-width=".8"/><text x="35.5" y="11.0">2</text><line x1="40.1" y1="16.9" x2="39.7" y2="14.9" stroke="#06233d" stroke-width=".45"/><line x1="42.9" y1="16.4" x2="42.6" y2="14.5" stroke="#06233d" stroke-width=".45"/><line x1="45.7" y1="16.2" x2="45.4" y2="12.2" stroke="#06233d" stroke-width=".8"/><text x="45.1" y="9.6">5</text><line x1="48.6" y1="16.0" x2="48.5" y2="14.0" stroke="#06233d" stroke-width=".45"/><line x1="51.4" y1="16.0" x2="51.5" y2="14.0" stroke="#06233d" stroke-width=".45"/><line x1="54.3" y1="16.2" x2="54.6" y2="12.2" stroke="#06233d" stroke-width=".8"/><text x="54.9" y="9.6">10</text><line x1="57.1" y1="16.4" x2="57.4" y2="14.5" stroke="#06233d" stroke-width=".45"/><line x1="59.9" y1="16.9" x2="60.3" y2="14.9" stroke="#06233d" stroke-width=".45"/><line x1="62.7" y1="17.4" x2="63.6" y2="13.5" stroke="#06233d" stroke-width=".8"/><text x="64.5" y="11.0">25</text><line x1="65.5" y1="18.1" x2="66.0" y2="16.2" stroke="#06233d" stroke-width=".45"/><line x1="68.2" y1="18.9" x2="68.8" y2="17.0" stroke="#06233d" stroke-width=".45"/><line x1="70.9" y1="19.9" x2="72.3" y2="16.2" stroke="#06233d" stroke-width=".8"/><text x="73.8" y="13.8">50</text><line x1="73.5" y1="21.0" x2="74.3" y2="19.2" stroke="#06233d" stroke-width=".45"/><line x1="76.1" y1="22.2" x2="77.0" y2="20.4" stroke="#06233d" stroke-width=".45"/><line x1="78.6" y1="23.5" x2="80.6" y2="20.1" stroke="#06233d" stroke-width=".8"/><text x="82.7" y="18.0">100</text><line x1="81.1" y1="25.0" x2="82.1" y2="23.3" stroke="#06233d" stroke-width=".45"/><line x1="83.4" y1="26.6" x2="84.6" y2="25.0" stroke="#06233d" stroke-width=".45"/><line x1="85.7" y1="28.3" x2="88.2" y2="25.1" stroke="#06233d" stroke-width=".8"/><text x="90.8" y="23.4">200</text><path d="M21.2 34.4A49 49 0 0 1 78.8 34.4" fill="none" stroke="#06233d" stroke-width=".5"/><line x1="22.6" y1="33.4" x2="24.0" y2="35.4" stroke="#06233d" stroke-width=".5"/><text x="26.0" y="39.7" font-size="3.6">-40</text><line x1="31.1" y1="28.8" x2="32.1" y2="31.1" stroke="#06233d" stroke-width=".5"/><text x="33.4" y="35.6" font-size="3.6">-30</text><line x1="40.4" y1="26.0" x2="40.9" y2="28.4" stroke="#06233d" stroke-width=".5"/><text x="41.5" y="33.1" font-size="3.6">-20</text><line x1="50.0" y1="25.0" x2="50.0" y2="27.5" stroke="#06233d" stroke-width=".5"/><text x="50.0" y="32.3" font-size="3.6">-10</text><line x1="59.6" y1="26.0" x2="59.1" y2="28.4" stroke="#06233d" stroke-width=".5"/><text x="58.5" y="33.1" font-size="3.6">-5</text><line x1="68.9" y1="28.8" x2="67.9" y2="31.1" stroke="#06233d" stroke-width=".5"/><text x="66.6" y="35.6" font-size="3.6">0</text><line x1="77.4" y1="33.4" x2="76.0" y2="35.4" stroke="#06233d" stroke-width=".5"/><text x="74.0" y="39.7" font-size="3.6">+3</text><text x="50" y="46.5" font-size="4.6" letter-spacing=".8">WATTS</text><text x="50" y="51.5" font-size="3" letter-spacing=".6" font-weight="600">${side}</text><text x="9" y="50" font-size="3.2" font-weight="600">dB</text></g><g class="nd"><line x1="50" y1="74" x2="50" y2="14" stroke="#0a0f14" stroke-width=".9"/></g></svg>`;
+
+  // v11.171: the sideways Tube Amp's meter faces: the same scale on a wider face (centred, needle pivot at 62,74).
+  const amplMeterSvg = (side) => `<svg viewBox="0 0 124 54" preserveAspectRatio="none" aria-hidden="true"><g transform="translate(12 0)"><g fill="#06233d" font-family="Helvetica, Arial, sans-serif" font-size="4.4" font-weight="700" text-anchor="middle"><path d="M12.7 29.6A58 58 0 0 1 87.3 29.6" fill="none" stroke="#06233d" stroke-width=".7"/><line x1="14.3" y1="28.3" x2="11.8" y2="25.1" stroke="#06233d" stroke-width=".8"/><text x="9.2" y="23.4">.2</text><line x1="16.6" y1="26.6" x2="15.4" y2="25.0" stroke="#06233d" stroke-width=".45"/><line x1="18.9" y1="25.0" x2="17.9" y2="23.3" stroke="#06233d" stroke-width=".45"/><line x1="21.4" y1="23.5" x2="19.4" y2="20.1" stroke="#06233d" stroke-width=".8"/><text x="17.3" y="18.0">.5</text><line x1="23.9" y1="22.2" x2="23.0" y2="20.4" stroke="#06233d" stroke-width=".45"/><line x1="26.5" y1="21.0" x2="25.7" y2="19.2" stroke="#06233d" stroke-width=".45"/><line x1="29.1" y1="19.9" x2="27.7" y2="16.2" stroke="#06233d" stroke-width=".8"/><text x="26.2" y="13.8">1</text><line x1="31.8" y1="18.9" x2="31.2" y2="17.0" stroke="#06233d" stroke-width=".45"/><line x1="34.5" y1="18.1" x2="34.0" y2="16.2" stroke="#06233d" stroke-width=".45"/><line x1="37.3" y1="17.4" x2="36.4" y2="13.5" stroke="#06233d" stroke-width=".8"/><text x="35.5" y="11.0">2</text><line x1="40.1" y1="16.9" x2="39.7" y2="14.9" stroke="#06233d" stroke-width=".45"/><line x1="42.9" y1="16.4" x2="42.6" y2="14.5" stroke="#06233d" stroke-width=".45"/><line x1="45.7" y1="16.2" x2="45.4" y2="12.2" stroke="#06233d" stroke-width=".8"/><text x="45.1" y="9.6">5</text><line x1="48.6" y1="16.0" x2="48.5" y2="14.0" stroke="#06233d" stroke-width=".45"/><line x1="51.4" y1="16.0" x2="51.5" y2="14.0" stroke="#06233d" stroke-width=".45"/><line x1="54.3" y1="16.2" x2="54.6" y2="12.2" stroke="#06233d" stroke-width=".8"/><text x="54.9" y="9.6">10</text><line x1="57.1" y1="16.4" x2="57.4" y2="14.5" stroke="#06233d" stroke-width=".45"/><line x1="59.9" y1="16.9" x2="60.3" y2="14.9" stroke="#06233d" stroke-width=".45"/><line x1="62.7" y1="17.4" x2="63.6" y2="13.5" stroke="#06233d" stroke-width=".8"/><text x="64.5" y="11.0">25</text><line x1="65.5" y1="18.1" x2="66.0" y2="16.2" stroke="#06233d" stroke-width=".45"/><line x1="68.2" y1="18.9" x2="68.8" y2="17.0" stroke="#06233d" stroke-width=".45"/><line x1="70.9" y1="19.9" x2="72.3" y2="16.2" stroke="#06233d" stroke-width=".8"/><text x="73.8" y="13.8">50</text><line x1="73.5" y1="21.0" x2="74.3" y2="19.2" stroke="#06233d" stroke-width=".45"/><line x1="76.1" y1="22.2" x2="77.0" y2="20.4" stroke="#06233d" stroke-width=".45"/><line x1="78.6" y1="23.5" x2="80.6" y2="20.1" stroke="#06233d" stroke-width=".8"/><text x="82.7" y="18.0">100</text><line x1="81.1" y1="25.0" x2="82.1" y2="23.3" stroke="#06233d" stroke-width=".45"/><line x1="83.4" y1="26.6" x2="84.6" y2="25.0" stroke="#06233d" stroke-width=".45"/><line x1="85.7" y1="28.3" x2="88.2" y2="25.1" stroke="#06233d" stroke-width=".8"/><text x="90.8" y="23.4">200</text><path d="M21.2 34.4A49 49 0 0 1 78.8 34.4" fill="none" stroke="#06233d" stroke-width=".5"/><line x1="22.6" y1="33.4" x2="24.0" y2="35.4" stroke="#06233d" stroke-width=".5"/><text x="26.0" y="39.7" font-size="3.6">-40</text><line x1="31.1" y1="28.8" x2="32.1" y2="31.1" stroke="#06233d" stroke-width=".5"/><text x="33.4" y="35.6" font-size="3.6">-30</text><line x1="40.4" y1="26.0" x2="40.9" y2="28.4" stroke="#06233d" stroke-width=".5"/><text x="41.5" y="33.1" font-size="3.6">-20</text><line x1="50.0" y1="25.0" x2="50.0" y2="27.5" stroke="#06233d" stroke-width=".5"/><text x="50.0" y="32.3" font-size="3.6">-10</text><line x1="59.6" y1="26.0" x2="59.1" y2="28.4" stroke="#06233d" stroke-width=".5"/><text x="58.5" y="33.1" font-size="3.6">-5</text><line x1="68.9" y1="28.8" x2="67.9" y2="31.1" stroke="#06233d" stroke-width=".5"/><text x="66.6" y="35.6" font-size="3.6">0</text><line x1="77.4" y1="33.4" x2="76.0" y2="35.4" stroke="#06233d" stroke-width=".5"/><text x="74.0" y="39.7" font-size="3.6">+3</text><text x="50" y="46.5" font-size="4.6" letter-spacing=".8">WATTS</text><text x="50" y="51.5" font-size="3" letter-spacing=".6" font-weight="600">${side}</text><text x="9" y="50" font-size="3.2" font-weight="600">dB</text></g><g class="nd"><line x1="50" y1="74" x2="50" y2="14" stroke="#0a0f14" stroke-width=".9"/></g></g></svg>`;
+
+  // v11.171: the sideways Tube Amp: amp-landscape.webp with the upright amp's parts (same classes, moved by .ampl rules).
+  // No Mono or second Speakers button here; the lights sit on the buttons.
+  const AMPL_HTML = `
+      <div class="ampl-wrap"><section class="amp ampl" aria-label="Tube amplifier"><img class="amp-bg" src="${BASE}themes/tube-amp/amp-landscape.webp" alt="" decoding="async">
+        <div class="amp-glow" style="--gi: url('${BASE}themes/tube-amp/amp-landscape.webp'); --gm: url('${BASE}themes/tube-amp/amp-glow-landscape.webp')"></div>
+        <div class="amp-title"><b></b><span></span></div><div class="amp-lyr" aria-hidden="true"></div>
+        <div class="amp-m l">${amplMeterSvg('LEFT')}</div><div class="amp-m r">${amplMeterSvg('RIGHT')}</div>
+        <div class="amp-prog"><span class="t0">-:--</span><i><b></b></i><span class="t1">-:--</span></div>
+        <button class="amp-sel" type="button" aria-label="Queue"></button>
+        <div class="amp-vol" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" style="--knob: url('${BASE}themes/tube-amp/amp-knob-landscape.webp')"><i></i></div>
+        <button class="amp-pow" type="button" aria-label="Play"></button><button class="amp-spk a" type="button" aria-label="Connect to a device"></button>
+        <button class="amp-mute" type="button" aria-label="Mute"></button><button class="amp-tape" type="button" aria-label="Tape monitor"></button>
+        <i class="amp-led pow"></i><i class="amp-led spa"></i><i class="amp-led mute"></i><i class="amp-led tape"></i>
+        <button class="amp-ph" type="button" aria-label="Lyrics"></button>
+        <button class="amp-b sh" type="button" aria-label="Shuffle"></button><button class="amp-b pv" type="button" aria-label="Previous"></button>
+        <button class="amp-b pp" type="button" aria-label="Play"></button>
+        <button class="amp-b nx" type="button" aria-label="Next"></button><button class="amp-b rp" type="button" aria-label="Repeat"></button>
+        <i class="amp-ppled"></i>
+      </section></div>`;
+
+  // v11.170: the Tube Amp (upright phone): amp-portrait.webp (positions in % of it) with the song in green where the brand
+  // was, two power meters, a progress line, the tubes glowing (a blurred copy masked by amp-glow.webp), the selector
+  // (queue), the volume knob (amp-knob.webp, turns the real volume), Power (play / pause), Speakers (Connect), Mono and
+  // Tape Monitor (lights only), Mute, Phones (lyrics) and the five transport buttons.
+  const AMP_HTML = `
+      <section class="amp" aria-label="Tube amplifier"><img class="amp-bg" src="${BASE}themes/tube-amp/amp-portrait.webp" alt="" decoding="async">
+        <div class="amp-glow" style="--gi: url('${BASE}themes/tube-amp/amp-portrait.webp'); --gm: url('${BASE}themes/tube-amp/amp-glow.webp')"></div>
+        <div class="amp-title"><b></b><span></span></div><div class="amp-lyr" aria-hidden="true"></div>
+        <div class="amp-m l">${ampMeterSvg('LEFT')}</div><div class="amp-m r">${ampMeterSvg('RIGHT')}</div>
+        <div class="amp-prog"><span class="t0">-:--</span><i><b></b></i><span class="t1">-:--</span></div>
+        <button class="amp-sel" type="button" aria-label="Queue"></button>
+        <div class="amp-vol" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" style="--knob: url('${BASE}themes/tube-amp/amp-knob.webp')"><i></i></div>
+        <button class="amp-pow" type="button" aria-label="Play"></button>
+        <button class="amp-spk a" type="button" aria-label="Connect to a device"></button><button class="amp-spk b" type="button" aria-label="Connect to a device"></button>
+        <button class="amp-mono" type="button" aria-label="Mono"></button><button class="amp-mute" type="button" aria-label="Mute"></button><button class="amp-tape" type="button" aria-label="Tape monitor"></button>
+        <i class="amp-led pow"></i><i class="amp-led spa"></i><i class="amp-led spb"></i><i class="amp-led mono"></i><i class="amp-led mute"></i><i class="amp-led tape"></i>
+        <button class="amp-ph" type="button" aria-label="Lyrics"></button>
+        <button class="amp-b sh" type="button" aria-label="Shuffle"></button><button class="amp-b pv" type="button" aria-label="Previous"></button>
+        <button class="amp-b pp" type="button" aria-label="Play"></button>
+        <button class="amp-b nx" type="button" aria-label="Next"></button><button class="amp-b rp" type="button" aria-label="Repeat"></button>
+        <i class="amp-ppled"></i>
+        <button class="amp-vfd" type="button" aria-label="Connect to a device"><span class="v1"><b class="vd"><i></i></b><b class="vv"></b></span><span class="v2"></span><span class="vbig"></span></button>
+      </section>`;
+
+  // v11.158: the phone's Jukebox (upright): a picture of a real cabinet (jukebox-portrait.webp, positions in % of it) with
+  // the live parts on top: the spinning record (cover on the label) under a cut-out of the tonearm, NOW PLAYING, the title
+  // card, swaying VU needles, the lit keypad key, the track number, the coin slot (queue), the progress needle and the
+  // five cream buttons, then a row for lyrics, queue, Connect and full screen.
+  // v11.168: the picture jukeboxes' VU meter faces (like the mockups): a -20..+3 scale with a red zone, VU, the side letter
+  // and a capped pivot; the needle (.nd) swings while playing.
+  const jbxVuSvg = (side) => `<svg viewBox="0 0 100 56" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M22.7 27.6A38 38 0 0 1 61.1 17.7" fill="none" stroke="#3a2414" stroke-width=".8"/><path d="M61.5 16.5A39.2 39.2 0 0 1 77.2 25.8" fill="none" stroke="#c4231a" stroke-width="2.6"/><line x1="22.7" y1="27.6" x2="19.1" y2="24.1" stroke="#3a2414" stroke-width="1"/><line x1="31.0" y1="21.1" x2="28.5" y2="16.8" stroke="#3a2414" stroke-width="1"/><line x1="37.0" y1="18.3" x2="35.3" y2="13.6" stroke="#3a2414" stroke-width="1"/><line x1="42.7" y1="16.7" x2="41.8" y2="11.8" stroke="#3a2414" stroke-width="1"/><line x1="48.7" y1="16.0" x2="48.5" y2="11.0" stroke="#3a2414" stroke-width="1"/><line x1="52.7" y1="16.1" x2="52.9" y2="13.1" stroke="#3a2414" stroke-width="0.7"/><line x1="56.6" y1="16.6" x2="57.1" y2="13.6" stroke="#3a2414" stroke-width="0.7"/><line x1="61.1" y1="17.7" x2="62.6" y2="12.9" stroke="#3a2414" stroke-width="1"/><line x1="66.1" y1="19.6" x2="67.3" y2="16.8" stroke="#b3261e" stroke-width="0.7"/><line x1="70.7" y1="22.1" x2="72.3" y2="19.6" stroke="#b3261e" stroke-width="0.7"/><line x1="76.4" y1="26.7" x2="79.9" y2="23.1" stroke="#b3261e" stroke-width="1"/><line x1="26.6" y1="24.1" x2="25.4" y2="22.5" stroke="#3a2414" stroke-width=".5"/><line x1="28.8" y1="22.5" x2="27.6" y2="20.8" stroke="#3a2414" stroke-width=".5"/><line x1="33.9" y1="19.6" x2="33.1" y2="17.7" stroke="#3a2414" stroke-width=".5"/><line x1="40.2" y1="17.3" x2="39.6" y2="15.4" stroke="#3a2414" stroke-width=".5"/><line x1="45.4" y1="16.3" x2="45.1" y2="14.3" stroke="#3a2414" stroke-width=".5"/><g font-family="Georgia, serif" font-size="6" font-weight="700" text-anchor="middle"><text x="15.5" y="22.7" fill="#3a2414">20</text><text x="26.0" y="14.4" fill="#3a2414">10</text><text x="33.6" y="10.9" fill="#3a2414">7</text><text x="40.8" y="8.9" fill="#3a2414">5</text><text x="48.3" y="8.0" fill="#3a2414">3</text><text x="64.0" y="10.1" fill="#3a2414">0</text><text x="83.3" y="21.5" fill="#b3261e">3</text></g><text x="7" y="12" font-family="Georgia, serif" font-size="5" font-weight="700" fill="#3a2414">−</text><text x="93" y="12" font-family="Georgia, serif" font-size="5" font-weight="700" fill="#b3261e" text-anchor="end">+</text><text x="50" y="40" font-family="Georgia, serif" font-size="8" font-weight="700" fill="#3a2414" text-anchor="middle" letter-spacing="1">VU</text><text x="88" y="50" font-family="Georgia, serif" font-size="6" font-weight="700" fill="#3a2414" text-anchor="middle">${side}</text><g class="nd"><line x1="50" y1="54" x2="50" y2="13" stroke="#1d0f06" stroke-width="1"/><line x1="50" y1="13" x2="50" y2="20" stroke="#b3261e" stroke-width="1.1"/></g><path d="M41 56a9 7 0 0 1 18 0z" fill="url(#vucap)"/><defs><linearGradient id="vucap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a8a86"/><stop offset=".5" stop-color="#3a3a38"/><stop offset="1" stop-color="#1a1a19"/></linearGradient></defs></svg>`;
+
+  const JBX_HTML = `
+      <section class="jbx" aria-label="Jukebox"><img class="jbx-bg" src="${BASE}themes/jukebox/jukebox-portrait.webp" alt="" decoding="async"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="jbxp-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter><filter id="jbxp-blur2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2"/></filter></svg><div class="jbx-glow" style="--gi: url('${BASE}themes/jukebox/jukebox-portrait.webp'); --gm: url('${BASE}themes/jukebox/jukebox-glow-portrait.webp')"></div><i class="jbx-bulb b1"></i>
+        <div class="jbx-rec"><div class="jbx-disc"></div></div><div class="jbx-arm"><img src="${BASE}themes/jukebox/jukebox-arm.webp" alt="" decoding="async"></div>
+        <div class="jbx-ban">NOW PLAYING</div><div class="jbx-card"><b></b><span></span><small></small></div>
+        <div class="jbx-vu l">${jbxVuSvg('L')}</div><div class="jbx-vu r">${jbxVuSvg('R')}</div>
+        <div class="jbx-keys" aria-hidden="true"><i>A</i><i>B</i><i>C</i><i>D</i><i>E</i><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></div>
+        <div class="jbx-num" aria-hidden="true">--</div><button class="jbx-coin" type="button" aria-label="Connect to a device"></button><button class="jbx-kq" type="button" aria-label="Queue"></button>
+        <div class="jbx-scale"><span class="t0">-:--</span><i></i><span class="t1">-:--</span></div>
+        <button class="jbx-b sh" type="button" aria-label="Shuffle"><svg class="prs" viewBox="0 0 146 94" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="jbxp-sh"><polygon points="1.0,37.0 0.0,55.0 5.0,70.0 9.0,76.0 19.0,83.0 24.0,85.0 28.0,85.0 33.0,88.0 35.0,87.0 37.0,89.0 42.0,89.0 49.0,92.0 92.0,92.0 93.0,93.0 101.0,92.0 102.0,93.0 105.0,91.0 109.0,91.0 116.0,88.0 132.0,75.0 139.0,66.0 143.0,57.0 143.0,49.0 145.0,42.0 144.0,41.0 145.0,37.0 143.0,35.0 143.0,31.0 137.0,20.0 131.0,14.0 116.0,3.0 100.0,0.0 41.0,0.0 32.0,2.0 23.0,7.0 14.0,14.0 8.0,21.0 8.0,23.0 6.0,25.0"/></clipPath></defs><g clip-path="url(#jbxp-sh)"><polygon points="1.0,37.0 0.0,55.0 5.0,70.0 9.0,76.0 19.0,83.0 24.0,85.0 28.0,85.0 33.0,88.0 35.0,87.0 37.0,89.0 42.0,89.0 49.0,92.0 92.0,92.0 93.0,93.0 101.0,92.0 102.0,93.0 105.0,91.0 109.0,91.0 116.0,88.0 132.0,75.0 139.0,66.0 143.0,57.0 143.0,49.0 145.0,42.0 144.0,41.0 145.0,37.0 143.0,35.0 143.0,31.0 137.0,20.0 131.0,14.0 116.0,3.0 100.0,0.0 41.0,0.0 32.0,2.0 23.0,7.0 14.0,14.0 8.0,21.0 8.0,23.0 6.0,25.0" fill="rgba(60,30,8,.2)"/><polygon points="1.0,37.0 0.0,55.0 5.0,70.0 9.0,76.0 19.0,83.0 24.0,85.0 28.0,85.0 33.0,88.0 35.0,87.0 37.0,89.0 42.0,89.0 49.0,92.0 92.0,92.0 93.0,93.0 101.0,92.0 102.0,93.0 105.0,91.0 109.0,91.0 116.0,88.0 132.0,75.0 139.0,66.0 143.0,57.0 143.0,49.0 145.0,42.0 144.0,41.0 145.0,37.0 143.0,35.0 143.0,31.0 137.0,20.0 131.0,14.0 116.0,3.0 100.0,0.0 41.0,0.0 32.0,2.0 23.0,7.0 14.0,14.0 8.0,21.0 8.0,23.0 6.0,25.0" fill="none" stroke="rgba(30,14,2,.7)" stroke-width="16" filter="url(#jbxp-blur)" transform="translate(0 6)"/><polygon points="1.0,37.0 0.0,55.0 5.0,70.0 9.0,76.0 19.0,83.0 24.0,85.0 28.0,85.0 33.0,88.0 35.0,87.0 37.0,89.0 42.0,89.0 49.0,92.0 92.0,92.0 93.0,93.0 101.0,92.0 102.0,93.0 105.0,91.0 109.0,91.0 116.0,88.0 132.0,75.0 139.0,66.0 143.0,57.0 143.0,49.0 145.0,42.0 144.0,41.0 145.0,37.0 143.0,35.0 143.0,31.0 137.0,20.0 131.0,14.0 116.0,3.0 100.0,0.0 41.0,0.0 32.0,2.0 23.0,7.0 14.0,14.0 8.0,21.0 8.0,23.0 6.0,25.0" fill="none" stroke="rgba(255,240,210,.3)" stroke-width="5" filter="url(#jbxp-blur2)" transform="translate(0 -3)"/></g></svg></button><button class="jbx-b pv" type="button" aria-label="Previous"><svg class="prs" viewBox="0 0 162 95" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="jbxp-pv"><polygon points="3.0,30.0 0.0,41.0 0.0,55.0 2.0,57.0 1.0,59.0 4.0,63.0 4.0,65.0 18.0,82.0 29.0,89.0 48.0,93.0 50.0,92.0 52.0,93.0 58.0,93.0 59.0,92.0 78.0,92.0 80.0,93.0 81.0,92.0 82.0,93.0 109.0,93.0 110.0,94.0 114.0,93.0 116.0,94.0 122.0,94.0 123.0,93.0 132.0,94.0 136.0,92.0 142.0,92.0 146.0,90.0 159.0,91.0 161.0,89.0 157.0,74.0 156.0,61.0 155.0,60.0 156.0,25.0 157.0,20.0 159.0,17.0 159.0,11.0 161.0,4.0 158.0,1.0 156.0,2.0 152.0,0.0 41.0,0.0 27.0,4.0 18.0,10.0 11.0,17.0"/></clipPath></defs><g clip-path="url(#jbxp-pv)"><polygon points="3.0,30.0 0.0,41.0 0.0,55.0 2.0,57.0 1.0,59.0 4.0,63.0 4.0,65.0 18.0,82.0 29.0,89.0 48.0,93.0 50.0,92.0 52.0,93.0 58.0,93.0 59.0,92.0 78.0,92.0 80.0,93.0 81.0,92.0 82.0,93.0 109.0,93.0 110.0,94.0 114.0,93.0 116.0,94.0 122.0,94.0 123.0,93.0 132.0,94.0 136.0,92.0 142.0,92.0 146.0,90.0 159.0,91.0 161.0,89.0 157.0,74.0 156.0,61.0 155.0,60.0 156.0,25.0 157.0,20.0 159.0,17.0 159.0,11.0 161.0,4.0 158.0,1.0 156.0,2.0 152.0,0.0 41.0,0.0 27.0,4.0 18.0,10.0 11.0,17.0" fill="rgba(60,30,8,.2)"/><polygon points="3.0,30.0 0.0,41.0 0.0,55.0 2.0,57.0 1.0,59.0 4.0,63.0 4.0,65.0 18.0,82.0 29.0,89.0 48.0,93.0 50.0,92.0 52.0,93.0 58.0,93.0 59.0,92.0 78.0,92.0 80.0,93.0 81.0,92.0 82.0,93.0 109.0,93.0 110.0,94.0 114.0,93.0 116.0,94.0 122.0,94.0 123.0,93.0 132.0,94.0 136.0,92.0 142.0,92.0 146.0,90.0 159.0,91.0 161.0,89.0 157.0,74.0 156.0,61.0 155.0,60.0 156.0,25.0 157.0,20.0 159.0,17.0 159.0,11.0 161.0,4.0 158.0,1.0 156.0,2.0 152.0,0.0 41.0,0.0 27.0,4.0 18.0,10.0 11.0,17.0" fill="none" stroke="rgba(30,14,2,.7)" stroke-width="16" filter="url(#jbxp-blur)" transform="translate(0 6)"/><polygon points="3.0,30.0 0.0,41.0 0.0,55.0 2.0,57.0 1.0,59.0 4.0,63.0 4.0,65.0 18.0,82.0 29.0,89.0 48.0,93.0 50.0,92.0 52.0,93.0 58.0,93.0 59.0,92.0 78.0,92.0 80.0,93.0 81.0,92.0 82.0,93.0 109.0,93.0 110.0,94.0 114.0,93.0 116.0,94.0 122.0,94.0 123.0,93.0 132.0,94.0 136.0,92.0 142.0,92.0 146.0,90.0 159.0,91.0 161.0,89.0 157.0,74.0 156.0,61.0 155.0,60.0 156.0,25.0 157.0,20.0 159.0,17.0 159.0,11.0 161.0,4.0 158.0,1.0 156.0,2.0 152.0,0.0 41.0,0.0 27.0,4.0 18.0,10.0 11.0,17.0" fill="none" stroke="rgba(255,240,210,.3)" stroke-width="5" filter="url(#jbxp-blur2)" transform="translate(0 -3)"/></g></svg></button>
+        <button class="jbx-b pp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+        <button class="jbx-b nx" type="button" aria-label="Next"><svg class="prs" viewBox="0 0 160 95" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="jbxp-nx"><polygon points="0.0,7.0 2.0,16.0 2.0,24.0 3.0,25.0 3.0,65.0 2.0,66.0 3.0,68.0 2.0,69.0 2.0,80.0 0.0,89.0 2.0,91.0 6.0,88.0 10.0,92.0 11.0,91.0 31.0,91.0 32.0,92.0 53.0,93.0 54.0,94.0 122.0,92.0 129.0,90.0 141.0,83.0 150.0,74.0 157.0,63.0 159.0,53.0 159.0,44.0 157.0,39.0 158.0,35.0 148.0,18.0 138.0,8.0 136.0,7.0 134.0,8.0 127.0,3.0 125.0,4.0 123.0,2.0 119.0,1.0 89.0,1.0 88.0,0.0 5.0,1.0"/></clipPath></defs><g clip-path="url(#jbxp-nx)"><polygon points="0.0,7.0 2.0,16.0 2.0,24.0 3.0,25.0 3.0,65.0 2.0,66.0 3.0,68.0 2.0,69.0 2.0,80.0 0.0,89.0 2.0,91.0 6.0,88.0 10.0,92.0 11.0,91.0 31.0,91.0 32.0,92.0 53.0,93.0 54.0,94.0 122.0,92.0 129.0,90.0 141.0,83.0 150.0,74.0 157.0,63.0 159.0,53.0 159.0,44.0 157.0,39.0 158.0,35.0 148.0,18.0 138.0,8.0 136.0,7.0 134.0,8.0 127.0,3.0 125.0,4.0 123.0,2.0 119.0,1.0 89.0,1.0 88.0,0.0 5.0,1.0" fill="rgba(60,30,8,.2)"/><polygon points="0.0,7.0 2.0,16.0 2.0,24.0 3.0,25.0 3.0,65.0 2.0,66.0 3.0,68.0 2.0,69.0 2.0,80.0 0.0,89.0 2.0,91.0 6.0,88.0 10.0,92.0 11.0,91.0 31.0,91.0 32.0,92.0 53.0,93.0 54.0,94.0 122.0,92.0 129.0,90.0 141.0,83.0 150.0,74.0 157.0,63.0 159.0,53.0 159.0,44.0 157.0,39.0 158.0,35.0 148.0,18.0 138.0,8.0 136.0,7.0 134.0,8.0 127.0,3.0 125.0,4.0 123.0,2.0 119.0,1.0 89.0,1.0 88.0,0.0 5.0,1.0" fill="none" stroke="rgba(30,14,2,.7)" stroke-width="16" filter="url(#jbxp-blur)" transform="translate(0 6)"/><polygon points="0.0,7.0 2.0,16.0 2.0,24.0 3.0,25.0 3.0,65.0 2.0,66.0 3.0,68.0 2.0,69.0 2.0,80.0 0.0,89.0 2.0,91.0 6.0,88.0 10.0,92.0 11.0,91.0 31.0,91.0 32.0,92.0 53.0,93.0 54.0,94.0 122.0,92.0 129.0,90.0 141.0,83.0 150.0,74.0 157.0,63.0 159.0,53.0 159.0,44.0 157.0,39.0 158.0,35.0 148.0,18.0 138.0,8.0 136.0,7.0 134.0,8.0 127.0,3.0 125.0,4.0 123.0,2.0 119.0,1.0 89.0,1.0 88.0,0.0 5.0,1.0" fill="none" stroke="rgba(255,240,210,.3)" stroke-width="5" filter="url(#jbxp-blur2)" transform="translate(0 -3)"/></g></svg></button><button class="jbx-b rp" type="button" aria-label="Repeat"><svg class="prs" viewBox="0 0 148 93" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="jbxp-rp"><polygon points="1.0,37.0 1.0,42.0 0.0,43.0 1.0,56.0 4.0,62.0 4.0,65.0 10.0,74.0 18.0,82.0 25.0,85.0 28.0,88.0 33.0,88.0 36.0,90.0 45.0,92.0 102.0,92.0 103.0,91.0 108.0,91.0 112.0,88.0 117.0,87.0 133.0,72.0 136.0,73.0 138.0,71.0 137.0,70.0 140.0,66.0 140.0,62.0 147.0,51.0 146.0,47.0 147.0,42.0 146.0,37.0 144.0,35.0 145.0,32.0 140.0,26.0 141.0,23.0 134.0,14.0 123.0,6.0 122.0,7.0 118.0,3.0 102.0,1.0 101.0,0.0 42.0,0.0 29.0,3.0 24.0,7.0 17.0,10.0 11.0,16.0 6.0,23.0 3.0,34.0"/></clipPath></defs><g clip-path="url(#jbxp-rp)"><polygon points="1.0,37.0 1.0,42.0 0.0,43.0 1.0,56.0 4.0,62.0 4.0,65.0 10.0,74.0 18.0,82.0 25.0,85.0 28.0,88.0 33.0,88.0 36.0,90.0 45.0,92.0 102.0,92.0 103.0,91.0 108.0,91.0 112.0,88.0 117.0,87.0 133.0,72.0 136.0,73.0 138.0,71.0 137.0,70.0 140.0,66.0 140.0,62.0 147.0,51.0 146.0,47.0 147.0,42.0 146.0,37.0 144.0,35.0 145.0,32.0 140.0,26.0 141.0,23.0 134.0,14.0 123.0,6.0 122.0,7.0 118.0,3.0 102.0,1.0 101.0,0.0 42.0,0.0 29.0,3.0 24.0,7.0 17.0,10.0 11.0,16.0 6.0,23.0 3.0,34.0" fill="rgba(60,30,8,.2)"/><polygon points="1.0,37.0 1.0,42.0 0.0,43.0 1.0,56.0 4.0,62.0 4.0,65.0 10.0,74.0 18.0,82.0 25.0,85.0 28.0,88.0 33.0,88.0 36.0,90.0 45.0,92.0 102.0,92.0 103.0,91.0 108.0,91.0 112.0,88.0 117.0,87.0 133.0,72.0 136.0,73.0 138.0,71.0 137.0,70.0 140.0,66.0 140.0,62.0 147.0,51.0 146.0,47.0 147.0,42.0 146.0,37.0 144.0,35.0 145.0,32.0 140.0,26.0 141.0,23.0 134.0,14.0 123.0,6.0 122.0,7.0 118.0,3.0 102.0,1.0 101.0,0.0 42.0,0.0 29.0,3.0 24.0,7.0 17.0,10.0 11.0,16.0 6.0,23.0 3.0,34.0" fill="none" stroke="rgba(30,14,2,.7)" stroke-width="16" filter="url(#jbxp-blur)" transform="translate(0 6)"/><polygon points="1.0,37.0 1.0,42.0 0.0,43.0 1.0,56.0 4.0,62.0 4.0,65.0 10.0,74.0 18.0,82.0 25.0,85.0 28.0,88.0 33.0,88.0 36.0,90.0 45.0,92.0 102.0,92.0 103.0,91.0 108.0,91.0 112.0,88.0 117.0,87.0 133.0,72.0 136.0,73.0 138.0,71.0 137.0,70.0 140.0,66.0 140.0,62.0 147.0,51.0 146.0,47.0 147.0,42.0 146.0,37.0 144.0,35.0 145.0,32.0 140.0,26.0 141.0,23.0 134.0,14.0 123.0,6.0 122.0,7.0 118.0,3.0 102.0,1.0 101.0,0.0 42.0,0.0 29.0,3.0 24.0,7.0 17.0,10.0 11.0,16.0 6.0,23.0 3.0,34.0" fill="none" stroke="rgba(255,240,210,.3)" stroke-width="5" filter="url(#jbxp-blur2)" transform="translate(0 -3)"/></g></svg></button>
+      </section>`;
+
+  // v11.162: the sideways phone's Jukebox: jukebox-landscape.webp with the upright one's live parts (record under a tonearm
+  // cut-out, the song on the top banner, VU meters, the track code on the display and its two lit keys, the progress strip,
+  // the five buttons) plus the selection wall (the song and the next seven), the cover in the side card, and lyrics / queue
+  // left and Connect / full screen right of the buttons. Shares _bindJbx / _paintJbx with the upright one.
+  const JBL_HTML = `
+      <div class="jbl-wrap"><section class="jbx jbl" aria-label="Jukebox"><img class="jbx-bg" src="${BASE}themes/jukebox/jukebox-landscape.webp" alt="" decoding="async"><div class="jbx-glow" style="--gi: url('${BASE}themes/jukebox/jukebox-landscape.webp'); --gm: url('${BASE}themes/jukebox/jukebox-glow-landscape.webp')"></div><i class="jbx-bulb b1"></i><i class="jbx-bulb b2"></i><i class="jbx-bulb b3"></i><i class="jbx-bulb b4"></i>
+        <div class="jbx-rec"><div class="jbx-disc"></div></div><div class="jbx-arm"><img src="${BASE}themes/jukebox/jukebox-land-arm.webp" alt="" decoding="async"></div>
+        <div class="jbx-card"><b></b><span></span><small></small></div>
+        <div class="jbx-vu l">${jbxVuSvg('L')}</div><div class="jbx-vu r">${jbxVuSvg('R')}</div>
+        <div class="jbx-keys" aria-hidden="true">${[...'ABCDEFG1234567890'].map((k) => `<i>${k}</i>`).join('')}</div>
+        <div class="jbl-sel" aria-hidden="true">${'<i><em></em><b></b><span></span></i>'.repeat(8)}</div><div class="jbl-cover"></div>
+        <div class="jbx-num" aria-hidden="true">--</div><button class="jbx-coin" type="button" aria-label="Connect to a device"></button><button class="jbx-kq" type="button" aria-label="Queue"></button>
+        <div class="jbx-scale"><span class="t0">-:--</span><i></i><span class="t1">-:--</span></div>
+        <button class="jbx-b sh" type="button" aria-label="Shuffle"></button><button class="jbx-b pv" type="button" aria-label="Previous"></button>
+        <button class="jbx-b pp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+        <button class="jbx-b nx" type="button" aria-label="Next"></button><button class="jbx-b rp" type="button" aria-label="Repeat"></button>
+      </section></div>`;
+
   const CD_HTML = `
       <section class="cd-player cover-on" aria-label="CD Player" inert>
         <div class="cd-box">
@@ -13919,10 +15236,14 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
       <canvas id="tape" tabindex="0" role="img"></canvas>
       ${TN_HTML}
       ${CD_HTML}
+      ${JBX_HTML}
+      ${JBL_HTML}
+      ${AMP_HTML}
+      ${AMPL_HTML}
       <section class="art-player" aria-label="Cover art"><div class="art-title" aria-hidden="true"></div><div class="art-box empty off" role="button" tabindex="-1" aria-label="Cover art" aria-haspopup="dialog"><img alt="" draggable="false" hidden></div></section>
       <dialog class="art-view" aria-label="Cover art" tabindex="-1"><button class="art-x" type="button" aria-label="Close">${svgIcon('xThin')}</button><img class="art-big" alt="" draggable="false"></dialog>
       <header class="top"><div class="tmini" aria-hidden="true" inert><button class="tm-open" type="button" aria-label="Back to the player"><span class="tm-l1"><b class="tm-ti"></b><span class="tm-ar"></span></span><span class="tm-l2">${svgIcon('speakerBox')}<span class="tm-src"></span></span></button><button class="tm-lk" type="button" aria-label="Save to your favourites" hidden></button><button class="tm-pp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button><i class="tm-bar"></i></div><button class="tdn" type="button" aria-label="Back">${svgIcon('chevDown')}</button><div class="tt"><span class="t1"></span><span class="t2"></span></div><button class="more" type="button" aria-label="More" aria-haspopup="menu">${svgIcon('more')}</button></header>
-      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="home" hidden>Home</button><button type="button" role="menuitem" data-act="fs">Full screen</button><div class="mh" role="presentation">Theme</div><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="default">Default</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="cassette">Cassette</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="tape_recorder">Tape Recorder</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="turntable">Turntable</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="cd_player">CD Player</button><button type="button" role="menuitem" data-act="themereset" hidden>Use card theme</button></div>
+      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="home" hidden>Home</button><button type="button" role="menuitem" data-act="fs">Full screen</button><button type="button" role="menuitemcheckbox" aria-checked="false" data-act="ambient" hidden>Ambient lights</button><div class="mh" role="presentation">Theme</div><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="default">Default</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="cassette">Cassette</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="tape_recorder">Tape Recorder</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="turntable">Turntable</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="cd_player">CD Player</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="jukebox">Jukebox</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="tube_amp">Tube Amp</button><button type="button" role="menuitem" data-act="themereset" hidden>Use card theme</button></div>
       <button class="dmore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false">${svgIcon('more')}</button>
       <button class="fsx" type="button" aria-label="Exit full screen">${svgIcon('chevDown')}</button>
       <div class="ctl" role="toolbar" aria-label="Playback controls">
@@ -14030,6 +15351,9 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
           <div class="mbar"><i></i></div></div>
       </aside>
       <div class="lyr" aria-hidden="true"></div>
+      <div class="fsl" aria-hidden="true"><div class="fsll"></div></div>
+      <div class="fsti" aria-hidden="true"><b></b><span></span></div>
+      <div class="snow" aria-hidden="true"></div>
       <section class="lyf" aria-label="Lyrics, full screen" aria-hidden="true" inert>
         <header class="lfh"><button class="lfdn" type="button" aria-label="Close lyrics">${svgIcon('chevDown')}</button><div class="lft"><b></b><span></span></div><span></span></header>
         <div class="lfsc"><div class="lfl"></div></div>

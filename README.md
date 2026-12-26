@@ -50,7 +50,7 @@ Around it sit Spotify-style controls: a progress bar, shuffle and repeat, volume
 
 ### Manual
 
-1. Download the latest release and copy everything in `dist/` (with the `fonts` folder) to `/config/www/cassette-3d-card/`.
+1. Download the latest release and copy everything in `dist/` (with the `fonts` and `themes` folders) to `/config/www/cassette-3d-card/`.
 2. In **Settings → Dashboards → ⋮ → Resources**, add `/local/cassette-3d-card/cassette-3d-card.js?v=1` as a **JavaScript module**.
 3. Reload your browser. After an update, raise the `?v=` number so browsers pick up the new file.
 
