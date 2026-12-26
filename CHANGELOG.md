@@ -2,10 +2,11 @@
 
 ## Unreleased
 
+- Tube Amp on computers: the wide amp fills the card, with the same working parts as on a sideways phone.
 - Tube Amp: tap the song title for one-line lyrics in the same green, each line fading in as the last fades out (upright and sideways; remembered). Songs without synced lyrics show a short note, then the title.
 - Tube Amp (upright): a dot-matrix display under the knobs shows the speaker, the volume (MUTE when muted) and where the music comes from with its file type (e.g. QOBUZ · FLAC); it shows a big VOLUME readout while you turn the knob, and a tap opens Connect.
 - Theme pictures now live in a `themes` folder (`themes/jukebox/`, `themes/tube-amp/`). When updating, copy the new `themes` folder too.
-- New Tube Amp theme (theme: tube_amp, upright phones). A tube amplifier with the song in glowing green, blue power meters whose needles swing with the music, glowing tubes, a progress line, and a volume knob you drag to change the speaker's volume. Mute mutes, Power plays / pauses, Speakers opens Connect, the selector knob opens the queue and Phones opens the lyrics. Works upright and sideways (a wide amp with the meters either side of the song).
+- New Tube Amp theme (theme: tube_amp, upright phones). A tube amplifier with the song in glowing green, blue power meters whose needles swing with the music, glowing tubes, a progress line, and a volume knob you drag to change the speaker's volume. Mute mutes, Power plays / pauses, Speakers opens Connect, the selector knob opens the queue and Phones opens the lyrics. Works upright and sideways (a wide amp with the meters either side of the song), and on computers.
 - New Jukebox theme (theme: jukebox). On an upright phone it is a full jukebox cabinet with a spinning record, title card, swaying VU needles, lit keypad, progress needle and working buttons. Sideways on a phone it is a wide cabinet with the song on the top banner, a selection wall showing the song and the next seven in the queue, the cover in the side card, and the same working parts. Jukebox is for phones only; on a computer it isn't offered and the card uses Default instead.
 - Home screen: "Your week in music" shows the time listened in the last 7 days and your top artists and songs, from Home Assistant's history of the Music Assistant players (listening_stats: false hides it).
 - Ambient lights: set ambient_lights to some lights and turn on ⋯ → Ambient lights; they take the cover's colour with each song and go back to how they were when you turn it off.

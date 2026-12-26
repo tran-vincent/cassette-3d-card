@@ -876,7 +876,20 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
- *   (v11.179) ................. Tube Amp (both): tap the title for one-line synced lyrics (.amp-lyr, host .amp.lyr), cross-faded
+ *   (v11.187) ................. Tube Amp: all buttons look pushed in while pressed (:active / .down from pointer events);
+ *                               upright button boxes re-fitted to their drawn faces.
+ *   (v11.186) ................. Tube Amp: the card's lyric line (.lyr) is hidden, so on computers (and full screen) only the
+ *                               amp's own one-line lyrics show.
+ *   (v11.185) ................. Tube Amp title / lyrics colour #10C23B, sampled from the McIntosh logo green.
+ *   (v11.184) ................. Tube Amp sideways / computer: amp-wide2.webp, the same picture with a glass reflection on the
+ *                               black front panel (lighter sides, a diagonal sheen, a top-edge highlight), like the first one.
+ *   (v11.183) ................. Tube Amp on computers: the wide amp (.ampl) fills the card (shown for every non-phone layout; ⋯
+ *                               stays visible); offered in the computer's Theme menu. Title / lyrics colour now #07C530.
+ *   (v11.182) ................. Tube Amp colours: title and lyrics #10BA3B, then #07C530 (--gt), artist line unchanged (--g), display #31939C (--vfd).
+ *   (v11.181) ................. Tube Amp sideways: new picture (themes/tube-amp/amp-wide.webp 1774x887, amp-glow-wide.webp, amp-knob-wide.webp); all
+ *                               .ampl positions re-measured; _placeAmpl uses its ratio.
+ *   (v11.180) ................. Tube Amp lyrics: the mode class is amp-lyron (lyr clashed with the card's lyric bar and squashed the amp).
+ *   (v11.179) ................. Tube Amp (both): tap the title for one-line synced lyrics (.amp-lyr, .amp.amp-lyron), cross-faded
  *                               per line; remembered (localStorage c3d-amp-lyrics); no synced lyrics: a note, then the title
  *                               for that song. _ampLyrActive, _paintAmpLyrMode, _toggleAmpLyr, _tickAmpLyr (from _lyricTick),
  *                               _ampLyrShow, _ampLyrMiss.
@@ -4660,7 +4673,7 @@
     // v11.173: a picture theme (Jukebox, Tube Amp) shows its own times, so the progress clock must run even with the
     // card's controls hidden (they froze before).
     _pictureProg() {
-      return (this.hasAttribute('jukebox') || this.hasAttribute('amp')) && (this.hasAttribute('phone') || this.hasAttribute('land')) && !this.hasAttribute('home');
+      return ((this.hasAttribute('jukebox') && (this.hasAttribute('phone') || this.hasAttribute('land'))) || this.hasAttribute('amp')) && !this.hasAttribute('home'); // v11.183: the amp on computers too
     }
 
     // v11.173: paints just the picture theme's times (the clock's tick while the controls are hidden).
@@ -5094,7 +5107,7 @@
       const amp = theme === 'tube_amp'; // v11.170: the Tube Amp theme (phones only, see _themeName)
       this.toggleAttribute('amp', amp);
       if (amp && phone) this._placeAmp(w, h);
-      if (amp && land) this._placeAmpl(w, h, f); // v11.171: sideways
+      if (amp && !phone) this._placeAmpl(w, h, f); // v11.171: sideways; v11.183: computers too (the wide amp)
       const art = theme === 'default'; // v11.33: the Default theme: a big cover in the cassette's frame
       const artChanged = this.hasAttribute('art-theme') !== art;
       this.toggleAttribute('art-theme', art);
@@ -5864,7 +5877,7 @@
       if (th === 'tape_recorder' && !small) th = 'cassette';
       E.menu.querySelectorAll('[data-act="theme"]').forEach((b) => {
         b.setAttribute('aria-checked', String(b.dataset.v === th));
-        b.hidden = ((b.dataset.v === 'tape_recorder' || b.dataset.v === 'jukebox') && !small) || (b.dataset.v === 'tube_amp' && !small); // v11.169 / v11.171
+        b.hidden = ((b.dataset.v === 'tape_recorder' || b.dataset.v === 'jukebox') && !small); // v11.169 (v11.183: Tube Amp on computers too)
       });
       for (const [value, title, finish, next] of [
         ['turntable', 'Turntable', this._tnFinish(), this._nextTnFinish()],
@@ -10007,8 +10020,7 @@
 
     // The amp's live parts (_syncPlayer): playing (tubes glow, needles swing, play light), the song where the brand was,
     // the shuffle / repeat, power and speakers lights, and the volume knob.
-    _paintAmp(src) {
-      if (!this.hasAttribute('phone') && !this.hasAttribute('land')) return;
+    _paintAmp(src) { // v11.183: computers too (the wide amp)
       this._els.card.querySelectorAll('.amp').forEach((x) => this._paintAmpOne(x, src)); // v11.171: upright and sideways
     }
 
@@ -10028,7 +10040,7 @@
       x.querySelector('.amp-led.spa').classList.toggle('on', !!src);
       this._paintAmpVol(this._volInfo(src), undefined, x);
       if (!x.classList.contains('ampl')) this._paintAmpVfd(src); // v11.178: the display
-      x.classList.toggle('lyr', this._ampLyrActive()); // v11.179: lyrics or title
+      x.classList.toggle('amp-lyron', this._ampLyrActive()); // v11.179: lyrics or title (v11.180: not 'lyr', the card's lyric bar class)
       this._progOn(); // v11.173: keep the times ticking
     }
 
@@ -10038,11 +10050,11 @@
       return !!this._ampLyr && this._ampLyrMissKey !== this._lyrKey;
     }
 
-    // v11.179: shows the lyrics or the title on every amp (host class lyr on each .amp); clears the lines when off.
+    // v11.179: shows the lyrics or the title on every amp (class amp-lyron on each .amp); clears the lines when off.
     _paintAmpLyrMode() {
       const on = this._ampLyrActive();
       this._els.card.querySelectorAll('.amp').forEach((x) => {
-        x.classList.toggle('lyr', on);
+        x.classList.toggle('amp-lyron', on);
         if (!on && !this._ampLyrMissT) x.querySelector('.amp-lyr')?.replaceChildren();
       });
       if (!on) this._ampLyrText = null;
@@ -10184,7 +10196,7 @@
       if (!x.dataset.bound) this._bindAmp(x);
       const full = ['cassette', 'queue', 'connect'].includes(this._view) || !f; // v11.172: full size behind the queue / Connect sheets
       const bx = full ? 0 : f.x * w, by = full ? 0 : f.y * h, bw = full ? w : f.w * w, bh = full ? h : f.h * h;
-      const ratio = 756 / 1344, width = Math.min(bw, bh / ratio), height = width * ratio;
+      const ratio = 887 / 1774, width = Math.min(bw, bh / ratio), height = width * ratio; // v11.181: the new sideways picture
       x.style.width = Math.round(width) + 'px';
       x.style.left = Math.round(bx + (bw - width) / 2) + 'px';
       x.style.top = Math.round(by + (bh - height) / 2) + 'px';
@@ -10206,6 +10218,12 @@
       on('.amp-ph', () => { const b = E.ctl.querySelector('.phone-lyrics'); if (b && !b.disabled) b.click(); });
       on('.amp-mute', () => this._toggleMute());
       on('.amp-mono', () => x.querySelector('.amp-led.mono').classList.toggle('on'));
+      // v11.187: the pressed look while a finger or the mouse is down on a button
+      x.querySelectorAll('.amp-b, .amp-pow, .amp-spk, .amp-mono, .amp-mute, .amp-tape').forEach((b) => {
+        const up = () => b.classList.remove('down');
+        b.addEventListener('pointerdown', () => b.classList.add('down'));
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => b.addEventListener(t, up));
+      });
       on('.amp-tape', () => x.querySelector('.amp-led.tape').classList.toggle('on'));
       const k = x.querySelector('.amp-vol');
       let d = null;
@@ -11081,7 +11099,7 @@
       let t = null;
       try { t = localStorage.getItem(THEME_KEY); } catch (e) { t = this._themeNow; }
       const ok = (v) => ['default', 'cassette', 'tape_recorder', 'turntable', 'cd_player', 'jukebox', 'tube_amp'].includes(v); // v11.170: tube_amp; v11.157: jukebox; // v11.33: cassette
-      const small = this.hasAttribute('phone') || this.hasAttribute('land'), fit = (v) => ok(v) && (small || v !== 'jukebox') && (small || v !== 'tube_amp'); // v11.169 / v11.171: Jukebox and Tube Amp are phones only
+      const small = this.hasAttribute('phone') || this.hasAttribute('land'), fit = (v) => ok(v) && (small || v !== 'jukebox'); // v11.169: Jukebox is phones only (v11.183: Tube Amp everywhere; computers get the wide amp)
       return fit(t) ? t : fit(this._config.theme) ? this._config.theme : 'default';
     }
 
@@ -12041,7 +12059,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 :host([amp][phone]:is([view="queue"], [view="connect"])) .amp { pointer-events: none; }
 :host([amp][phone]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .pg, :host([amp][phone]) :is(.fsl, .fsti) { display: none !important; }
 :host([amp][phone]:not([home])) ha-card { background: #000 !important; background-image: none !important; }
-.amp { position: absolute; container-type: inline-size; aspect-ratio: 1449 / 2576; pointer-events: auto; -webkit-tap-highlight-color: transparent; user-select: none; --g: #86c98f; --gb: #a8f0b2; }
+.amp { position: absolute; container-type: inline-size; aspect-ratio: 1449 / 2576; pointer-events: auto; -webkit-tap-highlight-color: transparent; user-select: none; --g: #86c98f; --gb: #a8f0b2; --gt: #10c23b; --vfd: #31939c; } /* v11.182: --gt title / lyrics, --vfd the display */
 .amp > * { position: absolute; box-sizing: border-box; }
 .amp-bg { inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .amp-glow { inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; opacity: 0; will-change: opacity;
@@ -12050,7 +12068,7 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .amp.playing .amp-glow { opacity: .55; }
 .amp-title { left: 12%; width: 76%; top: 28.6%; height: 5.9%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .9cqw; text-align: center; pointer-events: none; }
 .amp-title b, .amp-title span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.amp-title b { font: 700 5.2cqw/1.1 var(--t, sans-serif); color: var(--g); letter-spacing: .01em; text-shadow: 0 0 1.6cqw rgba(120, 230, 140, .45); }
+.amp-title b { font: 700 5.2cqw/1.1 var(--t, sans-serif); color: var(--gt); letter-spacing: .01em; text-shadow: 0 0 1.6cqw rgba(16, 194, 59, .5); }
 .amp-title span { font: 500 2.3cqw/1.1 var(--t, sans-serif); color: var(--g); letter-spacing: .08em; text-transform: uppercase; opacity: .9; }
 .amp-m { top: 37.9%; width: 31.2%; height: 9.4%; overflow: hidden; pointer-events: none; }
 .amp-m.l { left: 14.15%; } .amp-m.r { left: 54.73%; }
@@ -12066,17 +12084,22 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .amp-vol i { position: absolute; inset: 0; background: var(--knob) center / 100% 100% no-repeat; transform: rotate(var(--a, 0deg)); transition: transform .25s ease; }
 .amp-vol.drag i { transition: none; }
 .amp-vol.off { cursor: default; }
-.amp-pow { left: 15.9%; top: 74.4%; width: 6.0%; height: 3.4%; border-radius: 50%; }
-.amp-spk.a { left: 27.9%; top: 74.9%; width: 5.1%; height: 2.6%; } .amp-spk.b { left: 35.6%; top: 74.9%; width: 5.1%; height: 2.6%; }
-.amp-mono { left: 47.3%; top: 74.9%; width: 5.1%; height: 2.6%; } .amp-mute { left: 62.8%; top: 74.9%; width: 5.1%; height: 2.6%; } .amp-tape { left: 78.4%; top: 74.9%; width: 5.1%; height: 2.6%; }
+.amp-pow { left: 16.38%; top: 74.84%; width: 4.64%; height: 2.61%; border-radius: 50%; } /* v11.187: boxes = the drawn faces, for the pressed look */
+.amp-spk.a { left: 28.36%; top: 75.23%; width: 4.35%; height: 1.94%; border-radius: .5cqw; } .amp-spk.b { left: 36.02%; top: 75.23%; width: 4.35%; height: 1.94%; border-radius: .5cqw; }
+.amp-mono { left: 47.83%; top: 75.23%; width: 4.35%; height: 1.94%; border-radius: .5cqw; } .amp-mute { left: 63.29%; top: 75.23%; width: 4.35%; height: 1.94%; border-radius: .5cqw; } .amp-tape { left: 78.88%; top: 75.23%; width: 4.35%; height: 1.94%; border-radius: .5cqw; }
 .amp-led { width: 1.1cqw; height: 1.1cqw; margin: -.55cqw 0 0 -.55cqw; top: 73.84%; border-radius: 50%; pointer-events: none; opacity: 0; background: radial-gradient(circle, #d8ffe0, #3ee06a 55%, #1a8a3a); box-shadow: 0 0 1.4cqw #3ee06a, 0 0 .5cqw #3ee06a; transition: opacity .2s; }
 .amp-led.on { opacity: 1; }
 .amp-led.pow { left: 18.91%; } .amp-led.spa { left: 30.64%; } .amp-led.spb { left: 38.23%; } .amp-led.mono { left: 49.97%; } .amp-led.mute { left: 65.29%; } .amp-led.tape { left: 80.88%; }
 .amp-led.mute { background: radial-gradient(circle, #ffe0d8, #ff5a3a 55%, #9a2a1a); box-shadow: 0 0 1.4cqw #ff5a3a, 0 0 .5cqw #ff5a3a; }
 .amp-ph { left: 13.1%; top: 84.4%; width: 6.0%; height: 3.4%; border-radius: 50%; }
-.amp-b { top: 84.5%; height: 2.7%; border-radius: 2cqw; }
-.amp-b.sh { left: 26.4%; width: 8.0%; } .amp-b.pv { left: 35.9%; width: 8.4%; } .amp-b.nx { left: 55.6%; width: 8.6%; } .amp-b.rp { left: 65.7%; width: 8.4%; }
-.amp-b.pp { left: 45.27%; width: 9.39%; top: 83.22%; height: 5.28%; border-radius: 50%; }
+.amp-b { top: 84.47%; height: 2.64%; border-radius: .8cqw; }
+.amp-b.sh { left: 26.29%; width: 7.94%; border-radius: 2.35cqw .8cqw .8cqw 2.35cqw; } .amp-b.pv { left: 35.89%; width: 8.28%; } .amp-b.nx { left: 55.76%; width: 8.28%; } .amp-b.rp { left: 65.7%; width: 7.94%; border-radius: .8cqw 2.35cqw 2.35cqw .8cqw; }
+.amp-b.pp { left: 45.34%; width: 9.25%; top: 83.19%; height: 5.2%; border-radius: 50%; }
+/* v11.187: every amp button looks pushed in while pressed (.down is set from pointer events, since iPhones only apply
+   :active with a touch listener) */
+.amp :is(.amp-b, .amp-pow, .amp-spk, .amp-mono, .amp-mute, .amp-tape) { transition: box-shadow .1s ease, background-color .1s ease; }
+.amp :is(.amp-b, .amp-pow, .amp-spk, .amp-mono, .amp-mute, .amp-tape):is(:active, .down) { background: rgba(0, 0, 0, .24); box-shadow: inset 0 .6cqw 1.1cqw rgba(0, 0, 0, .72), inset 0 -.2cqw .4cqw rgba(255, 255, 255, .16); }
+.ampl :is(.amp-b, .amp-pow, .amp-spk, .amp-mono, .amp-mute, .amp-tape):is(:active, .down) { box-shadow: inset 0 .3cqw .6cqw rgba(0, 0, 0, .72), inset 0 -.1cqw .2cqw rgba(255, 255, 255, .16); }
 .amp-b.on::after { content: ""; position: absolute; left: 50%; top: 6%; width: .9cqw; height: .9cqw; margin-left: -.45cqw; border-radius: 50%; background: #3ee06a; box-shadow: 0 0 1cqw #3ee06a; }
 .amp-ppled { left: 49.97%; top: 84.0%; width: 1.3cqw; height: 1.3cqw; margin: -.65cqw 0 0 -.65cqw; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #6d7a6f, #3a423b); box-shadow: inset 0 .1cqw .2cqw rgba(0,0,0,.6); transition: opacity .2s; }
 .amp.playing .amp-ppled { opacity: 0; }
@@ -12092,8 +12115,8 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 /* v11.178: the amp's display (upright), styled like a real amp's dot-matrix screen: smoked glass, faint unlit dots,
    pale cyan Tiny5 text with a glow. Top: the speaker (scrolls when long) and the volume; below: the music's source. */
 .amp .amp-vfd { left: 23%; width: 54%; top: 66.46%; height: 4.58%; padding: 0 2.4cqw; border-radius: 1.1cqw; display: flex; flex-direction: column; justify-content: center; gap: .9cqw; overflow: hidden; cursor: pointer;
-  color: #8fe6f2; font-family: Tiny5, ui-monospace, Menlo, monospace; text-transform: uppercase; text-shadow: 0 0 .7cqw rgba(110, 220, 240, .8), 0 0 .2cqw rgba(160, 240, 250, .6);
-  background: radial-gradient(circle, rgba(127, 227, 240, .08) .16cqw, transparent .2cqw) 0 0 / .62cqw .62cqw, linear-gradient(#040607, #0a1012 55%, #06090a);
+  color: var(--vfd); font-family: Tiny5, ui-monospace, Menlo, monospace; text-transform: uppercase; text-shadow: 0 0 .7cqw rgba(49, 147, 156, .85), 0 0 .2cqw rgba(80, 190, 200, .6);
+  background: radial-gradient(circle, rgba(49, 147, 156, .1) .16cqw, transparent .2cqw) 0 0 / .62cqw .62cqw, linear-gradient(#040607, #0a1012 55%, #06090a);
   box-shadow: inset 0 0 0 .22cqw #15191b, inset 0 .5cqw 1.3cqw rgba(0, 0, 0, .85), 0 .15cqw 0 rgba(255, 255, 255, .06); }
 .amp .amp-vfd::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(160deg, rgba(255, 255, 255, .07), transparent 38%); }
 .amp-vfd .v1 { display: flex; align-items: baseline; gap: 2cqw; font-size: 3.1cqw; line-height: 1; }
@@ -12110,55 +12133,59 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 /* v11.179: tap the title for one-line lyrics (both amps): the title fades out and the current line fades in, in the
    same green; each new line cross-fades over the last; long lines get smaller and wrap to two lines. */
 .amp .amp-title { pointer-events: auto; cursor: pointer; transition: opacity .4s ease; }
-.amp.lyr .amp-title { opacity: 0; }
+.amp.amp-lyron .amp-title { opacity: 0; }
 .amp .amp-lyr { left: 8%; width: 84%; top: 28.6%; height: 5.9%; pointer-events: none; opacity: 0; transition: opacity .4s ease; }
-.amp.lyr .amp-lyr { opacity: 1; }
-.amp-lyr p { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; margin: 0; text-align: center; color: var(--g); font: 700 4.4cqw/1.15 var(--t, sans-serif);
-  text-shadow: 0 0 1.6cqw rgba(120, 230, 140, .45); opacity: 0; transition: opacity .55s ease;
+.amp.amp-lyron .amp-lyr { opacity: 1; }
+.amp-lyr p { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; margin: 0; text-align: center; color: var(--gt); font: 700 4.4cqw/1.15 var(--t, sans-serif);
+  text-shadow: 0 0 1.6cqw rgba(16, 194, 59, .5); opacity: 0; transition: opacity .55s ease;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .amp-lyr p.long { font-size: 3.6cqw; }
 .amp-lyr p.note { font-size: 2.6cqw; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; }
 .amp-lyr p.on { opacity: 1; }
-.ampl .amp-lyr { left: 33%; width: 34%; top: 48.6%; height: 8.4%; }
-.ampl .amp-lyr p { font-size: 1.9cqw; text-shadow: 0 0 .9cqw rgba(120, 230, 140, .45); }
+.ampl .amp-lyr { left: 33%; width: 34%; top: 50.4%; height: 9.4%; }
+.ampl .amp-lyr p { font-size: 1.9cqw; text-shadow: 0 0 .9cqw rgba(16, 194, 59, .5); }
 .ampl .amp-lyr p.long { font-size: 1.6cqw; }
 .ampl .amp-lyr p.note { font-size: 1.2cqw; }
 
-/* v11.171: the Tube Amp sideways (.ampl-wrap > .amp.ampl; placed by _placeAmpl): amp-landscape.webp (positions in % of
-   1344x756) with the upright amp's parts moved by .ampl rules. With a sheet open it sits in the artwork frame on the left. */
+/* v11.171: the Tube Amp sideways (.ampl-wrap > .amp.ampl; placed by _placeAmpl): amp-landscape.webp (v11.181: new picture,
+   positions in % of 1774x887) with the upright amp's parts moved by .ampl rules. With a sheet open it sits in the artwork frame on the left. */
 .ampl-wrap { display: none; }
-:host([amp][land]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .ampl-wrap { display: block; position: absolute; inset: 0; z-index: 4; background: #0b0907; overflow: hidden; }
-:host([amp][land]:not([home]):not([view="cassette"]):not([view="queue"]):not([view="connect"])) .ampl-wrap { display: block; position: absolute; inset: 0; z-index: 1; background: none !important; pointer-events: none; }
-:host([amp][land]:not([home])) .ampl-wrap .ampl { display: block; }
+:host([amp]:not([phone]):is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .ampl-wrap { display: block; position: absolute; inset: 0; z-index: 4; background: #000; overflow: hidden; }
+:host([amp]:not([phone]):not([home]):not([view="cassette"]):not([view="queue"]):not([view="connect"])) .ampl-wrap { display: block; position: absolute; inset: 0; z-index: 1; background: none !important; pointer-events: none; }
+:host([amp]:not([phone]):not([home])) .ampl-wrap .ampl { display: block; } /* v11.183: sideways phones and computers */
+:host([amp]:not([phone]):not([land]):is([view="queue"], [view="connect"])) .ampl { pointer-events: none; }
+:host([amp]:not([phone]):not([land])) .qp { background: rgba(24, 22, 26, .58); }
+:host([amp]:not([phone]):not([land]):not([deck])) .dmore { opacity: .75; visibility: visible; } /* the computer's ⋯ stays findable over the amp */
+:host([amp]) .lyr { display: none !important; } /* v11.186: no lyric line under the amp (computers, full screen too); its own title-area lyrics are used */
 :host([amp][land]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .top { z-index: 5; }
 :host([amp][land]:is([view="cassette"], [view="queue"], [view="connect"]):not([home])) .top .tt { visibility: hidden; }
-.ampl { aspect-ratio: 1344 / 756; }
+.ampl { aspect-ratio: 1774 / 887; }
 .ampl .amp-bg { -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.2%, #000 98.8%, transparent); mask-image: linear-gradient(90deg, transparent, #000 1.2%, #000 98.8%, transparent); }
 .ampl .amp-glow { filter: blur(.8cqw) brightness(1.7) saturate(1.5); }
-.ampl .amp-title { left: 33.9%; width: 32.2%; top: 49.0%; height: 7.6%; gap: .45cqw; }
-.ampl .amp-title b { font-size: 2.6cqw; text-shadow: 0 0 .9cqw rgba(120, 230, 140, .45); }
+.ampl .amp-title { left: 33.82%; width: 32.13%; top: 50.96%; height: 8.57%; gap: .45cqw; }
+.ampl .amp-title b { font-size: 2.6cqw; text-shadow: 0 0 .9cqw rgba(16, 194, 59, .5); }
 .ampl .amp-title span { font-size: 1.15cqw; }
-.ampl .amp-m { top: 48.81%; width: 14.29%; height: 11.11%; }
-.ampl .amp-m.l { left: 18.6%; } .ampl .amp-m.r { left: 67.11%; }
+.ampl .amp-m { top: 50.17%; width: 14.83%; height: 12.51%; }
+.ampl .amp-m.l { left: 17.81%; } .ampl .amp-m.r { left: 67.42%; }
 .ampl .amp-m .nd { transform-origin: 62px 74px; }
-.ampl .amp-prog { left: 35.7%; width: 28.6%; top: 58.0%; height: 3.6%; gap: 1.2cqw; font-size: 1.15cqw; }
+.ampl .amp-prog { left: 36.08%; width: 27.85%; top: 60.2%; height: 3.6%; gap: 1.2cqw; font-size: 1.15cqw; }
 .ampl .amp-prog i { height: .18cqw; }
 .ampl .amp-prog i b { box-shadow: 0 0 .6cqw rgba(120, 230, 140, .6); }
 .ampl .amp-prog i b::after { right: -.45cqw; width: .9cqw; height: .9cqw; margin-top: -.45cqw; box-shadow: 0 0 .8cqw rgba(140, 240, 160, .9); }
-.ampl .amp-sel { left: 22.8%; top: 66.8%; width: 5.4%; height: 9.6%; }
-.ampl .amp-vol { left: 71.95%; top: 67.86%; width: 4.91%; height: 8.73%; }
-.ampl .amp-pow { left: 29.4%; top: 79.4%; width: 3.0%; height: 4.2%; border-radius: .4cqw; }
-.ampl .amp-spk.a { left: 33.8%; top: 79.4%; width: 3.0%; height: 4.2%; border-radius: .4cqw; } .ampl .amp-spk.b, .ampl .amp-mono, .ampl .amp-led.spb, .ampl .amp-led.mono { display: none; }
-.ampl .amp-mute { left: 63.1%; top: 79.4%; width: 3.0%; height: 4.2%; border-radius: .4cqw; } .ampl .amp-tape { left: 67.5%; top: 79.4%; width: 3.0%; height: 4.2%; border-radius: .4cqw; }
-.ampl .amp-led { width: .55cqw; height: .55cqw; margin: -.27cqw 0 0 -.27cqw; top: 80.5%; box-shadow: 0 0 .8cqw #3ee06a, 0 0 .3cqw #3ee06a; }
+.ampl .amp-sel { left: 22.4%; top: 70.77%; width: 5.19%; height: 10.37%; }
+.ampl .amp-vol { left: 72.6%; top: 70.69%; width: 4.735%; height: 9.47%; }
+.ampl .amp-pow { left: 29.09%; top: 84.78%; width: 2.76%; height: 3.38%; border-radius: .3cqw; }
+.ampl .amp-spk.a { left: 33.65%; top: 84.78%; width: 2.76%; height: 3.38%; border-radius: .3cqw; } .ampl .amp-spk.b, .ampl .amp-mono, .ampl .amp-led.spb, .ampl .amp-led.mono { display: none; }
+.ampl .amp-mute { left: 63.7%; top: 84.78%; width: 2.65%; height: 3.38%; border-radius: .3cqw; } .ampl .amp-tape { left: 68.21%; top: 84.78%; width: 2.71%; height: 3.38%; border-radius: .3cqw; }
+.ampl .amp-led { width: .5cqw; height: .5cqw; margin: -.25cqw 0 0 -.25cqw; top: 85.6%; box-shadow: 0 0 .8cqw #3ee06a, 0 0 .3cqw #3ee06a; }
 .ampl .amp-led.mute { box-shadow: 0 0 .8cqw #ff5a3a, 0 0 .3cqw #ff5a3a; }
-.ampl .amp-led.pow { left: 30.9%; } .ampl .amp-led.spa { left: 35.3%; } .ampl .amp-led.mute { left: 64.6%; } .ampl .amp-led.tape { left: 69.0%; }
-.ampl .amp-ph { left: 17.4%; top: 79.0%; width: 2.6%; height: 4.6%; }
-.ampl .amp-b { top: 79.6%; height: 3.4%; border-radius: .5cqw; }
-.ampl .amp-b.sh { left: 38.9%; width: 3.3%; } .ampl .amp-b.pv { left: 43.65%; width: 3.3%; } .ampl .amp-b.nx { left: 52.9%; width: 3.3%; } .ampl .amp-b.rp { left: 57.65%; width: 3.3%; }
-.ampl .amp-b.pp { left: 48.3%; width: 3.2%; top: 79.1%; height: 4.8%; }
-.ampl .amp-b.on::after { top: -16%; width: .45cqw; height: .45cqw; margin-left: -.22cqw; box-shadow: 0 0 .6cqw #3ee06a; }
-.ampl .amp-ppled { left: 50.0%; top: 77.65%; width: .7cqw; height: .7cqw; margin: -.35cqw 0 0 -.35cqw; }
+.ampl .amp-led.pow { left: 30.47%; } .ampl .amp-led.spa { left: 35.03%; } .ampl .amp-led.mute { left: 65.02%; } .ampl .amp-led.tape { left: 69.56%; }
+.ampl .amp-ph { left: 16.2%; top: 83.8%; width: 3.0%; height: 5.6%; }
+.ampl .amp-b { top: 85.46%; height: 2.59%; border-radius: .3cqw; }
+.ampl .amp-b.sh { left: 38.95%; width: 2.99%; } .ampl .amp-b.pv { left: 43.69%; width: 3.16%; } .ampl .amp-b.nx { left: 53.33%; width: 3.04%; } .ampl .amp-b.rp { left: 58.17%; width: 2.99%; }
+.ampl .amp-b.pp { left: 48.67%; width: 2.81%; top: 83.87%; height: 5.61%; }
+.ampl .amp-b.on::after { top: -38%; width: .45cqw; height: .45cqw; margin-left: -.22cqw; box-shadow: 0 0 .6cqw #3ee06a; }
+.ampl .amp-ppled { left: 50.06%; top: 82.07%; width: .6cqw; height: .6cqw; margin: -.3cqw 0 0 -.3cqw; }
 
 /* v11.155: home screen "Your week in music" */
 .hmstats { margin: 8px 0 24px; } /* v11.156: the heading uses the shelves' own side margin, like Radio */
@@ -15078,13 +15105,13 @@ ha-card:not(:has(.ctl .pp.on)) .ln.cur.kf { animation-play-state: paused; }
   // v11.171: the sideways Tube Amp: amp-landscape.webp with the upright amp's parts (same classes, moved by .ampl rules).
   // No Mono or second Speakers button here; the lights sit on the buttons.
   const AMPL_HTML = `
-      <div class="ampl-wrap"><section class="amp ampl" aria-label="Tube amplifier"><img class="amp-bg" src="${BASE}themes/tube-amp/amp-landscape.webp" alt="" decoding="async">
-        <div class="amp-glow" style="--gi: url('${BASE}themes/tube-amp/amp-landscape.webp'); --gm: url('${BASE}themes/tube-amp/amp-glow-landscape.webp')"></div>
+      <div class="ampl-wrap"><section class="amp ampl" aria-label="Tube amplifier"><img class="amp-bg" src="${BASE}themes/tube-amp/amp-wide2.webp" alt="" decoding="async">
+        <div class="amp-glow" style="--gi: url('${BASE}themes/tube-amp/amp-wide2.webp'); --gm: url('${BASE}themes/tube-amp/amp-glow-wide.webp')"></div>
         <div class="amp-title"><b></b><span></span></div><div class="amp-lyr" aria-hidden="true"></div>
         <div class="amp-m l">${amplMeterSvg('LEFT')}</div><div class="amp-m r">${amplMeterSvg('RIGHT')}</div>
         <div class="amp-prog"><span class="t0">-:--</span><i><b></b></i><span class="t1">-:--</span></div>
         <button class="amp-sel" type="button" aria-label="Queue"></button>
-        <div class="amp-vol" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" style="--knob: url('${BASE}themes/tube-amp/amp-knob-landscape.webp')"><i></i></div>
+        <div class="amp-vol" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" style="--knob: url('${BASE}themes/tube-amp/amp-knob-wide.webp')"><i></i></div>
         <button class="amp-pow" type="button" aria-label="Play"></button><button class="amp-spk a" type="button" aria-label="Connect to a device"></button>
         <button class="amp-mute" type="button" aria-label="Mute"></button><button class="amp-tape" type="button" aria-label="Tape monitor"></button>
         <i class="amp-led pow"></i><i class="amp-led spa"></i><i class="amp-led mute"></i><i class="amp-led tape"></i>
