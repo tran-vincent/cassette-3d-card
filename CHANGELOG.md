@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixes: Automatic no longer moves to another speaker while the one you follow is buffering between songs (a buffering speaker now counts as active). Holding the CD disc keeps the card on that speaker, and letting go only scrubs and resumes the speaker and song you held. A Play or Pause pressed while the speaker is still answering the last one is no longer lost (deck keys, media keys, the lock-screen controls). The Tape Recorder's Stop pauses a buffering speaker properly and rewinds only once it has paused. The Jukebox's play / pause button shows Pause while a song buffers, matching what a tap does.
 - Tube Amp on computers: the wide amp fills the card, with the same working parts as on a sideways phone.
 - Tube Amp: tap the song title for one-line lyrics in the same green, each line fading in as the last fades out (upright and sideways; remembered). Songs without synced lyrics show a short note, then the title.
 - Tube Amp (upright): a dot-matrix display under the knobs shows the speaker, the volume (MUTE when muted) and where the music comes from with its file type (e.g. QOBUZ · FLAC); it shows a big VOLUME readout while you turn the knob, and a tap opens Connect.

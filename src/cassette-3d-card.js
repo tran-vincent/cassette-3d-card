@@ -67,8 +67,12 @@
  *     between songs, dropped 4 s after it stops), else the one picked in
  *     Connect (localStorage c3d-follow; Connect's "Automatic" row, _unpick,
  *     forgets it), else config entity, else the playing one that started most
- *     recently (kept while it plays), else the one paused most recently with
- *     a song on it (v10.1), else the first one that is on. Automatic never
+ *     recently (kept while it plays or buffers), else one that is buffering
+ *     (v11.201: a gap between songs must not move the card), else the one paused
+ *     most recently with a song on it (v10.1), else the first one that is on.
+ *     v11.201: a CD hold (_cdHoldStart) keeps the card on its own player until the
+ *     hold is resumed (_cdPin), since the hold's own pause would otherwise let
+ *     Automatic jump to another speaker that is playing. Automatic never
  *     picks another browser's Music Assistant player (v11.26, _canFollow). Candidates
  *     for that automatic pick: _followable() (Connect's rules minus the _2 rule).
  *   - Connect for media players: while a Music Assistant queue plays (the
@@ -419,7 +423,11 @@
  *   The button is aria-busy until Home Assistant shows the player in the new
  *   state with the same song (_checkTransport, _transportTrack); after 6 s
  *   without that a toast says to try again (_finishTransport). No retries and
- *   no second call while one is waiting.
+ *   no second call while one is waiting. v11.201: a different play / pause asked
+ *   meanwhile (deck keys, media keys, media session, CD hold) is not dropped: the
+ *   newest is kept (transport.next) and sent once the first is confirmed, for the
+ *   same player and song. Deck STOP on a player without media_stop pauses the
+ *   same way and rewinds once the pause is confirmed (transport.after).
  *
  * QUEUE EXTRAS (v11.21)
  *   Music Assistant queue rows can be tapped to jump there (_playQueueItem:
@@ -876,6 +884,14 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
+ *   (v11.201) ................. Fixes from a code review: (1) _entityId keeps / picks a buffering player (ranked above paused);
+ *                               (2) CD hold: _cdHoldTarget / _cdPin / _cdPinUntil, _cdTargetKey(), _cdOnTarget(): the scrub seek and the
+ *                               resume only go to the player and song the hold started on; (3) _requestTransport queues the newest
+ *                               play / pause while one waits (transport.next, applied in _checkTransport); _control, _deckPlay, media
+ *                               keys and media session no longer skip it; (4) _deckStop pauses via _requestTransport (buffering counts)
+ *                               and rewinds in transport.after; (5) picture jukebox: the play / pause icon, label and tap use
+ *                               _canPause (class .pausable), the animation stays on .playing. Not changed: a canceled CD swipe still
+ *                               skips by its last distance (v11.64, on purpose).
  *   (v11.189) ................. Karaoke fill removed: _kfill only clears .kf, so the current lyric line is plain bright white again.
  *   (v11.188) ................. Tube Amp: the title and the artist line scroll back and forth when too long (_fitAmpTitle).
  *   (v11.187) ................. Tube Amp: all buttons look pushed in while pressed (:active / .down from pointer events);
@@ -1178,7 +1194,7 @@
  *   (v11.63) .................. CD swipe is easier: a fifth of the window or a short flick skips; diagonal drags count
  *   (v11.62) .................. CD player: hold, then turn around the disc to scrub (_cdScrubStart / Move / End, .cd-bub)
  *   (v11.61) .................. CD player: drag to skip with the disc following (mouse too, _cdSlide), hold to pause
- *                              (_cdHoldStart / _cdHoldEnd, CD_HOLD_MS)
+ *                              (_cdHoldStart / _cdHoldEnd, CD_HOLD_MS; v11.201: _cdTargetKey / _cdOnTarget)
  *   (v11.60) .................. the desktop "About the artist" button (other themes) uses ICONS.personCircle, not "i"
  *   (v11.59) .................. sideways header: the album icon is mdi:playlist-music-outline
  *   (v11.58) .................. DESKTOP PAGE: dpage, _dpageOk(); _placeArt / _paintArtistBio / _paintDesktopArtistBio use it
@@ -3435,15 +3451,17 @@
     }
 
     // The media player the card follows: the one picked in Connect, else config entity, else (no entity set) the
-    // one playing most recently started, kept while it plays, else the one paused most recently with a song on it,
-    // else the first that is on. Sets _entExplicit when it
-    // was chosen (Connect or config), so it is shown even with nothing on it.
+    // one playing most recently started, kept while it plays or buffers (v11.201), else one that is buffering, else
+    // the one paused most recently with a song on it, else the first that is on. Sets _entExplicit when it
+    // was chosen (Connect or config), so it is shown even with nothing on it. v11.201: during a CD hold (and its resume) it stays on the held player (_cdPin).
     _entityId() {
       const S = this._hass && this._hass.states;
       this._entExplicit = false;
       if (!S) return null;
       const live = (id) => !!(id && S[id] && S[id].state !== 'unavailable' && S[id].state !== 'unknown');
       if (this._picked === undefined) { try { this._picked = localStorage.getItem(FOLLOW_KEY) || null; } catch (e) { this._picked = null; } }
+      // v11.201: a CD hold pauses its own player; until the hold is let go and resumed the card stays on it (_cdHoldStart)
+      if (this._cdPin && (this._cdHeld || performance.now() < this._cdPinUntil) && live(this._cdPin)) return this._cdPin;
       // v11.23: a speaker the card just started (home tile, Jump back in) is shown while its music starts, plays or is
       // paused; once it stops for more than 4 s (not just the gap between songs), or never starts within 30 s, the
       // card goes back to the Connect pick / entity / automatic.
@@ -3459,13 +3477,16 @@
       }
       if (live(this._picked)) { this._entExplicit = true; return this._picked; }
       if (this._config.entity) { this._entExplicit = true; return this._config.entity; }
-      // The active auto-selected player is sticky. Unrelated sensor updates need no discovery.
-      if (this._auto && S[this._auto]?.state === 'playing' && this._canFollow(this._auto)) return this._auto;
+      // The active auto-selected player is sticky, also while it buffers (v11.201: the gap between songs must not move
+      // the card to a paused speaker). Unrelated sensor updates need no discovery.
+      if (this._auto && ['playing', 'buffering'].includes(S[this._auto]?.state) && this._canFollow(this._auto)) return this._auto;
       const ids = this._followable();
-      const playing = ids.filter((id) => S[id].state === 'playing');
-      if (playing.length) {
-        playing.sort((x, y) => Date.parse(S[y].last_changed || 0) - Date.parse(S[x].last_changed || 0));
-        return (this._auto = playing[0]);
+      // Playing players first, then buffering ones (v11.201), each the most recently changed first.
+      for (const state of ['playing', 'buffering']) {
+        const active = ids.filter((id) => S[id].state === state);
+        if (!active.length) continue;
+        active.sort((x, y) => Date.parse(S[y].last_changed || 0) - Date.parse(S[x].last_changed || 0));
+        return (this._auto = active[0]);
       }
       // nothing plays: the player paused most recently with a song on it (e.g. Spotify you just paused), kept once chosen
       const paused = ids.filter((id) => S[id].state === 'paused' && S[id].attributes.media_title);
@@ -3721,11 +3742,11 @@
       const handlers = {
         play: src.caps?.play === false ? null : () => {
           const player = current();
-          if (player && !this._canPause(player)) this._control('play', player, true);
+          if (player && (this._transport || !this._canPause(player))) this._control('play', player, true);
         },
         pause: src.caps?.play === false ? null : () => {
           const player = current();
-          if (this._canPause(player)) this._control('play', player, false);
+          if (player && (this._transport || this._canPause(player))) this._control('play', player, false);
         },
         previoustrack: previous ? () => skip('prev') : null,
         nexttrack: next ? () => skip('next') : null,
@@ -4181,7 +4202,17 @@
         return this._finishTransport('Player unavailable. Check the connection.');
       }
       if (p.play ? state.state === 'playing' : ['paused', 'idle', 'off', 'standby'].includes(state.state)) {
-        return this._finishTransport();
+        // v11.201: confirmed. What was asked meanwhile goes out now (Stop's rewind, else the newest play / pause), but only
+        // for the same player and song.
+        const next = p.next, after = p.after, same = this._entityId() === p.id && this._transportTrack(state) === p.track;
+        this._finishTransport();
+        if (!same) return;
+        if (after) after();
+        else if (next !== undefined) {
+          const src = this._src();
+          if (src?.entity === p.id) this._requestTransport(src, next);
+        }
+        return;
       }
       if (this._entityId() !== p.id || this._transportTrack(state) !== p.track) return this._finishTransport();
       if (state.state !== 'playing') p.retry = false;
@@ -4190,8 +4221,14 @@
 
     // Sends play or pause to the followed player once (media_play / media_pause, or the toggle), unless it is already in that state.
     _requestTransport(src, play) {
-      const id = src.entity, st = this._hass?.states[id];
-      if (this._transport || !this.isConnected || !st || id !== this._entityId()) return;
+      const id = src.entity, st = this._hass?.states[id], pending = this._transport;
+      // v11.201: one still waits for the player: keep the newest wish (undefined when it agrees with the waiting one);
+      // _checkTransport sends it once the waiting one is confirmed. Only for the same player.
+      if (pending) {
+        if (pending.id === id && this.isConnected) pending.next = pending.play === play ? undefined : play;
+        return;
+      }
+      if (!this.isConnected || !st || id !== this._entityId()) return;
       const active = st.state === 'playing' || st.state === 'buffering';
       if (active === play || ['unknown', 'unavailable'].includes(st.state)) return;
       const f = st.attributes.supported_features || 0;
@@ -4245,7 +4282,8 @@
       if (what !== 'play') this._finishTransport();
       if (what === 'play' && this._transport) {
         this._checkTransport();
-        if (this._transport) return;
+        // v11.201: still waiting: an explicit play / pause is kept (_requestTransport), not dropped
+        if (this._transport) { if (src?.key === 'entity') this._requestTransport(src, play); return; }
       }
       if (what === 'play' && play && this._canResumeLast(src) && this._lastSong()) { this._resumeLast(); return; } // v11.14: Jump back in
       const restart = this._previousRestart;
@@ -4994,8 +5032,10 @@
         const canResume = action === 'play' && k !== 'MediaPause' && this._canResumeLast(src) && !!this._lastSong();
         if (!canResume && (!src || src.caps?.[action] === false)) return;
         e.preventDefault();
-        if (!e.repeat && !(k === 'MediaPause' && !this._canPause(src)) && !(k === 'MediaPlay' && this._canPause(src))) {
-          this._control(action, src);
+        // v11.201: while a play / pause waits for the player, an explicit key still counts (it is kept: _requestTransport)
+        const want = k === 'MediaPause' ? false : k === 'MediaPlay' ? true : undefined, waiting = !!this._transport;
+        if (!e.repeat && !(want === false && !this._canPause(src) && !waiting) && !(want === true && this._canPause(src) && !waiting)) {
+          this._control(action, src, want);
         }
         return;
       }
@@ -10296,6 +10336,7 @@
       const E = this._els, land = x.classList.contains('jbl');
       const has = !!src?.hasTrack;
       x.classList.toggle('playing', has && !!src.playing);
+      x.classList.toggle('pausable', has && this._canPause(src)); // v11.201: playing or buffering: the pause icon, label and tap go together
       const art = has ? this._artFor(src) || '' : '';
       if (x.dataset.art !== art) { x.dataset.art = art; x.style.setProperty('--art', art ? `url("${art.replace(/"/g, '%22')}")` : 'none'); }
       x.style.setProperty('--jc', this._lyfBg || '#b8442c');
@@ -10309,7 +10350,7 @@
       set('.jbx-card span', has ? plainArtist(src.artist || '') + (land && src.album ? ' · ' + src.album : '') : '');
       set('.jbx-card small', has ? src.album || '' : '');
       set('.jbx-num', land ? code || '--' : n > 0 ? String(n).padStart(2, '0') : '--');
-      x.querySelector('.jbx-b.pp').setAttribute('aria-label', has && src.playing ? 'Pause' : 'Play');
+      x.querySelector('.jbx-b.pp').setAttribute('aria-label', has && this._canPause(src) ? 'Pause' : 'Play'); // v11.201
       const M = this._modes(src); // v11.166: from the player, not the card's (maybe stale) buttons
       x.querySelector('.jbx-b.sh').classList.toggle('on', !!M.shuffle);
       x.querySelector('.jbx-b.rp').classList.toggle('on', !!M.repeat && M.repeat !== 'off');
@@ -10744,17 +10785,31 @@
     }
 
     // v11.62: the hold ends: jump to the scrubbed spot (when the finger turned and the hold was let go, not cancelled).
+    // v11.201: only on the player and song the hold started on (_cdOnTarget).
     _cdScrubEnd(apply) {
-      const S = this._cdScrub;
+      const S = this._cdScrub, src = this._src();
       this._cdScrub = null;
       this._els.cdBox.querySelector('.cd-bub').classList.remove('on');
-      if (apply && S && S.to != null && Math.abs(S.turn) > 0.1) this._seekSeconds(S.to);
+      if (apply && S && S.to != null && Math.abs(S.turn) > 0.1 && this._cdOnTarget(src)) this._seekSeconds(S.to, src);
+    }
+
+    // v11.201: a fingerprint of the player and song a CD hold is on (null when nothing plays), to tell whether either changed.
+    _cdTargetKey(src) {
+      return src?.hasTrack ? JSON.stringify([src.key, src.entity, src.title, src.artist]) : null;
+    }
+
+    // v11.201: true while src is still the player and song the hold started on (target: a saved fingerprint, else this hold's).
+    _cdOnTarget(src, target = this._cdHoldTarget) {
+      return !!target && this._cdTargetKey(src) === target;
     }
 
     // v11.61: press and hold on the CD: the disc stops and the song pauses (only if it was playing).
     _cdHoldStart() {
       const src = this._src();
       this._cdHeld = true;
+      this._cdHoldTarget = this._cdTargetKey(src); // v11.201: the seek and the resume only go to this player and song
+      this._cdPin = this._cdHoldTarget ? src.entity || null : null; // v11.201: _entityId stays on it until the hold is resumed
+      this._cdPinUntil = 0;
       this._els.cd.classList.add('held');
       this._cdHoldPaused = !!(src?.hasTrack && this._canPause(src));
       if (!this._cdHoldPaused) return;
@@ -10762,19 +10817,23 @@
     }
 
     // v11.61: the hold is over: plays again if the hold paused it, once that pause has gone through (up to 8 s).
+    // v11.201: only the player and song the hold started on; the card stays on that player until the resume is sent or given up.
     _cdHoldEnd() {
       this._cdHeld = false;
       this._els.cd.classList.remove('held');
-      if (!this._cdHoldPaused) return;
+      const target = this._cdHoldTarget, until = performance.now() + 8000;
+      this._cdHoldTarget = null;
+      if (!this._cdHoldPaused) { this._cdPinUntil = 0; return; }
       this._cdHoldPaused = false;
-      const until = performance.now() + 8000;
+      this._cdPinUntil = until;
+      const done = () => { if (this._cdPinUntil === until) this._cdPinUntil = 0; }; // the card may follow another player again
       const resume = () => {
         if (this._cdHeld || !this.isConnected) return; // held again: that hold decides
         const src = this._src();
-        if (!src?.hasTrack) return;
-        if (src.key !== 'entity') { this._control('play'); return; }
-        if (!this._transport && !this._canPause(src)) { this._requestTransport(src, true); return; }
-        if (performance.now() < until) setTimeout(resume, 150);
+        if (!src?.hasTrack || !this._cdOnTarget(src, target)) { done(); return; } // another player or song: leave it
+        if (src.key !== 'entity') { this._control('play'); done(); return; }
+        if (!this._transport && !this._canPause(src)) { this._requestTransport(src, true); done(); return; }
+        if (performance.now() < until) setTimeout(resume, 150); else done();
       };
       resume();
     }
@@ -11235,7 +11294,7 @@
     // The deck keys carry explicit intent even while buffering.
     _deckPlay(on) {
       const src = this._src();
-      if (src && this._canPause(src) !== on) this._control('play', src, on);
+      if (src && (this._transport || this._canPause(src) !== on)) this._control('play', src, on); // v11.201: a waiting play / pause keeps the newest key
     }
 
     // STOP: media_stop where the player has it; else pause and back to the start of the song.
@@ -11247,7 +11306,15 @@
       if (src.key === 'entity') {
         const { f } = entAttrs(this, src);
         if (f & F.STOP) this._call('media_stop', {}, src.entity);
-        else { if (src.playing) this._call((f & F.PAUSE) ? 'media_pause' : 'media_play_pause', {}, src.entity); if (this._canSeek) this._seekSeconds(0); }
+        else {
+          // v11.201: pause the way the buttons do (a buffering player counts) and rewind once the pause is confirmed
+          const rewind = () => { if (this._canSeek) this._seekSeconds(0); };
+          if (!this._canPause(src)) rewind();
+          else {
+            this._requestTransport(src, false);
+            if (this._transport) this._transport.after = rewind;
+          }
+        }
         setTimeout(() => this._syncPlayer(), 300);
       } else if (src.playing) this._control('play');
     }
@@ -11918,8 +11985,8 @@ button.quality-sticker { cursor: pointer; touch-action: manipulation; -webkit-ta
 .jbx-b.rp { left: 76.67%; top: 84.67%; width: 10.21%; height: 3.61%; }
 .jbx-b.pp::before { content: ""; position: absolute; inset: 17%; border-radius: 50%; background: radial-gradient(closest-side, #fff3d3 0, #fdebbf 86%, rgba(252, 233, 186, 0) 100%); } /* v11.173: a patch of the drawn face over its own icon, so only the icon changes */
 .jbx-b.pp svg { position: relative; width: 38%; height: 38%; fill: #6e3b1b; filter: drop-shadow(0 .15cqw 0 rgba(255, 248, 225, .7)); }
-.jbx-b.pp .ic-pause, .jbx.playing .jbx-b.pp .ic-play { display: none; }
-.jbx.playing .jbx-b.pp .ic-pause { display: block; }
+.jbx-b.pp .ic-pause, .jbx.pausable .jbx-b.pp .ic-play { display: none; } /* v11.201: .pausable = playing or buffering (what a tap pauses); .playing only drives the animation */
+.jbx.pausable .jbx-b.pp .ic-pause { display: block; }
 .jbx-b.pp:active, .jbl .jbx-b.on, .jbl .jbx-b:active { background: rgba(60, 30, 8, .2); box-shadow: inset 0 .7cqw 1.2cqw rgba(30, 14, 2, .62), inset 0 -.25cqw .5cqw rgba(255, 240, 210, .25); }
 .jbx-b .prs { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity .12s ease; } /* v11.176: upright: the pushed-in shading traced from each drawn face (prev / next have a hollow end) */
 .jbx-b.on .prs, .jbx-b:active .prs { opacity: 1; } /* v11.173: pushed in (shuffle / repeat on, or while pressed) */
