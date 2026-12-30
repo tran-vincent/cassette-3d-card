@@ -34,7 +34,6 @@ Around it sit Spotify-style controls: a progress bar, shuffle and repeat, volume
 - **Phone layout**, Spotify style: big controls, a queue sheet with the songs as little cassettes, a Connect sheet with the volume, and lyrics one line at a time under a small cassette, with a full-screen lyrics view in the cover's colour. Scroll up under the player for a lyrics card, the next songs in the queue and the device it's playing on. A **Tape Recorder theme** (from the ⋯ menu) turns the phone into a cassette deck with VU meters, a tape counter and piano keys. Held sideways, the cassette sits on the left and the controls on the right.
 - **Turntable theme** (⋯ menu on a phone or computer): a black, silver or oak record player replaces the cassette. The record spins, the tonearm follows the song (drag it to jump), START·STOP plays and pauses, the VOL fader sets the volume, and the song is handwritten on the label.
 - **CD Player theme**: a top-loading CD player with the song on the disc. The cover fills the disc window when a song starts, and a little display shows the album track number. Five finishes.
-- **8-Bit theme**: the Default layout as flat pixel art, in every layout. The cover is redrawn as big dithered pixels in one of five finishes (Game Boy, Pocket, Amber, Ice or Colour), with pixel buttons, a segmented progress bar and the Tiny5 pixel font.
 - **Home screen** (Music Assistant): filters for playlists, albums, artists, podcasts and radio, search, full shelves to browse, album and playlist previews with Play next / Add to queue, and pins for your favourites.
 - **Album sleeve**: click the cover on a computer for the album, year and track list (on a phone it's a card under the player).
 - **Artist bio**: a short biography and photo from Wikipedia, under the phone player or behind the info button on a computer.
@@ -84,10 +83,9 @@ All options are optional and can be set in the visual editor.
 | `page_fullscreen` | `true` | On iPhone, full screen hides Home Assistant's header |
 | `phone_layout` | `true` | Spotify-style layout on a phone held upright; `false` keeps the simpler one |
 | `home` | `true` | Phones and computers: a home screen with your Music Assistant playlists, albums and recent songs when nothing is playing (needs Music Assistant) |
-| `theme` | `default` | `default` shows a big cover above the controls, Spotify style; `cassette` the clear 3D cassette; `tape_recorder` turns phones into a cassette deck (VU meters, tape counter, piano keys); `turntable` shows a record player, `cd_player` a CD player and `eight_bit` the Default layout as pixel art, in every layout. Each browser can also switch it in the ⋯ menu |
+| `theme` | `default` | `default` shows a big cover above the controls, Spotify style; `cassette` the clear 3D cassette; `tape_recorder` turns phones into a cassette deck (VU meters, tape counter, piano keys); `turntable` shows a record player and `cd_player` a CD player in every layout. Each browser can also switch it in the ⋯ menu |
 | `turntable_finish` | `black` | `silver` or `oak` |
 | `cd_finish` | `clear` | `black`, `white`, `neon_yellow` or `neo_blue` |
-| `px_finish` | `gameboy` | 8-Bit theme finish: `pocket`, `amber`, `ice` or `color` |
 | `artist_bio` | `true` | Short artist biographies from Wikipedia (`false` turns them off and makes no requests) |
 | `liked_songs` | `true` | A **Liked Songs** tile first on the home screen. It plays Music Assistant's *All favorited tracks* playlist, which collects the songs you favourite with ⊕ (`liked_songs_uri` picks another playlist) |
 | `browse_all` | `true` | A **Browse all** page, like Spotify's: colourful tiles for your library (Liked Songs, Recents, Playlists, Albums, Artists, Podcasts, Radio) and for genres and moods. Open it with the drawer button at the right end of the search box on a computer, or the **Search** tab on a phone. A genre tile searches Music Assistant (your library and streaming services) for matching playlists and albums, and the page's search box searches for artists, playlists, albums and songs. (Spotify's own categories aren't available through Home Assistant.) |
@@ -108,7 +106,6 @@ Pick a theme in the ⋯ menu (on a computer, the ⋯ button shows top right with
 | Tape Recorder (`tape_recorder`) | Phones | A cassette deck with VU meters, a tape counter and piano keys |
 | Turntable (`turntable`) | Everywhere | A record player in place of the cassette |
 | CD Player (`cd_player`) | Everywhere | A top-loading CD player in place of the cassette |
-| 8-Bit (`eight_bit`) | Everywhere | The Default layout as flat pixel art |
 
 #### Default
 
@@ -155,21 +152,6 @@ turntable_finish: silver
 type: custom:cassette-3d-card
 theme: cd_player
 cd_finish: neo_blue
-```
-
-#### 8-Bit
-
-The Default layout (cover on top, controls below; the same swipe, tap-to-enlarge and zoom) drawn as pixel art, on phones and computers.
-
-- **The cover** is redrawn as a 48 × 48 grid of big pixels in the finish's four shades, with the levels stretched to the picture and a little ordered dither, so every song gets its own pixel portrait. The full-screen view shows the same pixel cover.
-- **The screen**: scanlines, square corners, hard shadows, the Tiny5 pixel font, pixel play / pause / previous / next, a segmented progress bar and a block-knob volume bar. The queue and Connect sheets, the cards under the player on a phone, the ⋯ menu and the Library panel take the finish's colours too. The home screen, full-screen lyrics view and album sleeve keep the normal look.
-- **Finish**: Game Boy (green), Pocket (grey), Amber, Ice, or Colour (the cover keeps its own colours at four levels per channel). With 8-Bit showing, tap *8-Bit* again in the ⋯ menu to switch, or set `px_finish`.
-- A cover from another website that doesn't allow its pixels to be read shows as it is. Covers from Home Assistant, Music Assistant and most streaming services work.
-
-```yaml
-type: custom:cassette-3d-card
-theme: eight_bit
-px_finish: amber
 ```
 
 ### Connect and Music Assistant

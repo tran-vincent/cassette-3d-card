@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- New 8-Bit theme (`theme: eight_bit`, ⋯ → Theme → 8-Bit): the Default layout as flat pixel art on phones and computers. The cover is redrawn as dithered big pixels in the finish's four shades; pixel buttons, a segmented progress bar, scanlines and the Tiny5 font; the queue and Connect sheets, the cards under the player, the ⋯ menu and the Library panel follow the finish. Five finishes (`px_finish`: `gameboy`, `pocket`, `amber`, `ice`, `color`); tap *8-Bit* again in the ⋯ menu to switch. Covers from another site that don't allow reading their pixels show as they are.
 - Tube Amp on computers: the wide amp fills the card, with the same working parts as on a sideways phone.
 - Tube Amp: tap the song title for one-line lyrics in the same green, each line fading in as the last fades out (upright and sideways; remembered). Songs without synced lyrics show a short note, then the title.
 - Tube Amp (upright): a dot-matrix display under the knobs shows the speaker, the volume (MUTE when muted) and where the music comes from with its file type (e.g. QOBUZ · FLAC); it shows a big VOLUME readout while you turn the knob, and a tap opens Connect.

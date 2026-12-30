@@ -33,7 +33,7 @@
  *                             (button and credit), both SIL OFL 1.1, from Fontsource.
  *                             v11.5: Tiny5 400/700 (Latin, Latin Extended,
  *                             Vietnamese; the Tape Recorder deck), SIL OFL 1.1,
- *                             loaded only when the deck or the 8-Bit theme shows.
+ *                             loaded only when the deck shows.
  *   Outside servers the card asks (nothing else leaves Home Assistant):
  *     lrclib.net        lyrics, by title / artist / album / length (see LYRICS; lyrics: false stops it)
  *     en.wikipedia.org  artist biographies, by artist name, plus a free-licence photo from
@@ -472,29 +472,6 @@
  *     wheel (or a trackpad pinch) zooms 1 to ART_ZOOM_MAX; while zoomed the picture follows the mouse, so the
  *     pointer's spot on the cover is the part shown (_artHoverPan). A click beside the cover closes.
  *
- * 8-BIT THEME (v11.190)
- *   theme: eight_bit (or Theme → 8-Bit in the ⋯ menu): the Default theme's layout drawn as flat pixel art, in every layout.
- *   It is NOT a separate scene: _arrange sets BOTH host attributes "art-theme" (so _placeArt, _paintArt, the swipe, the
- *   cover viewer and the phone page all work unchanged) and "px8" (the look). Nothing is drawn on the canvas and three.js
- *   is never loaded for it.
- *   - Finishes (PX_FINISHES, PX_PALETTES): gameboy, pocket, amber, ice (four shades each) and color (the cover keeps its
- *     colours at four levels per channel; the screen uses a dark blue-violet list). px_finish sets the card's default;
- *     with 8-Bit showing, tap "8-Bit" again in the ⋯ menu to go to the next one (_pxFinish, _setPxFinish, localStorage
- *     c3d-px-finish). _pxApply puts the shades on the host as --px0 (darkest) to --px3 (lightest) and sets px-finish.
- *   - The cover (_artLoad -> pixelateCover): the loaded picture is cropped square, drawn on a PX_CELLS (48) x 48 grid, its
- *     levels stretched to the picture's own range (3rd to 97th percentile), a 4 x 4 ordered dither (PX_BAYER) picks one of
- *     the four shades, and the result is a PNG data link set as the cover's src (image-rendering: pixelated). The viewer
- *     gets the same link (class px on .art-big). Results are kept in PX_COVERS (48) by "cover link|finish".
- *     A cover from another site that does not allow its pixels to be read (no CORS) shows as it is: _artLoad first asks
- *     with crossOrigin, and when that fails loads it plainly (then pixelateCover returns '' and the original shows).
- *   - Look (CSS at the end of CARD_CSS, all under :host([px8])): the Tiny5 font (loadDeckFont, fetched on first use),
- *     scanlines, square corners, hard shadows, a pixel frame round the cover, segmented progress / volume bars with a block
- *     knob, pixel icons (PX_BITMAPS 9 x 9 -> pxIcon -> CSS masks --px-i-play / pause / next / prev) on the main buttons,
- *     and the page cards, Queue / Connect sheets, ⋯ menu and Library panel in the finish's colours. Spotify's green accents
- *     become --px3. Where a phone rule is more specific the px8 rule uses !important.
- *   - Not restyled (still the normal look): the home screen, the full-screen lyrics view, the artist bio panel and the
- *     album sleeve dialog.
- *
  * LIKED SONGS (v11.55)
  *   liked_songs (default true): the home screen's grid starts with a Liked Songs tile (gradient + heart, .hm-liked),
  *   like Spotify's. It plays Music Assistant's built-in "All favorited tracks" playlist, which collects the songs
@@ -838,10 +815,8 @@
  *                            # v11.5: tape_recorder = the Tape Recorder deck on phones (see TAPE RECORDER THEME)
  *                            # v11.16: turntable = a record player in every layout (see TURNTABLE THEME)
  *                            # v11.21: cd_player = a CD player in every layout (see CD PLAYER THEME)
- *                            # v11.190: eight_bit = the Default layout as pixel art (see 8-BIT THEME)
  *   turntable_finish: black  # black, silver, or oak
  *   cd_finish: clear         # v11.21: clear, black, white, neon_yellow, neo_blue
- *   px_finish: gameboy       # v11.190: 8-Bit finish: gameboy, pocket, amber, ice, color
  *   artist_bio: true         # v11.21: artist biographies from Wikipedia (see ARTIST BIO)
  *   liked_songs: true        # v11.55: a Liked Songs tile first on the home screen (see LIKED SONGS)
  *   liked_songs_uri: library://playlist/1   # v11.55: optional; the playlist it plays (found by name when left out)
@@ -901,9 +876,6 @@
  *                              scene setDeck(); card _themeName(), _setTheme(), _setDeck(), _deckFrame(), _bindDeck(),
  *                              _bindCue(), _cueStart(), _cueTick(), _cueEnd(), _deckPlay(), _deckStop(), _paintDeck(),
  *                              _paintDeckTime(), _wheel(), _deckRun(), _deckFrameTick()
- *   (v11.190) ................. 8-Bit theme (theme: eight_bit, px_finish): PX_FINISH_KEY, PX_FINISHES, PX_FINISH_NAMES, PX_PALETTES, PX_CELLS,
- *                              PX_BAYER, PX_COVERS, PX_BITMAPS, PX_ICON, pxIcon(), pixelateCover(), pxCover(); card _pxFinish(), _setPxFinish(),
- *                              _pxApply(); _arrange sets art-theme + px8; _artLoad pixelates; the CSS block "8-Bit theme" ends CARD_CSS.
  *   (v11.189) ................. Karaoke fill removed: _kfill only clears .kf, so the current lyric line is plain bright white again.
  *   (v11.188) ................. Tube Amp: the title and the artist line scroll back and forth when too long (_fitAmpTitle).
  *   (v11.187) ................. Tube Amp: all buttons look pushed in while pressed (:active / .down from pointer events);
@@ -1414,11 +1386,6 @@
  *   - (v11.17) "Jump back in" flashing between songs: Music Assistant's browser players go idle for ~1 s
  *     between songs. _src() keeps the same player's last song for TRACK_HOLD_MS (2.5 s, el._srcHold) and looks
  *     again when it runs out (el._holdT), so a real stop still shows Jump back in, 2.5 s later.
- *   - (v11.190) 8-Bit theme: el.hasAttribute('px8') says if it shows (art-theme is on too); el.getAttribute('px-finish');
- *     --px0..--px3 on el.style are the shades. Cover not pixelated: el._els.artImg.src should start with data:image/png;
- *     el._artWant is "cover link|finish"; a cover from another site without CORS shows plain (check the console for a
- *     blocked image). Wrong finish after a menu pick: localStorage 'c3d-px-finish'. Plain text instead of Tiny5: the
- *     fonts/tiny5-*.woff2 requests in the Network tab. A phone rule beating the look: add !important in the px8 block.
  *   - (v11.33) Default (cover art) theme: el.hasAttribute('art-theme') says if it shows; placed by _placeArt
  *     (el._els.artBox.style left / top / width; on the upright phone it sits in .pgs). Cover not changing:
  *     el._artWant is the picture asked for. Viewer: el._els.artView.open, el._az its zoom; el._closeArtView().
@@ -1499,7 +1466,6 @@
     theme: 'default',          // v11.33: 'default' = big cover art, 'cassette' = the 3D cassette; v11.5: 'tape_recorder' (phones); v11.16: 'turntable'; v11.21: 'cd_player'. The ⋯ menu can change it per browser
     turntable_finish: 'black', // The ⋯ menu can override the finish per browser.
     cd_finish: 'clear',
-    px_finish: 'gameboy',      // v11.190: 8-Bit theme finish: gameboy, pocket, amber, ice, color. The ⋯ menu can override it per browser
   };
   const ARTIST_BIO_CACHE = new Map();
   const ARTIST_BIO_LIMIT = 32;
@@ -1588,7 +1554,6 @@
   border-radius: 1.4%; box-shadow: 0 18px 48px rgba(0, 0, 0, .6); transform-origin: 50% 50%; will-change: transform;
   cursor: zoom-in; -webkit-user-drag: none;
 }
-.art-big.px { image-rendering: pixelated; border-radius: 0; } /* v11.190: 8-Bit theme */
 .art-big.ease { transition: transform .32s cubic-bezier(.2, .8, .2, 1); }
 .art-big.track { transition: transform .12s ease-out; }
 .art-view.zoomed .art-big { cursor: zoom-out; }
@@ -1615,75 +1580,6 @@
     9: '111 101 111 001 111', '-': '000 000 111 000 000',
     N: '111 101 101 101 101', O: '111 101 101 101 111', '*': '000 000 111 000 000',
   };
-  // v11.190: 8-Bit theme. Finishes (four shades each, dark to light; the cover is redrawn in them, except 'color', which keeps
-  // the cover's own colours at four levels per channel and only uses its list for the screen), the saved choice, the cover grid.
-  const PX_FINISH_KEY = 'c3d-px-finish';
-  const PX_FINISHES = ['gameboy', 'pocket', 'amber', 'ice', 'color'];
-  const PX_FINISH_NAMES = { gameboy: 'Game Boy', pocket: 'Pocket', amber: 'Amber', ice: 'Ice', color: 'Colour' };
-  const PX_PALETTES = {
-    gameboy: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'],
-    pocket: ['#1b1c17', '#56594c', '#a0a38f', '#d5d7c4'],
-    amber: ['#1a0e00', '#5a3300', '#b87400', '#ffb000'],
-    ice: ['#071a26', '#1f4f6e', '#5aa0c6', '#d6f0ff'],
-    color: ['#0e1024', '#2c3166', '#6e78d6', '#f2eee0'],
-  };
-  const PX_CELLS = 48; // the cover is redrawn on a 48 x 48 grid of big pixels
-  const PX_BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; // 4 x 4 ordered dither (0-15)
-  const PX_COVERS = new Map(); // "cover link|finish" -> PNG data link, so swiping back is instant (kept to 48)
-  // 9 x 9 pixel icons (# = lit), drawn by CSS masks on the main buttons.
-  const PX_BITMAPS = {
-    play: ['..#......', '..##.....', '..###....', '..####...', '..#####..', '..####...', '..###....', '..##.....', '..#......'],
-    pause: ['.##...##.', '.##...##.', '.##...##.', '.##...##.', '.##...##.', '.##...##.', '.##...##.', '.##...##.', '.##...##.'],
-    next: ['#......##', '##.....##', '###....##', '####...##', '#####..##', '####...##', '###....##', '##.....##', '#......##'],
-    prev: ['##......#', '##.....##', '##....###', '##...####', '##..#####', '##...####', '##....###', '##.....##', '##......#'],
-  };
-  // Turns a bitmap into a CSS url(...) of an SVG made of one rectangle per run of lit pixels (crisp edges).
-  const pxIcon = (rows) => {
-    let d = '';
-    rows.forEach((row, y) => { for (const m of row.matchAll(/#+/g)) d += `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`; });
-    return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'><path d='${d}'/></svg>`)}")`;
-  };
-  const PX_ICON = Object.fromEntries(Object.entries(PX_BITMAPS).map(([k, rows]) => [k, pxIcon(rows)]));
-  // Redraws a loaded cover on the PX_CELLS grid in the finish's four shades (levels stretched to the cover's own range,
-  // 4 x 4 ordered dither); 'color' keeps the cover's colours at four levels per channel. Returns a PNG data link, or ''
-  // when the browser won't let the pixels be read (a cover from another site that doesn't allow it).
-  function pixelateCover(img, finish) {
-    try {
-      const n = PX_CELLS, c = document.createElement('canvas');
-      c.width = c.height = n;
-      const x = c.getContext('2d', { willReadFrequently: true });
-      const side = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
-      x.imageSmoothingQuality = 'high';
-      x.drawImage(img, sx, sy, side, side, 0, 0, n, n);
-      const im = x.getImageData(0, 0, n, n), d = im.data, dither = (p) => (PX_BAYER[(((p / n) | 0) & 3) * 4 + ((p % n) & 3)] + 0.5) / 16 - 0.5;
-      if (finish === 'color') {
-        for (let i = 0; i < d.length; i += 4) {
-          const t = dither(i / 4) * 0.8;
-          for (let k = 0; k < 3; k++) d[i + k] = Math.min(3, Math.max(0, Math.round(d[i + k] / 85 + t))) * 85;
-          d[i + 3] = 255;
-        }
-      } else {
-        const pal = (PX_PALETTES[finish] || PX_PALETTES.gameboy).map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)));
-        const lum = [];
-        for (let i = 0; i < d.length; i += 4) lum.push(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]);
-        const sorted = [...lum].sort((a, b) => a - b), lo = sorted[Math.floor(sorted.length * 0.03)], hi = Math.max(lo + 24, sorted[Math.floor(sorted.length * 0.97)]);
-        for (let p = 0; p < lum.length; p++) {
-          const q = Math.min(3, Math.max(0, Math.round(Math.min(1, Math.max(0, (lum[p] - lo) / (hi - lo))) * 3 + dither(p) * 0.9))), col = pal[q];
-          d[p * 4] = col[0]; d[p * 4 + 1] = col[1]; d[p * 4 + 2] = col[2]; d[p * 4 + 3] = 255;
-        }
-      }
-      x.putImageData(im, 0, 0);
-      return c.toDataURL('image/png');
-    } catch (e) { return ''; }
-  }
-  // The pixelated cover for a key, made once (the newest 48 are kept).
-  function pxCover(key, img, finish) {
-    if (PX_COVERS.has(key)) return PX_COVERS.get(key);
-    const url = pixelateCover(img, finish);
-    if (url) { if (PX_COVERS.size >= 48) PX_COVERS.delete(PX_COVERS.keys().next().value); PX_COVERS.set(key, url); }
-    return url;
-  }
-
   const TN_RPM_KEY = 'c3d-tn-rpm';       // localStorage (v11.16): '33' or '45', how fast the record turns (looks only)
   // v11.16: the turntable drawing, in its own units (viewBox 0 0 1100 800): platter centre and radii, the tonearm's
   // pivot, its length (pivot to needle) and rest angle, and the record's outer / inner groove and label radius.
@@ -3729,7 +3625,7 @@
       if (this.hasAttribute('deck')) this._paintDeck(src); // v11.5
       const theme = this._themeName();
       if ((theme === 'turntable') !== this.hasAttribute('tn') || (theme === 'cd_player') !== this.hasAttribute('cd-player') ||
-          (theme === 'default' || theme === 'eight_bit') !== this.hasAttribute('art-theme') || (theme === 'eight_bit') !== this.hasAttribute('px8')) this._arrange(); // v11.190: eight_bit
+          (theme === 'default') !== this.hasAttribute('art-theme')) this._arrange();
       if (this.hasAttribute('tn')) this._paintTn(src); // v11.16
       if (this.hasAttribute('cd-player')) this._paintCd(src);
       if (this.hasAttribute('jukebox')) this._paintJbx(src); // v11.158 (v11.169: the drawn desktop jukebox is gone)
@@ -5214,18 +5110,9 @@
       this.toggleAttribute('amp', amp);
       if (amp && phone) this._placeAmp(w, h);
       if (amp && !phone) this._placeAmpl(w, h, f); // v11.171: sideways; v11.183: computers too (the wide amp)
-      // v11.190: the 8-Bit theme is the Default theme's layout (cover, swipe, viewer, phone page) with a pixel look: it sets
-      // art-theme too, plus px8 (the look) and px-finish (the colours).
-      const px = theme === 'eight_bit';
-      const pxChanged = this.hasAttribute('px8') !== px || (px && this.getAttribute('px-finish') !== this._pxFinish());
-      const art = theme === 'default' || px; // v11.33: the Default theme: a big cover in the cassette's frame
+      const art = theme === 'default'; // v11.33: the Default theme: a big cover in the cassette's frame
       const artChanged = this.hasAttribute('art-theme') !== art;
       this.toggleAttribute('art-theme', art);
-      this.toggleAttribute('px8', px);
-      if (px) {
-        this._pxApply();
-        if (!this._pxFont) { this._pxFont = true; loadDeckFont(); } // the Tiny5 pixel font, fetched once
-      } else if (this.hasAttribute('px-finish')) this._pxApply(false);
       // v11.58: desktop Default theme: the player is a page that scrolls, with About the artist below (Spotify)
       const dpage = this._dpageOk(art, phone, land);
       if (dpage !== this.hasAttribute('dpage')) {
@@ -5236,7 +5123,7 @@
         queueMicrotask(() => { this._paintArtistBio(this._src()); this._paintDesktopArtistBio(this._src()); });
       }
       if (art) this._placeArt(f, w, h, show);
-      if ((artChanged || pxChanged) && art) this._paintArt(this._src()); // v11.190: pxChanged: the cover is redrawn in the new look
+      if (artChanged && art) this._paintArt(this._src());
       if (artChanged && art && this._phoneFixed()) this._showControls(this._input); // v11.38: never faded in this theme on a phone
       if (artChanged && !art) this._closeArtView();
       const scrolledOut = !!(phone && f && f.y + f.h <= 0);
@@ -5908,8 +5795,6 @@
             this._setFinish(this._nextTnFinish());
           } else if (act.dataset.v === 'cd_player' && this._themeName() === 'cd_player') {
             this._setCdFinish(this._cdFinish(true));
-          } else if (act.dataset.v === 'eight_bit' && this._themeName() === 'eight_bit') {
-            this._setPxFinish(this._pxFinish(true)); // v11.190
           } else {
             this._setTheme(act.dataset.v);
           }
@@ -6007,19 +5892,11 @@
         button.title = action;
         button.setAttribute('aria-label', button.textContent + '. ' + action);
       }
-      // v11.190: 8-Bit shows its finish; picking it again switches to the next finish
-      const pxButton = E.menu.querySelector('[data-v="eight_bit"]');
-      if (pxButton) {
-        const next = PX_FINISH_NAMES[this._pxFinish(true)];
-        pxButton.textContent = '8-Bit · ' + PX_FINISH_NAMES[this._pxFinish()];
-        pxButton.title = th === 'eight_bit' ? 'Switch to ' + next : 'Select 8-Bit';
-        pxButton.setAttribute('aria-label', pxButton.textContent + '. ' + pxButton.title);
-      }
       // v11.22: "Use card theme (…)" shows while this browser has its own theme pick
       let picked = null;
       try { picked = localStorage.getItem(THEME_KEY); } catch (e) { picked = this._themeNow || null; }
       const reset = E.menu.querySelector('[data-act="themereset"]');
-      const cardTheme = { default: 'Default', cassette: 'Cassette', tape_recorder: 'Tape Recorder', turntable: 'Turntable', cd_player: 'CD Player', jukebox: 'Jukebox', tube_amp: 'Tube Amp', eight_bit: '8-Bit' }[this._config.theme] || 'Default';
+      const cardTheme = { default: 'Default', cassette: 'Cassette', tape_recorder: 'Tape Recorder', turntable: 'Turntable', cd_player: 'CD Player' }[this._config.theme] || 'Default';
       reset.hidden = !picked;
       reset.textContent = `Use card theme (${cardTheme})`;
       const first = E.menu.querySelector('button:not([hidden])');
@@ -10079,34 +9956,6 @@
       this._paintCd(this._src());
     }
 
-    // v11.190: the 8-Bit finish for this browser (menu choice, else px_finish, else gameboy); next = the one after it.
-    _pxFinish(next = false) {
-      let saved = this._pxFinishChoice;
-      try { saved = localStorage.getItem(PX_FINISH_KEY) || saved; } catch (e) { /* browser storage is optional */ }
-      const finish = [saved, this._config.px_finish].find((value) => PX_FINISHES.includes(value)) || 'gameboy';
-      return next ? PX_FINISHES[(PX_FINISHES.indexOf(finish) + 1) % PX_FINISHES.length] : finish;
-    }
-
-    // v11.190: sets the 8-Bit finish for this browser and redraws (screen colours and the cover).
-    _setPxFinish(finish) {
-      try { localStorage.setItem(PX_FINISH_KEY, finish); } catch (e) { this._pxFinishChoice = finish; }
-      this._pxApply();
-      this._paintArt(this._src());
-    }
-
-    // v11.190: puts the finish's four shades on the card as --px0 (darkest) to --px3 (lightest) and the px-finish attribute
-    // (apply false: takes them off again, when another theme is picked).
-    _pxApply(on = true) {
-      const finish = this._pxFinish();
-      if (!on) {
-        this.removeAttribute('px-finish');
-        PX_PALETTES.gameboy.forEach((c, i) => this.style.removeProperty('--px' + i));
-        return;
-      }
-      if (this.getAttribute('px-finish') !== finish) this.setAttribute('px-finish', finish);
-      PX_PALETTES[finish].forEach((c, i) => this.style.setProperty('--px' + i, c));
-    }
-
     // Wide desktop panels sit beside the CD. Narrow panels can overlap it.
     _cdSidePanel() {
       return (this._view === 'lyrics' || this._view === 'queue') &&
@@ -10993,31 +10842,22 @@
     }
 
     // Loads a new cover off screen and swaps it in once ready, so the old one stays until then.
-    // v11.190: in the 8-Bit theme the picture is redrawn as big pixels first (pixelateCover); a cover the browser won't let
-    // it read (another site, no CORS) shows as it is. _artWant is "cover link|finish" so a new finish redraws the same cover.
     _artLoad(art) {
-      const E = this._els, finish = this.hasAttribute('px8') ? this._pxFinish() : '', want = art + '|' + finish;
-      if (want === this._artWant) return;
-      this._artWant = want;
+      const E = this._els;
+      if (art === this._artWant) return;
+      this._artWant = art;
       const none = () => { E.artImg.hidden = true; E.artImg.removeAttribute('src'); E.artBox.classList.add('empty'); };
       if (!art) { none(); return; }
-      const load = (cors) => {
-        const pre = new Image();
-        pre.decoding = 'async';
-        if (cors) pre.crossOrigin = 'anonymous'; // pixels of another site's cover can only be read when it allows it
-        pre.onload = () => {
-          if (this._artWant !== want) return;
-          E.artImg.src = (finish && pxCover(want, pre, finish)) || art;
-          E.artImg.hidden = false;
-          E.artBox.classList.remove('empty');
-        };
-        pre.onerror = () => {
-          if (this._artWant !== want) return;
-          if (cors) load(false); else none();
-        };
-        pre.src = art;
+      const pre = new Image();
+      pre.decoding = 'async';
+      pre.onload = () => {
+        if (this._artWant !== art) return;
+        E.artImg.src = art;
+        E.artImg.hidden = false;
+        E.artBox.classList.remove('empty');
       };
-      load(!!finish && !art.startsWith('/'));
+      pre.onerror = () => { if (this._artWant === art) none(); };
+      pre.src = art;
     }
 
     // Skips (dir -1 = next, 1 = previous): the cover slides out that way and the space slides back from the other side.
@@ -11123,7 +10963,6 @@
       const r = img.naturalWidth / img.naturalHeight;
       E.artBig.style.setProperty('--ar', r > 0 && Number.isFinite(r) ? r.toFixed(4) : '1');
       E.artBig.src = img.src;
-      E.artBig.classList.toggle('px', this.hasAttribute('px8') && img.src.startsWith('data:')); // v11.190: the pixel cover stays crisp
       this._az = { s: 1, tx: 0, ty: 0 };
       this._artApply();
       this._closeMenu();
@@ -11267,7 +11106,7 @@
     _themeName() {
       let t = null;
       try { t = localStorage.getItem(THEME_KEY); } catch (e) { t = this._themeNow; }
-      const ok = (v) => ['default', 'cassette', 'tape_recorder', 'turntable', 'cd_player', 'jukebox', 'tube_amp', 'eight_bit'].includes(v); // v11.190: eight_bit; v11.170: tube_amp; v11.157: jukebox; // v11.33: cassette
+      const ok = (v) => ['default', 'cassette', 'tape_recorder', 'turntable', 'cd_player', 'jukebox', 'tube_amp'].includes(v); // v11.170: tube_amp; v11.157: jukebox; // v11.33: cassette
       const small = this.hasAttribute('phone') || this.hasAttribute('land'), fit = (v) => ok(v) && (small || v !== 'jukebox'); // v11.169: Jukebox is phones only (v11.183: Tube Amp everywhere; computers get the wide amp)
       return fit(t) ? t : fit(this._config.theme) ? this._config.theme : 'default';
     }
@@ -15107,95 +14946,6 @@ ha-card:not(:has(.ctl .pp.on)) .ln.cur.kf { animation-play-state: paused; }
   content: ""; position: absolute; left: 0; right: 0; top: 100%; height: calc(var(--u, 1) * 32px); pointer-events: none;
   background: linear-gradient(180deg, color-mix(in srgb, var(--c3d-bar-bg, var(--c3d-bg-top, rgb(83, 83, 83))) 85%, transparent), transparent);
 } /* v11.42: highlighted, as in Spotify */
-/* ---------- v11.190: 8-Bit theme ----------
-   The Default theme's layout (host attribute art-theme) drawn as pixel art. Host attribute px8; the finish's four shades are
-   --px0 (darkest) to --px3 (lightest), set on the host by _pxApply; the cover is redrawn as big pixels in _artLoad. Square
-   corners, hard shadows, scanlines, the Tiny5 font, a segmented progress bar and pixel icons on the main buttons. Last in
-   CARD_CSS so it wins over the sizes above (!important where a phone rule is more specific). */
-:host([px8]) {
-  --pxf: Tiny5, ui-monospace, Menlo, monospace;
-  --px-i-play: ${PX_ICON.play}; --px-i-pause: ${PX_ICON.pause}; --px-i-next: ${PX_ICON.next}; --px-i-prev: ${PX_ICON.prev};
-  --px-lines: repeating-linear-gradient(0deg, transparent 0 3px, rgba(0, 0, 0, .16) 3px 4px);
-}
-:host([px8]) ha-card { border-radius: 0; color: var(--px3); background-color: var(--px0) !important; background-image: var(--px-lines) !important; }
-:host([px8][spx]) .pg { background: var(--px0) var(--px-lines); background-attachment: local; }
-:host([px8][pgdown]) .top, :host([px8][spx][phone][pgdown]) .top { background: var(--px0); box-shadow: 0 4px 0 var(--px1); }
-:host([px8][spx][phone][pgdown]) .top::after { content: none; }
-/* the cover: a pixel frame and a hard shadow */
-:host([px8]) .art-box { border: clamp(3px, 1.4cqw, 7px) solid var(--px3); border-radius: 0 !important; background-color: var(--px1); background-image: none; box-shadow: clamp(5px, 2cqw, 10px) clamp(5px, 2cqw, 10px) 0 var(--px1); }
-:host([px8]) .art-box img { image-rendering: pixelated; }
-/* text: Tiny5 */
-:host([px8]) .np .ti, :host([px8]) .np .ar, :host([px8]) .prog .tc, :host([px8]) .art-title, :host([px8]) .tm-ti, :host([px8]) .tm-ar, :host([px8]) .top .tt,
-:host([px8]) .npx-t, :host([px8]) .menu, :host([px8]) .toast { font-family: var(--pxf); font-weight: 400; letter-spacing: .03em; }
-:host([px8]) .np .ti, :host([px8]) .art-title { color: var(--px3); text-transform: uppercase; }
-:host([px8][phone]) .np .ti { font-size: 1.25em; }
-:host([px8]) .np .ar, :host([px8]) .prog .tc, :host([px8]) .npx-t { color: var(--px2); text-transform: uppercase; }
-:host([px8]) .lyr, :host([px8]) .lyr * { font-family: var(--pxf); font-weight: 400; color: var(--px3); text-shadow: 2px 2px 0 var(--px1); }
-/* buttons: square, no soft shadows; the main four draw pixel icons */
-:host([px8]) .ctl button:not(.quality-sticker) { filter: none; color: var(--px3); border-radius: 0 !important; transition: none; }
-:host([px8]) .ctl button:not(.quality-sticker):active { transform: translateY(2px); }
-:host([px8]) .ctl button:focus-visible { outline: 3px solid var(--px2); outline-offset: 2px; }
-:host([px8]) .ctl button svg { shape-rendering: crispEdges; }
-:host([px8]) .ctl .pv svg, :host([px8]) .ctl .nx svg, :host([px8]) .ctl .pp svg { display: none !important; }
-:host([px8]) .ctl .pv::before, :host([px8]) .ctl .nx::before, :host([px8]) .ctl .pp::before {
-  content: ""; display: block; width: 50%; aspect-ratio: 1; background: currentColor;
-  -webkit-mask: var(--px-i-play) center / contain no-repeat; mask: var(--px-i-play) center / contain no-repeat;
-}
-:host([px8]) .ctl .pv::before { -webkit-mask-image: var(--px-i-prev); mask-image: var(--px-i-prev); }
-:host([px8]) .ctl .nx::before { -webkit-mask-image: var(--px-i-next); mask-image: var(--px-i-next); }
-:host([px8]) .ctl .pp.on::before { -webkit-mask-image: var(--px-i-pause); mask-image: var(--px-i-pause); }
-:host([px8]) .ctl button.pp { background: var(--px3) !important; color: var(--px0); box-shadow: 0 5px 0 var(--px1); }
-:host([px8]) .ctl button.pp:hover { transform: none; background: var(--px2) !important; }
-:host([px8]) .ctl button.pp:active { transform: translateY(5px); box-shadow: none; }
-:host([px8]) .ctl .sh, :host([px8]) .ctl .rp, :host([px8]) .ctl .lk, :host([px8]) .ctl .npx button, :host([px8]) .ctl .ext button { color: var(--px2); }
-:host([px8]) .ctl [aria-pressed="true"] { color: var(--px3); }
-/* the progress and volume bars: chunky segments and a block knob */
-:host([px8]) .bar::before, :host([px8]) .bar .fill { height: 12px !important; margin-top: -6px !important; border-radius: 0 !important; background: repeating-linear-gradient(90deg, var(--px-seg) 0 6px, transparent 6px 8px) !important; }
-:host([px8]) .bar::before { --px-seg: var(--px1); }
-:host([px8]) .bar .fill, :host([px8]) .bar:hover .fill, :host([px8]) .bar.drag .fill { --px-seg: var(--px3); }
-:host([px8]) .bar .knob { width: 8px !important; height: 22px !important; margin: -11px 0 0 -4px !important; border-radius: 0 !important; background: var(--px3) !important; box-shadow: 2px 2px 0 var(--px1) !important; }
-/* the ⋯ menu */
-:host([px8]) .menu { background: var(--px0); color: var(--px3); border: 3px solid var(--px3); border-radius: 0; box-shadow: 6px 6px 0 var(--px1); -webkit-backdrop-filter: none; backdrop-filter: none; }
-:host([px8]) .menu button { border-radius: 0; color: var(--px3); }
-:host([px8]) .menu button:hover, :host([px8]) .menu button:focus-visible { background: var(--px3); color: var(--px0); }
-:host([px8]) .menu .mh { color: var(--px2); text-transform: uppercase; }
-:host([px8]) .top .t1, :host([px8]) .top .t2 { font-family: var(--pxf); font-weight: 400; color: var(--px3); }
-:host([px8]) .top button, :host([px8]) .dmore, :host([px8]) .fsx { color: var(--px3); border-radius: 0; filter: none; }
-:host([px8]) .top svg, :host([px8]) .dmore svg { shape-rendering: crispEdges; }
-/* the cards under the player (phone page) */
-:host([px8]) .pgc { font-family: var(--pxf); }
-:host([px8]) .pgc > section, :host([px8]) .pgc > section.pgl { border-radius: 0; background: var(--px0) !important; color: var(--px3); border: 3px solid var(--px2); box-shadow: 5px 5px 0 var(--px1); transition: none; }
-:host([px8]) .pgh h3 { font-family: var(--pxf); font-weight: 400; text-transform: uppercase; letter-spacing: .04em; color: var(--px3); }
-:host([px8]) .pgc :is(p, span, a, b, h4) { font-family: var(--pxf); }
-:host([px8]) .pgqo, :host([px8]) .pgdo { border: 3px solid var(--px2); border-radius: 0; color: var(--px3); font-family: var(--pxf) !important; font-weight: 400 !important; text-transform: uppercase; }
-:host([px8]) .pgdi { border-radius: 0; background: var(--px1); color: var(--px3); }
-:host([px8]) .pglx { border-radius: 0; background: var(--px1); color: var(--px3); }
-/* the Queue and Connect sheets */
-:host([px8]) .qp { background: var(--px0); color: var(--px3); border: 3px solid var(--px3); border-radius: 0; box-shadow: 6px 6px 0 var(--px1); -webkit-backdrop-filter: none; backdrop-filter: none; font-family: var(--pxf); }
-:host([px8]) .qp * { font-family: var(--pxf); }
-:host([px8]) .qp :is(.ti, h3, .tab.on, b) { color: var(--px3); font-weight: 400; }
-:host([px8]) .qp :is(.ar, .msg, .queue-summary, .tab, .k, .qx) { color: var(--px2); font-weight: 400; }
-:host([px8]) .tab.on::after { height: 4px; border-radius: 0; background: var(--px3); }
-:host([px8]) .qp .row, :host([px8]) .qp .npc, :host([px8]) .qp .art, :host([px8]) .qp .art img { border-radius: 0 !important; }
-:host([px8]) .ql .row:hover, :host([px8]) .ql .row.cur { background: var(--px1); }
-:host([px8]) .qp.qu, :host([px8]) .qp.cp { background: var(--px0) !important; border: 4px solid var(--px3) !important; border-radius: 0 !important; box-shadow: 6px 6px 0 var(--px1) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-:host([px8]) .qp * { font-family: var(--pxf) !important; }
-:host([px8]) .qp :is(.ti, h3, b, .tab.on) { color: var(--px3) !important; }
-:host([px8]) .qp :is(.ar, .k, .msg, .queue-summary, .du, .tab, .qx) { color: var(--px2) !important; }
-:host([px8]) .qp .npc { background: var(--px1) !important; border: 3px solid var(--px2) !important; }
-:host([px8]) .qp button { border-radius: 0 !important; }
-:host([px8]) .qresize::before { border-radius: 0; background: var(--px2); }
-:host([px8]) .qdim { background: rgba(0, 0, 0, .5) !important; }
-:host([px8]) .qmini .mbar { border-radius: 0; }
-:host([px8]) .np .dev, :host([px8]) .np .dev * { font-family: var(--pxf); font-weight: 400; color: var(--px2); text-transform: uppercase; }
-:host([px8]) .dmore { background: var(--px0) !important; color: var(--px3); border: 3px solid var(--px3); border-radius: 0 !important; box-shadow: 3px 3px 0 var(--px1); }
-:host([px8]) .libsheet { background: var(--px0) !important; color: var(--px3); border: 4px solid var(--px3); border-radius: 0; box-shadow: 6px 6px 0 var(--px1); -webkit-backdrop-filter: none; backdrop-filter: none; }
-:host([px8]) .libsheet * { font-family: var(--pxf) !important; border-radius: 0; }
-/* Spotify's green accents become the lightest shade */
-:host([px8]) .ctl :is(.sh.on, .rp.on, .lk.on, .phone-lyrics.on, .ext button.on, .ext button.cb.away, .npx-c.away) { color: var(--px3) !important; }
-:host([px8]) .ctl :is(.sh.on, .rp.on, .ext button.on)::after { border-radius: 0; background: var(--px3); }
-:host([px8]) .npx-c.away svg { color: var(--px3); }
-:host([px8]) :is(.np .q.ll, .ql .row.cur .ti, .nxs.on, .cp .row.dev.cur .ic, .cp .row.dev.cur .ti, .cp .row.dev.cur .ar, .cp .row.dev.cur .end, .qh .dev, .qh .dev *) { color: var(--px3) !important; }
 `;
 
   // v11.5: the Tape Recorder deck's keys: [key, label, icon path, what it does (aria-label)].
@@ -15531,7 +15281,7 @@ ha-card:not(:has(.ctl .pp.on)) .ln.cur.kf { animation-play-state: paused; }
       <section class="art-player" aria-label="Cover art"><div class="art-title" aria-hidden="true"></div><div class="art-box empty off" role="button" tabindex="-1" aria-label="Cover art" aria-haspopup="dialog"><img alt="" draggable="false" hidden></div></section>
       <dialog class="art-view" aria-label="Cover art" tabindex="-1"><button class="art-x" type="button" aria-label="Close">${svgIcon('xThin')}</button><img class="art-big" alt="" draggable="false"></dialog>
       <header class="top"><div class="tmini" aria-hidden="true" inert><button class="tm-open" type="button" aria-label="Back to the player"><span class="tm-l1"><b class="tm-ti"></b><span class="tm-ar"></span></span><span class="tm-l2">${svgIcon('speakerBox')}<span class="tm-src"></span></span></button><button class="tm-lk" type="button" aria-label="Save to your favourites" hidden></button><button class="tm-pp" type="button" aria-label="Play"><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a.6.6 0 0 0 .92.5l10.1-6.4a.6.6 0 0 0 0-1L8.92 5.1A.6.6 0 0 0 8 5.6z"/></svg><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button><i class="tm-bar"></i></div><button class="tdn" type="button" aria-label="Back">${svgIcon('chevDown')}</button><div class="tt"><span class="t1"></span><span class="t2"></span></div><button class="more" type="button" aria-label="More" aria-haspopup="menu">${svgIcon('more')}</button></header>
-      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="home" hidden>Home</button><button type="button" role="menuitem" data-act="fs">Full screen</button><button type="button" role="menuitemcheckbox" aria-checked="false" data-act="ambient" hidden>Ambient lights</button><div class="mh" role="presentation">Theme</div><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="default">Default</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="cassette">Cassette</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="tape_recorder">Tape Recorder</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="turntable">Turntable</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="cd_player">CD Player</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="jukebox">Jukebox</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="tube_amp">Tube Amp</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="eight_bit">8-Bit</button><button type="button" role="menuitem" data-act="themereset" hidden>Use card theme</button></div>
+      <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-act="home" hidden>Home</button><button type="button" role="menuitem" data-act="fs">Full screen</button><button type="button" role="menuitemcheckbox" aria-checked="false" data-act="ambient" hidden>Ambient lights</button><div class="mh" role="presentation">Theme</div><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="default">Default</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="cassette">Cassette</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="tape_recorder">Tape Recorder</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="turntable">Turntable</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="cd_player">CD Player</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="jukebox">Jukebox</button><button type="button" role="menuitemradio" aria-checked="false" data-act="theme" data-v="tube_amp">Tube Amp</button><button type="button" role="menuitem" data-act="themereset" hidden>Use card theme</button></div>
       <button class="dmore" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false">${svgIcon('more')}</button>
       <button class="fsx" type="button" aria-label="Exit full screen">${svgIcon('chevDown')}</button>
       <div class="ctl" role="toolbar" aria-label="Playback controls">
@@ -15684,7 +15434,6 @@ ha-card:not(:has(.ctl .pp.on)) .ln.cur.kf { animation-play-state: paused; }
     theme: ['Theme', 'Tape Recorder is for phones; each browser can change it in the ⋯ menu'],
     turntable_finish: ['Turntable finish', 'Black, Silver, or Oak'],
     cd_finish: ['CD Player finish', 'Clear, Black, White, Neon Yellow or Neon Blue'],
-    px_finish: ['8-Bit finish', 'Game Boy, Pocket, Amber, Ice or Colour'],
     source: ['Source', ''],
     height: ['Height', 'Outside panel views, e.g. 460px'],
     label_a: ['Label side A', 'Shown when nothing plays'],
@@ -15704,10 +15453,9 @@ ha-card:not(:has(.ctl .pp.on)) .ln.cur.kf { animation-play-state: paused; }
     return [
       { name: 'entity', selector: { entity: { filter: { domain: 'media_player' } } } },
       { name: 'controls', selector: { select: { mode: 'dropdown', options: [opt('auto', 'Automatic (fade while playing)'), opt('tap', 'On tap'), opt('always', 'Always'), opt('off', 'Never')] } } },
-      { name: 'theme', selector: { select: { mode: 'dropdown', options: [opt('default', 'Default'), opt('cassette', 'Cassette'), opt('tape_recorder', 'Tape Recorder'), opt('turntable', 'Turntable'), opt('cd_player', 'CD Player'), opt('eight_bit', '8-Bit')] } } },
+      { name: 'theme', selector: { select: { mode: 'dropdown', options: [opt('default', 'Default'), opt('cassette', 'Cassette'), opt('tape_recorder', 'Tape Recorder'), opt('turntable', 'Turntable'), opt('cd_player', 'CD Player')] } } },
       { name: 'turntable_finish', selector: { select: { mode: 'dropdown', options: [opt('black', 'Black'), opt('silver', 'Silver'), opt('oak', 'Oak')] } } },
       { name: 'cd_finish', selector: { select: { mode: 'dropdown', options: [opt('clear', 'Clear'), opt('black', 'Black'), opt('white', 'White'), opt('neon_yellow', 'Neon Yellow'), opt('neo_blue', 'Neon Blue')] } } },
-      { name: 'px_finish', selector: { select: { mode: 'dropdown', options: PX_FINISHES.map((f) => opt(f, PX_FINISH_NAMES[f])) } } },
       { type: 'grid', name: '', flatten: true, schema: EDITOR_TOGGLES.map((n) => ({ name: n, selector: { boolean: {} } })) },
       { type: 'expandable', name: '', flatten: true, title: 'Advanced', schema: [
         { name: 'source', selector: { select: { mode: 'dropdown', options: sources } } },
