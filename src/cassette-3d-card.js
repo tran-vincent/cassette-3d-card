@@ -415,6 +415,13 @@
  *   the card leaves the page. Previous / next from This Browser's Browser Mod
  *   player go to its Music Assistant queue when that is what plays
  *   (_skipTarget).
+ *   Lock-screen time (iOS needs it): _syncMediaPosition sends duration and
+ *   position to session.setPositionState (playbackRate 1; iOS counts up by
+ *   itself while playing). It runs from _syncMediaSession (song change and
+ *   every full sync), from the position-only fast path in _updatePlayerFields
+ *   (seeks), and again in the 350 ms handler retry, since WebKit can drop state
+ *   set before its audio is active. No duration = setPositionState({}), which
+ *   also is what _clearMediaSession sends. Only the owning card may call it.
  *
  * CONFIRMED PLAY / PAUSE (v11.21)
  *   Every play / pause button (_bindTransport: player, mini players, lyrics
@@ -1284,7 +1291,7 @@
  *                              _fillAlbumSleeve(), _albumSleeveTracks(), _syncCurrentTrackMarkers(), _markTrackCandidate()
  *   (v11.21, artist bio) ..... ARTIST_BIO_CACHE, ARTIST_BIO_LIMIT; _paintArtistBio(), _lookupArtistBio(), _fillArtistBio(),
  *                              _bindDesktopArtistBio(), _closeDesktopArtistBio(), _paintDesktopArtistBio()
- *   (v11.21, media keys) ..... MEDIA_SESSION_ACTIONS, mediaSessionOwner; _syncMediaSession(), _clearMediaSession(),
+ *   (v11.21, media keys) ..... MEDIA_SESSION_ACTIONS, mediaSessionOwner; _syncMediaSession(), _syncMediaPosition(), _clearMediaSession(),
  *                              _skipTarget()
  *   (v11.21, play / pause) ... _bindTransport(), _requestTransport(), _sendTransport(), _checkTransport(),
  *                              _transportTrack(), _finishTransport(), _canPause()
@@ -3408,6 +3415,7 @@
       this._renderedState = st;
       if (position) {
         this._syncPlayerPosition(src);
+        if (mediaSessionOwner === this) this._syncMediaPosition(navigator.mediaSession, src); // lock screen time after a seek
         if (this.hasAttribute('tn')) this._tnRun();
         if (!src.playing) { this._paintProgress(); this._lyricTick(); }
       }
@@ -3736,6 +3744,7 @@
       this._mediaSessionKey = key;
       mediaSessionOwner = this;
       this._mediaSessionMetadata = metadata;
+      safe(() => session.setPositionState({}));
       session.metadata = metadata;
       this._syncMediaPosition(session, src);
       const current = () => {
@@ -3762,6 +3771,7 @@
       };
       const register = () => {
         if (mediaSessionOwner !== this || session.metadata !== metadata || !current()) return;
+        this._syncMediaPosition(session, current());
         for (const action of ['seekbackward', 'seekforward']) safe(() => session.setActionHandler(action, null));
         for (const action of MEDIA_SESSION_ACTIONS) safe(() => session.setActionHandler(action, handlers[action]));
       };
@@ -3775,7 +3785,8 @@
     // Keeps the lock screen's elapsed time and progress bar aligned with the player.
     _syncMediaPosition(session, src) {
       if (typeof session.setPositionState !== 'function') return;
-      const duration = Number(src?.dur), position = Number(src?.pos);
+      if (src?.pos == null) return;
+      const duration = Number(src?.dur), position = Number(src.pos);
       if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(position)) {
         safe(() => session.setPositionState({}));
         return;
