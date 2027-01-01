@@ -3589,22 +3589,22 @@
       else apply(null, null);
     }
 
-    // A timestamp-less player can repeat the same sample across unrelated HA updates.
-    // Anchor it once, then advance it only while playing, without accumulating drift.
+    // Some players refresh media_position_updated_at while repeating the same position.
+    // Keep the clock moving between genuinely new position samples, with no accumulated drift.
     _readPlayer() {
       const src = readEntity(this._hass, this._entityId());
       const a = this._hass?.states[src?.entity]?.attributes;
-      if (!src?.hasTrack || src.pos == null || Number.isFinite(Date.parse(a?.media_position_updated_at))) {
+      if (!src?.hasTrack || src.pos == null) {
         this._sample = null;
         return src;
       }
       const key = JSON.stringify([src.entity, src.title, src.artist, src.album, a.media_content_id, a.media_track]);
+      const reportedPos = Number(a?.media_position);
+      const raw = Number.isFinite(reportedPos) ? reportedPos : src.pos;
       const now = performance.now(), last = this._sample;
-      const same = last?.key === key && last.raw === src.pos;
-      const pos = same ? last.pos + (last.playing ? (now - last.at) / 1000 : 0) : src.pos;
-      if (!same || last.playing !== src.playing) {
-        this._sample = { key, entity: src.entity, raw: src.pos, pos, at: now, playing: src.playing };
-      }
+      const same = last?.key === key && last.raw === raw;
+      const pos = same ? Math.max(src.pos, last.pos + (last.playing ? (now - last.at) / 1000 : 0)) : src.pos;
+      this._sample = { key, entity: src.entity, raw, pos, at: now, playing: src.playing };
       src.pos = src.dur > 0 ? Math.min(src.dur, pos) : pos;
       return src;
     }
