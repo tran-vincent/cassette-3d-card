@@ -3176,6 +3176,8 @@
   // ---------- 4. the card ----------
 
   // The card: a dark stage with the cassette canvas, the glass button and the credit.
+  const ambientPending = new Set();
+
   class Cassette3dCard extends HTMLElement {
     // Creates the shadow DOM and the button-glow handlers.
     constructor() {
@@ -3700,6 +3702,7 @@
       if (session.metadata !== this._mediaSessionMetadata) return;
       for (const action of MEDIA_SESSION_ACTIONS) safe(() => session.setActionHandler(action, null));
       safe(() => session.setPositionState({}));
+      this._mediaSessionPosition = null;
       session.metadata = null;
       session.playbackState = 'none';
     }
@@ -3744,6 +3747,7 @@
       this._mediaSessionKey = key;
       mediaSessionOwner = this;
       this._mediaSessionMetadata = metadata;
+      this._mediaSessionPosition = null;
       safe(() => session.setPositionState({}));
       session.metadata = metadata;
       this._syncMediaPosition(session, src);
@@ -3789,11 +3793,21 @@
       const duration = Number(src?.dur), position = Number(src.pos);
       if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(position)) {
         safe(() => session.setPositionState({}));
+        this._mediaSessionPosition = null;
         return;
       }
+      const track = JSON.stringify([src.key, src.entity, src.title, src.artist, src.album]);
+      const now = performance.now(), last = this._mediaSessionPosition;
+      let current = Math.max(0, Math.min(position, duration));
+      if (last?.track === track) {
+        const elapsed = last.position + (last.playing ? (now - last.at) / 1000 : 0);
+        current = Math.max(current, elapsed);
+      }
+      current = Math.min(current, duration);
+      this._mediaSessionPosition = { track, position: current, at: now, playing: !!src.playing };
       safe(() => session.setPositionState({
         duration,
-        position: Math.max(0, Math.min(position, duration)),
+        position: current,
         playbackRate: 1,
       }));
     }
@@ -4814,6 +4828,7 @@
       this._resumeAt = null;
       this._finishTransport();
       if (src.dur > 0) sec = Math.min(sec, src.dur);
+      this._mediaSessionPosition = null;
       try {
         S.seek(this, src, sec);
       } catch (e) { console.warn('[cassette-3d-card] seek failed', e); }
@@ -6447,42 +6462,95 @@
 
     // ---------- v11.154: ambient lights (config ambient_lights: [light ids]) ----------
 
-    // The lights ambient mode colours (the card's ambient_lights option), or [].
+    // Cards with the same lights share one snapshot, regardless of YAML order.
     _ambientLights() {
-      const l = this._config.ambient_lights;
-      return (Array.isArray(l) ? l : l ? [l] : []).filter((id) => typeof id === 'string' && id.startsWith('light.'));
+      const lights = this._config.ambient_lights;
+      const ids = Array.isArray(lights) ? lights : [lights];
+      return [...new Set(ids.filter((id) => typeof id === 'string' && id.startsWith('light.')))].sort();
     }
 
-    // Whether ambient mode is on in this browser (localStorage c3d-ambient).
+    _ambientKey(ids) {
+      return 'c3d-ambient:' + ids.join(',');
+    }
+
+    _ambientMatches(scene, ids) {
+      const members = this._hass?.states?.[scene]?.attributes?.entity_id;
+      return Array.isArray(members) && members.length === ids.length && ids.every((id) => members.includes(id));
+    }
+
+    // A scene reload can erase temporary snapshots. Never colour or restore a different set.
+    _ambientScene(ids) {
+      if (!ids.length) return null;
+      const key = this._ambientKey(ids);
+      const scene = localStorage.getItem(key);
+      if (scene) return /^scene\.c3d_ambient_restore_[a-f0-9]+$/.test(scene) && this._ambientMatches(scene, ids) ? scene : null;
+
+      // Only the matching card can take over a session started by an older version.
+      const legacy = 'scene.c3d_ambient_restore';
+      if (localStorage.getItem('c3d-ambient') === '1' && this._ambientMatches(legacy, ids)) return legacy;
+      return null;
+    }
+
     _ambientOn() {
-      try { return this._ambientLights().length > 0 && localStorage.getItem('c3d-ambient') === '1'; } catch (e) { return false; }
+      try { return !!this._ambientScene(this._ambientLights()); } catch (e) { return false; }
     }
 
-    // Turns ambient mode on (saves how the lights are now in scene.c3d_ambient_restore, then colours them) or off (puts
-    // them back from that scene).
     async _setAmbient(on) {
       const ids = this._ambientLights(), hass = this._hass;
-      if (!ids.length || !hass) return;
-      try { if (on) localStorage.setItem('c3d-ambient', '1'); else localStorage.removeItem('c3d-ambient'); } catch (e) { /* private mode */ }
-      this._ambKey = null;
+      const key = this._ambientKey(ids);
+      if (!ids.length || !hass || ambientPending.has(key)) return;
+      ambientPending.add(key);
+      let discard;
       try {
-        if (on) { await hass.callService('scene', 'create', { scene_id: 'c3d_ambient_restore', snapshot_entities: ids }); this._paintAmbient(); }
-        else await hass.callService('scene', 'turn_on', { entity_id: 'scene.c3d_ambient_restore', transition: 2 });
-      } catch (e) { console.warn('[cassette-3d-card] ambient lights:', e); this._toast(on ? 'Couldn’t start ambient lights.' : 'Couldn’t put the lights back.'); }
-      this._paintAmbientMenu();
+        const saved = this._ambientScene(ids);
+        if (on === !!saved) return;
+        if (on) {
+          // Use a fresh name so another browser can't overwrite our restore point.
+          const nonce = Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(16)).join('');
+          const scene = 'scene.c3d_ambient_restore_' + nonce;
+          await hass.callService('scene', 'create', { scene_id: scene.slice(6), snapshot_entities: ids });
+          discard = scene;
+          // The frontend can receive the new scene a little after the service returns.
+          for (let i = 0; i < 20 && !this._hass.states[scene]; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+          if (!this._ambientMatches(scene, ids)) throw new Error('Incomplete ambient light snapshot');
+          localStorage.setItem(key, scene);
+          discard = null;
+        } else {
+          await hass.callService('scene', 'turn_on', { entity_id: saved, transition: 2 });
+          localStorage.removeItem(saved === 'scene.c3d_ambient_restore' ? 'c3d-ambient' : key);
+          if (saved !== 'scene.c3d_ambient_restore') discard = saved;
+        }
+      } catch (e) {
+        console.warn('[cassette-3d-card] ambient lights:', e);
+        this._toast(on ? 'Couldn’t start ambient lights.' : 'Couldn’t put the lights back.');
+        return;
+      } finally {
+        // Clean up temporary scenes after a successful restore or an aborted start.
+        if (discard) hass.callService('scene', 'delete', { entity_id: discard })
+          .catch((e) => console.warn('[cassette-3d-card] scene cleanup:', e));
+        ambientPending.delete(key);
+        this._paintAmbientMenu();
+      }
+      this._ambKey = null;
+      if (on && key === this._ambientKey(this._ambientLights())) this._paintAmbient();
     }
 
     // Sends the cover's colour to the lights while ambient mode is on and music plays (only when the colour changes).
     _paintAmbient() {
-      if (!this._ambientOn() || !this._hass || !this._lyfBg) return;
+      if (!this._hass || !this._lyfBg) return;
+      const ids = this._ambientLights();
+      if (!ids.length || ambientPending.has(this._ambientKey(ids))) return;
+      let scene;
+      try { scene = this._ambientScene(ids); } catch (e) { return; }
+      if (!scene) return;
       const src = this._src();
       if (!src || !src.playing) return;
       const rgb = (this._lyfBg.match(/\d+/g) || []).slice(0, 3).map(Number);
       if (rgb.length !== 3) return;
-      const key = rgb.join(',');
+      const key = scene + ':' + rgb.join(',');
       if (key === this._ambKey) return;
       this._ambKey = key;
-      this._hass.callService('light', 'turn_on', { entity_id: this._ambientLights(), rgb_color: rgb, transition: 3 })
+      this._hass.callService('light', 'turn_on', { entity_id: ids, rgb_color: rgb, transition: 3 })
         .catch((e) => console.warn('[cassette-3d-card] ambient lights:', e));
     }
 
