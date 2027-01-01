@@ -3691,6 +3691,7 @@
       const session = navigator.mediaSession;
       if (session.metadata !== this._mediaSessionMetadata) return;
       for (const action of MEDIA_SESSION_ACTIONS) safe(() => session.setActionHandler(action, null));
+      safe(() => session.setPositionState({}));
       session.metadata = null;
       session.playbackState = 'none';
     }
@@ -3722,7 +3723,10 @@
       const key = JSON.stringify([src.key, src.entity, src.title, src.artist, src.album, artworkUrl, state, src.caps,
         previous?.entity, next?.entity]);
       if (key === this._mediaSessionKey && mediaSessionOwner &&
-          (mediaSessionOwner !== this || session.metadata === this._mediaSessionMetadata)) return;
+          (mediaSessionOwner !== this || session.metadata === this._mediaSessionMetadata)) {
+        if (mediaSessionOwner === this) this._syncMediaPosition(session, src);
+        return;
+      }
 
       const metadata = safe(() => new MediaMetadata({
         title: src.title, artist: src.artist, album: src.album,
@@ -3733,6 +3737,7 @@
       mediaSessionOwner = this;
       this._mediaSessionMetadata = metadata;
       session.metadata = metadata;
+      this._syncMediaPosition(session, src);
       const current = () => {
         if (mediaSessionOwner !== this || session.metadata !== metadata || !this.isConnected) return null;
         const player = this._src();
@@ -3765,6 +3770,21 @@
       clearTimeout(this._mediaSessionRetry);
       // WebKit can ignore handlers registered before the underlying audio becomes active.
       if (src.playing) this._mediaSessionRetry = setTimeout(register, 350);
+    }
+
+    // Keeps the lock screen's elapsed time and progress bar aligned with the player.
+    _syncMediaPosition(session, src) {
+      if (typeof session.setPositionState !== 'function') return;
+      const duration = Number(src?.dur), position = Number(src?.pos);
+      if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(position)) {
+        safe(() => session.setPositionState({}));
+        return;
+      }
+      safe(() => session.setPositionState({
+        duration,
+        position: Math.max(0, Math.min(position, duration)),
+        playbackRate: 1,
+      }));
     }
 
     // Tells Lovelace how many grid rows the card takes.
